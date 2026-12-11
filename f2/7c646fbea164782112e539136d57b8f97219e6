@@ -1,0 +1,49 @@
+.agents/skills/ax-resolve/SKILL.md
+  s_f3b278babb9f3b::t_70f4fcc853d063 41
+axis-howto.tr.html
+  s_f3b278babb9f3b::t_df88b061811824 313,320,367,369,391
+  s_f3b278babb9f3b::t_808a619f4412d1 478
+  s_f3b278babb9f3b::t_d3373bcbd19da6 337
+  s_f3b278babb9f3b::t_820668d05c46fd 466
+.agents/skills/ax-grill/SKILL.md
+  s_f3b278babb9f3b::t_fff1933439882e 25
+  s_f3b278babb9f3b::t_1d0744bec590bc 41
+.agents/skills/ax-init/SKILL.md
+  s_f3b278babb9f3b::t_f5fd9de1a77960 35
+.agents/skills/ax-code/SKILL.md
+  s_f3b278babb9f3b::t_2fdee84eab417c 35
+README.md
+  s_f3b278babb9f3b::t_86393c97f2189b 14-15,17-18
+  s_f3b278babb9f3b::t_aea97a5bcb4d7d 55
+axis-howto.en.html
+  s_f3b278babb9f3b::t_114b2fa9dcacfa 337
+  s_f3b278babb9f3b::t_876ff4709a8be9 313,320,367,369,391
+  s_f3b278babb9f3b::t_56f611e4dee73d 478
+  s_2fe33d014e17c0::t_2da5bcc09a2238 466
+.agents/skills/ax-plan/SKILL.md
+  s_f3b278babb9f3b::t_223a50c754e1c3 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f27c646fbea164782112e539136d57b8f97219e6",
+  "prompts": {},
+  "sessions": {
+    "s_2fe33d014e17c0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9c11f277ffehv7AIfERraLf2f",
+        "model": "unknown"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    },
+    "s_f3b278babb9f3b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9b4c98cdffemP0y1bfj5mnfV1",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
