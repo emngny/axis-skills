@@ -310,14 +310,14 @@
         <div class="role">Audit & READY</div>
       </div>
       <span class="arrow">→</span>
-      <span class="reset-badge">↻ New Chat</span>
+      <span class="reset-badge">↻ New Chat (recommended)</span>
       <span class="arrow">→</span>
       <div class="step-node">
         <div class="cmd">/ax-code</div>
         <div class="role">Code & Unit Tests</div>
       </div>
       <span class="arrow">→</span>
-      <span class="reset-badge">↻ New Chat</span>
+      <span class="reset-badge">↻ New Chat (recommended)</span>
       <span class="arrow">→</span>
       <div class="step-node">
         <div class="cmd">/ax-review</div>
@@ -334,7 +334,7 @@
       </div>
       <div class="rule-card">
         <h3>Context Reset</h3>
-        <p>Always open a new chat after <code>/ax-resolve</code> and <code>/ax-code</code>. The coding agent reads only the clean <code>02-plan.md</code> file, not the discussion history.</p>
+        <p>Opening a new chat after <code>/ax-resolve</code> and <code>/ax-code</code> is recommended, not required. In a new chat the coding agent reads only the clean <code>02-plan.md</code> file, not the discussion history. You can also continue in the same chat: the skill then loads the next skill there.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegation</h3>
@@ -364,9 +364,9 @@
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ New Chat (recommended)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ New Chat (recommended)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
         <p class="scenario-note"><strong>Tip:</strong> New terms that come up during <code>/ax-grill</code> are proposed for <code>GLOSSARY.md</code> and saved only after you approve; existing entries are updated, not duplicated. Decisions that meet the 3 ADR criteria are offered for recording as ADR files, and you choose whether to record them now.</p>
@@ -388,7 +388,7 @@
           <span class="flow-chip">/ax-grill (if no brief)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ New Chat (recommended)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
@@ -463,7 +463,7 @@
         <p class="skill-summary">Audits the plan from the viewpoint of a zero-context developer. Patches objective gaps directly into <code>02-plan.md</code> and asks only about trade-offs that need a decision.</p>
         <ul class="meta-list">
           <li><strong>Produces:</strong> Updated <code>02-plan.md</code> (<code>Status: READY</code>) + a 3-5 item summary.</li>
-          <li><strong>Next:</strong> Suggests opening a new chat and running <code>/ax-code</code>.</li>
+          <li><strong>Next:</strong> Recommends a new chat for <code>/ax-code</code>; or continue in this chat.</li>
         </ul>
       </div>
 
@@ -475,7 +475,7 @@
         <p class="skill-summary">Starts from a <code>Status: READY</code> plan or resumes explicitly selected <code>IN_PROGRESS</code> work with READY provenance, writes the unit tests, and runs the verification commands until they are green.</p>
         <ul class="meta-list">
           <li><strong>Constraint:</strong> Refactors or architectural changes outside the plan are forbidden; if a contradiction appears, it stops and asks.</li>
-          <li><strong>Next:</strong> Suggests opening a new chat and running <code>/ax-review</code>.</li>
+          <li><strong>Next:</strong> Recommends a new chat for <code>/ax-review</code>; or continue in this chat.</li>
         </ul>
       </div>
 

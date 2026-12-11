@@ -310,14 +310,14 @@
         <div class="role">Denetim & READY</div>
       </div>
       <span class="arrow">→</span>
-      <span class="reset-badge">↻ Yeni Sohbet</span>
+      <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span>
       <span class="arrow">→</span>
       <div class="step-node">
         <div class="cmd">/ax-code</div>
         <div class="role">Kod & Unit Test</div>
       </div>
       <span class="arrow">→</span>
-      <span class="reset-badge">↻ Yeni Sohbet</span>
+      <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span>
       <span class="arrow">→</span>
       <div class="step-node">
         <div class="cmd">/ax-review</div>
@@ -334,7 +334,7 @@
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında mutlaka yeni sohbet aç. Kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-plan.md</code> dosyasını okur.</p>
+        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
@@ -364,9 +364,9 @@
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
         <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-grill</code> sırasında çıkan yeni terimler önce onayınıza sunulur, onaylanınca <code>GLOSSARY.md</code>'ye işlenir; mevcut kayıtlar güncellenir, çoğaltılmaz. 3 ADR şartını sağlayan kararlar için "ADR'yi şimdi kaydet / yalnızca brief'e not düş / atla" sorulur.</p>
@@ -388,7 +388,7 @@
           <span class="flow-chip">/ax-grill (brief yoksa)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
@@ -463,7 +463,7 @@
         <p class="skill-summary">Planı sıfır bağlamlı geliştirici gözüyle denetler. Nesnel açıkları doğrudan <code>02-plan.md</code> içine yamar, sadece karar gereken ödünleşmeleri sorar.</p>
         <ul class="meta-list">
           <li><strong>Üretir:</strong> Güncellenmiş <code>02-plan.md</code> (<code>Status: READY</code>) + 3-5 maddelik özet.</li>
-          <li><strong>Sonrası:</strong> Yeni sohbet açıp <code>/ax-code</code> çalıştırmayı önerir.</li>
+          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar; <code>/ax-code</code> için.</li>
         </ul>
       </div>
 
@@ -475,7 +475,7 @@
         <p class="skill-summary"><code>Status: READY</code> planıyla başlar veya açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
         <ul class="meta-list">
           <li><strong>Kısıt:</strong> Plan dışı refactor veya mimari değişiklik yasak; çelişki çıkarsa durup sorar.</li>
-          <li><strong>Sonrası:</strong> Yeni sohbet açıp <code>/ax-review</code> çalıştırmayı önerir.</li>
+          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar; <code>/ax-review</code> için.</li>
         </ul>
       </div>
 

@@ -22,7 +22,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 ## Hard Gates
 - NEVER write implementation code or an execution plan.
 - NEVER ask questions already answered by the codebase or existing docs.
-- NEVER proceed to `ax-plan` automatically; STOP after writing the selected brief.
+- NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6.
 - NEVER append to GLOSSARY.md or create an ADR file without explicit user approval via the native question tool.
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock").
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
@@ -38,7 +38,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 5. **ADR Check:** If a decision meets ALL 3 criteria in `<axis_root>/docs/adr/README.md` (hard to reverse, surprising, real trade-off), ask via the native question tool: *"Record this decision as an ADR now?"* (Options: `Record ADR now (Recommended)`, `Note in brief only`, `Skip`).
    - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none). Create `<axis_root>/docs/adr/NNNN-<short-title>.md` using the README template (`# NNNN: <Title>`, `Status:`, `Context:`, `Decision:`, `Consequences:`). If README has an `## Index` section, append the entry there; never rewrite other README content. Record the path under `ADR Needed` as `Recorded: <path>`.
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
-6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Proceed with `/ax-plan`?"* (Options: `Proceed to /ax-plan (Recommended)`, `Revise brief`, `Stop here`), then STOP. Use actual resolved `<work_dir>` path in the handoff.
+6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"* (Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`). On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Revise brief`, return to step 3; on `Stop here`, end. Use actual resolved `<work_dir>` path in the handoff.
 
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
