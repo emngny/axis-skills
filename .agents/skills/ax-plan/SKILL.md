@@ -1,0 +1,75 @@
+---
+name: ax-plan
+description: Turn an approved brief into a self-contained execution plan.
+---
+
+# Skill: ax-plan (Zero-Context Technical Spec)
+
+## Locate AXIS
+- Scan the workspace root and each immediate child Git repository (`.git` file or directory) for `.axis/context.md`.
+- With zero matches, stop and direct the user to `/ax-init`. With multiple matches, ask which exact context path to use; never choose automatically. Mark the workspace-root match `(Recommended)` when present, otherwise the first listed path, and wait for the user's selection.
+- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, and `<axis_root>/docs/adr/`.
+- Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from the workspace root. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
+
+## Objective
+Produce a 100% self-contained dated, topic-named plan under `<work_dir>` that a zero-context developer can execute without reading its selected brief or guessing any detail.
+
+## Artifact Identity
+- Resolve a selected brief path only when explicitly selected for this current job and it exists inside resolved `<work_dir>`. Otherwise enumerate dated brief candidates (`01-YYYY-MM-DD-<topic>-brief.md`) plus legacy `<work_dir>/01-brief.md`, offering only briefs whose `**Status:**` is `LOCKED`; a brief with `**Status:** PLANNED` already has a plan and is skipped unless explicitly selected. Preserve resolved absolute paths. Auto-select only one candidate; for multiple candidates, ask with the native question tool and show every exact path, with `None—provide an exact path (Recommended)`; never choose by date or mix jobs. If the native artifact-selection question is canceled, stop: select no candidate, do not treat candidates as absent, and modify no files. With no candidate, stop and direct the user to `/ax-grill`.
+- For a dated brief, target the plan with the same exact date and topic: `<work_dir>/02-YYYY-MM-DD-<topic>-plan.md`. For a legacy brief, look for existing legacy `<work_dir>/02-plan.md` and dated plans whose `**Brief:**` metadata exactly links to that brief. If there are multiple matching existing plans, ask the user to select; if none exists, derive a new dated plan name from local current date and the brief title using the same lowercase ASCII kebab-case transliteration rule.
+- A legacy `<work_dir>/02-plan.md` without `**Brief:**` may be resumed only with legacy `<work_dir>/01-brief.md`. Resume it at its existing path without automatically adding metadata or migrating it; new dated plans created from a legacy brief still require exact `**Brief:**` metadata.
+- Before writing, check target existence. If it exists, ask via native question tool whether to resume that exact plan or start a distinct job through `/ax-grill`; recommend the distinct job. Resume only the selected plan, preserving valid content. Never silently overwrite, replace another task, or rename existing files.
+- Every new plan must include `**Brief:** <exact resolved selected brief path>` metadata. Keep absolute paths absolute; never substitute another brief. Filename placeholders describe patterns and are never written literally.
+
+## Hard Gates
+- NEVER write full implementation code (only exact signatures, types, schemas, or API payloads).
+- NEVER use vague directives ("handle appropriately", "update as needed", "follow best practices"). Specify exact behavior, edge cases, and error responses.
+- NEVER add features or refactors outside selected brief scope.
+- Apply `Artifact Identity` to select the brief and resolve plan destination before drafting. A missing brief requires `/ax-grill`; no plan is expected when creating a new dated plan.
+- Every step MUST name exact file paths, exact symbol names (functions/classes/methods), and exact existing utilities to reuse.
+- Every plan MUST include a dedicated unit test file in `File Map` and an explicit step in `Atomic Steps` to write unit tests (unless explicitly waived in the selected brief).
+- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
+- DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it; instruct the subagent to return only a concise summary (file paths, symbols, findings).
+
+## Workflow
+1. **Load Context & Gate:** Apply `Locate AXIS` and `Artifact Identity`. Read the selected brief by its exact resolved path and selected AXIS context, glossary, and relevant ADR files.
+2. **Verify Codebase:** Inspect target files and adjacent modules to confirm exact symbol names, imports, error-handling helpers, and test setup/mocking patterns.
+3. **Design Self-Contained Spec:** Eliminate every implicit assumption. Define inputs, outputs, error states, reused helpers, and execution order. Map every affected file to its Git repository and list each affected repository once under `Repository Review Bases`. If repository scope is unclear, ask the user before drafting. Record an established comparison branch as a fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` ref, or a full commit object ID; write `Unknown—ask at review` when the base is unknown. Do not invent a base or ask for an unknown base during planning. If the selected brief lists an `ADR Needed`, include creating `<axis_root>/docs/adr/NNNN-<title>.md` in `File Map`.
+4. **Write Plan:** Check target existence and resolve any collision per `Artifact Identity`; save to the exact selected destination using the template below (`Status: DRAFT`) and include exact `**Brief:**` metadata. After the plan is saved, edit the linked brief in place: set its `**Status:**` line to `PLANNED` and add or update `**Plan:** <exact resolved plan path>` directly under it.
+5. **Handoff:** Ask via the native question tool: *"Draft plan ready at `<selected_plan_path>`. Audit it for zero-context gaps with `/ax-resolve`?"* (Options: `Run /ax-resolve (Recommended)`, `Revise plan`, `Stop here`), then STOP. Use actual resolved `<work_dir>` paths.
+
+## Output Template (`<selected_plan_path>`)
+# Plan: <Title>
+**Status:** DRAFT
+**Brief:** <exact resolved selected brief path>
+**Context:** <2 sentences: why this change exists and what is explicitly out of scope>
+
+## Repository Review Bases
+List every affected Git repository once. Use repository-root paths relative to the workspace root. Identify a known base as `Branch: refs/heads/<name>`, `Branch: refs/remotes/<remote>/<name>`, or `Commit: <full commit object ID>`; if unknown, write `Unknown—ask at review`.
+| Repository | Planned changes | Review base |
+| :--- | :--- | :--- |
+| `<repo-path>` | <affected paths or summary> | <Branch: refs/heads/... / refs/remotes/... / Commit: full object ID / Unknown—ask at review> |
+
+## Contracts & Error Behavior
+- **Interfaces/Schemas:** <exact new/modified types, signatures, or API payloads>
+- **Errors & Edge Cases:** <exact condition -> exact error type/code/fallback>
+
+## Reuse & Patterns
+- `path/to/existing/helper`: <exact utility or pattern to reuse instead of reinventing>
+
+## File Map
+| Action | Path | Responsibility |
+| :--- | :--- | :--- |
+| CREATE / MODIFY / DELETE | `path/to/file` | <concise change> |
+
+## Atomic Steps (Strict Order)
+1. **<Step Name>** (`path/to/file`)
+   - **Target:** <exact symbol/section>
+   - **Change:** <unambiguous logic, inputs, outputs, side effects>
+2. **Write Unit Tests** (`path/to/test_file`)
+   - **Setup/Mocks:** <exact test pattern/fixtures to follow>
+   - **Cases:** <happy path, boundary cases, exact error assertions>
+
+## Verification
+- **Commands:** <exact test/lint/build command from `.axis/context.md`>
+- **Done When:** <checklist mapped to Acceptance Criteria>

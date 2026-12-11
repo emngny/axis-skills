@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AXIS (ax) — User Guide</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.6;
+      padding: 2rem 1.25rem 4rem;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .logo {
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      color: #0d1117;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 1.1rem;
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+    }
+    h1 { font-size: 1.75rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 0.25rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    /* Section Headings */
+    h2 {
+      font-size: 1.25rem;
+      margin: 2.5rem 0 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h2 span.num {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: rgba(88, 166, 255, 0.12);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    /* Pipeline */
+    .pipeline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .step-node {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.85rem;
+      min-width: 120px;
+    }
+    .step-node .cmd {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+    .step-node .role { font-size: 0.75rem; color: var(--muted); }
+    .arrow { color: var(--muted); font-family: var(--mono); font-weight: 700; }
+    .reset-badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--yellow);
+      background: rgba(210, 153, 34, 0.14);
+      border: 1px dashed rgba(210, 153, 34, 0.5);
+      padding: 0.3rem 0.55rem;
+      border-radius: 6px;
+    }
+
+    /* Golden Rules */
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.9rem;
+    }
+    .rule-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .rule-card h3 { font-size: 0.95rem; margin-bottom: 0.35rem; color: var(--text); }
+    .rule-card p { font-size: 0.85rem; color: var(--muted); }
+
+    /* Scenario Selector */
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active {
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .scenario-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .scenario-panel { display: none; }
+    .scenario-panel.active { display: block; }
+    .scenario-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .scenario-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+    .scenario-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .flow-chip {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--green);
+    }
+    .scenario-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+      border-left: 3px solid var(--accent);
+      padding-left: 0.75rem;
+    }
+
+    /* Skill Cards */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+    }
+    .skill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+    .skill-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .skill-cmd {
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.gate { color: var(--red); border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.08); }
+    .badge.code { color: var(--green); border-color: rgba(63, 185, 80, 0.4); background: rgba(63, 185, 80, 0.08); }
+    .skill-summary { font-size: 0.88rem; color: var(--text); }
+    .meta-list { list-style: none; font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.35rem; }
+    .meta-list strong { color: var(--text); font-weight: 600; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: var(--surface-2);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: #c9d1d9;
+    }
+
+    /* Tree */
+    .tree-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #c9d1d9;
+      line-height: 1.55;
+    }
+    .pre-title {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand">
+          <span class="logo">AXIS</span>
+          <h1>AXIS (ax) Skill Set — User Guide</h1>
+        </div>
+        <p class="subtitle">A technology-agnostic, minimal-token, zero-ambiguity end-to-end software development pipeline.</p>
+      </div>
+      <div class="pill-row">
+        <span class="pill">Global: ~/.agents/skills/</span>
+        <span class="pill">Multi-Repo Compatible</span>
+        <span class="pill">Manual Trigger</span>
+      </div>
+    </header>
+
+    <!-- 1. PIPELINE -->
+    <h2><span class="num">01</span> Workflow Order (Main Path)</h2>
+    <div class="pipeline">
+      <div class="step-node">
+        <div class="cmd">/ax-init</div>
+        <div class="role">One-time setup</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-grill</div>
+        <div class="role">Discovery & Questions</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-plan</div>
+        <div class="role">Zero-Context Plan</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-resolve</div>
+        <div class="role">Audit & READY</div>
+      </div>
+      <span class="arrow">→</span>
+      <span class="reset-badge">↻ New Chat</span>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-code</div>
+        <div class="role">Code & Unit Tests</div>
+      </div>
+      <span class="arrow">→</span>
+      <span class="reset-badge">↻ New Chat</span>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-review</div>
+        <div class="role">Diff Audit</div>
+      </div>
+    </div>
+
+    <!-- 2. GOLDEN RULES -->
+    <h2><span class="num">02</span> The 4 Golden Rules</h2>
+    <div class="rules-grid">
+      <div class="rule-card">
+        <h3>Explicit Invocation</h3>
+        <p><code>/ax-init</code> is marked <code>disable-model-invocation: true</code>. The other skills carry no such flag.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Context Reset</h3>
+        <p>Always open a new chat after <code>/ax-resolve</code> and <code>/ax-code</code>. The coding agent reads only the clean <code>02-plan.md</code> file, not the discussion history.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Subagent Delegation</h3>
+        <p>In environments that support it, reading many files, symbol scans, long test logs, and large <code>git diff</code> reviews are delegated to a subagent; only a short summary returns to the main chat.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Fast Multiple-Choice Flow</h3>
+        <p>All questions and next-step suggestions are presented through the tool's native question interface, as multiple choice with exactly one marked <code>(Recommended)</code>.</p>
+      </div>
+    </div>
+
+    <!-- 3. SCENARIOS -->
+    <h2><span class="num">03</span> Which Sequence for Which Scenario?</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-target="sc-feature">New Feature / Complex Work</button>
+      <button class="tab-btn" data-target="sc-init">New Repo / Multi-Repo Setup</button>
+      <button class="tab-btn" data-target="sc-bug">Small & Clear Bug Fix</button>
+      <button class="tab-btn" data-target="sc-handoff">Handing the Plan to Another Developer</button>
+      <button class="tab-btn" data-target="sc-review">PR / Code Review Only</button>
+    </div>
+
+    <div class="scenario-box">
+      <div id="sc-feature" class="scenario-panel active">
+        <div class="scenario-title">New Feature or Multi-Repo Change (Recommended Full Path)</div>
+        <div class="scenario-desc">Use the full path when requirements are not fully clear, when multiple modules/repos are affected, or when an architectural decision is needed.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>Tip:</strong> New terms that come up during <code>/ax-grill</code> are recorded in <code>GLOSSARY.md</code>; irreversible architectural decisions are marked as ADRs.</p>
+      </div>
+
+      <div id="sc-init" class="scenario-panel">
+        <div class="scenario-title">New Repo or Multi-Repo Workspace Setup</div>
+        <div class="scenario-desc">Run this only once, the first time you work in a project or in a parent workspace folder that holds 3+ git repos.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-init</span>
+        </div>
+        <p class="scenario-note"><strong>Tip:</strong> It does not overwrite existing <code>AGENTS.md</code>, <code>context.md</code>, or <code>GLOSSARY.md</code> files. It detects child repos automatically, even when the parent folder has no <code>.git</code>.</p>
+      </div>
+
+      <div id="sc-bug" class="scenario-panel">
+        <div class="scenario-title">Small, Clearly Scoped Bug Fix</div>
+        <div class="scenario-desc">If the root cause and the expected behavior are clear, you can plan directly when a brief already exists. If there is no brief, run <code>/ax-grill</code> first.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill (if no brief)</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>Tip:</strong> <code>/ax-code</code> starts only from <code>Status: READY</code>; explicitly selected <code>IN_PROGRESS</code> work can resume with READY provenance. Even for quick jobs, running <code>/ax-resolve</code> catches edge cases and unit tests that would otherwise be forgotten.</p>
+      </div>
+
+      <div id="sc-handoff" class="scenario-panel">
+        <div class="scenario-title">Handing a Zero-Context Developer a Technical Spec / Plan</div>
+        <div class="scenario-desc">If you are not writing the code yourself or with an agent, but giving a complete task file to another developer (or another agent), run the first 3 steps.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span>
+        </div>
+        <p class="scenario-note"><strong>Output:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: READY</code>). The developer sees every file path, error code, existing helper, and unit test step without reading any other document.</p>
+      </div>
+
+      <div id="sc-review" class="scenario-panel">
+        <div class="scenario-title">Auditing Current Changes or a PR</div>
+        <div class="scenario-desc">To review current changes or a PR, an AXIS setup and the related plan are required. If there is no setup, run <code>/ax-init</code>. If there is no plan, check the brief: if there is no brief either, run <code>/ax-grill</code> first; then create the plan with <code>/ax-plan</code>. The plan does not need to be <code>READY</code>.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>Output:</strong> Findings are classified as <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, or <code>LOW</code>; empty categories are hidden. No style/format noise is produced.</p>
+      </div>
+    </div>
+
+    <!-- 4. SKILL CARDS -->
+    <h2><span class="num">04</span> What Each Skill Does</h2>
+    <div class="skills-grid">
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-init</span>
+          <span class="badge gate">Writes No Code</span>
+        </div>
+        <p class="skill-summary">Performs a shallow scan of the project or multi-repo workspace, sets up the AXIS skeleton, and adds a safe summary block to <code>AGENTS.md</code>.</p>
+        <ul class="meta-list">
+          <li><strong>Produces:</strong> <code>.axis/context.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/README.md</code>, <code>AGENTS.md</code></li>
+          <li><strong>Constraint:</strong> Does not touch source code and does not overwrite existing user notes.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-grill</span>
+          <span class="badge gate">Writes No Code & Plan</span>
+        </div>
+        <p class="skill-summary">Researches the relevant codebase, finds contradictions and missing edge cases; locks down scope with at most 4 multiple-choice questions per round.</p>
+        <ul class="meta-list">
+          <li><strong>Produces:</strong> <code>.axis/work/01-brief.md</code> + an immediate <code>GLOSSARY.md</code> update.</li>
+          <li><strong>ADR:</strong> Marks decisions that meet the 3 criteria as <code>ADR Needed</code>.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-plan</span>
+          <span class="badge gate">Writes No Code</span>
+        </div>
+        <p class="skill-summary">Turns <code>01-brief.md</code> into a precise, sequential technical plan that a zero-context developer can implement on their own.</p>
+        <ul class="meta-list">
+          <li><strong>Produces:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: DRAFT</code>).</li>
+          <li><strong>Required:</strong> Exact file/symbol names, error behaviors, existing helpers, and a <strong>unit test step</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-resolve</span>
+          <span class="badge gate">Writes No Code</span>
+        </div>
+        <p class="skill-summary">Audits the plan from the viewpoint of a zero-context developer. Patches objective gaps directly into <code>02-plan.md</code> and asks only about trade-offs that need a decision.</p>
+        <ul class="meta-list">
+          <li><strong>Produces:</strong> Updated <code>02-plan.md</code> (<code>Status: READY</code>) + a 3-5 item summary.</li>
+          <li><strong>Next:</strong> Suggests opening a new chat and running <code>/ax-code</code>.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-code</span>
+          <span class="badge code">Implementation & Tests</span>
+        </div>
+        <p class="skill-summary">Starts from a <code>Status: READY</code> plan or resumes explicitly selected <code>IN_PROGRESS</code> work with READY provenance, writes the unit tests, and runs the verification commands until they are green.</p>
+        <ul class="meta-list">
+          <li><strong>Constraint:</strong> Refactors or architectural changes outside the plan are forbidden; if a contradiction appears, it stops and asks.</li>
+          <li><strong>Next:</strong> Suggests opening a new chat and running <code>/ax-review</code>.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-review</span>
+          <span class="badge gate">Read-Only Audit</span>
+        </div>
+        <p class="skill-summary">Audits the <code>git diff</code> output (in every affected repo for multi-repo) for <code>02-plan.md</code> fidelity, security, performance, tests, and glossary terms.</p>
+        <ul class="meta-list">
+          <li><strong>Output:</strong> <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> (empty layers are not written).</li>
+          <li><strong>Constraint:</strong> Does not critique style/format; does not change code without approval.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 5. FOLDER STRUCTURE -->
+    <h2><span class="num">05</span> Folder Structure (Global + Workspace)</h2>
+    <div class="tree-grid">
+      <div>
+        <div class="pre-title">Global Skill Core (One Place on the Machine)</div>
+        <pre>~/.agents/skills/
+├── ax-init/SKILL.md
+├── ax-grill/SKILL.md
+├── ax-plan/SKILL.md
+├── ax-resolve/SKILL.md
+├── ax-code/SKILL.md
+└── ax-review/SKILL.md</pre>
+      </div>
+      <div>
+        <div class="pre-title">Workspace (Single Repo or Multi-Repo Parent Folder)</div>
+        <pre>workspace/
+├── AGENTS.md           # AXIS summary block (~60 tokens)
+├── .axis/
+│   ├── context.md      # Stack, commands, constraints (&lt;150 tokens)
+│   ├── GLOSSARY.md     # Shared domain terms
+│   └── work/           # Temporary: 01-brief.md, 02-plan.md
+├── docs/adr/           # Architecture decision records meeting the 3 criteria
+├── repo-1/ (.git)
+└── repo-2/ (.git)</pre>
+      </div>
+    </div>
+
+    <footer>
+      AXIS (ax) Workflow Guide — Few tokens, high discipline, zero ambiguity.
+    </footer>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.scenario-panel');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.target).classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>

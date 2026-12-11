@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AXIS (ax) — Kullanım Kılavuzu</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.6;
+      padding: 2rem 1.25rem 4rem;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .logo {
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      color: #0d1117;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 1.1rem;
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+    }
+    h1 { font-size: 1.75rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 0.25rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    /* Section Headings */
+    h2 {
+      font-size: 1.25rem;
+      margin: 2.5rem 0 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h2 span.num {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: rgba(88, 166, 255, 0.12);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    /* Pipeline */
+    .pipeline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .step-node {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.85rem;
+      min-width: 120px;
+    }
+    .step-node .cmd {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+    .step-node .role { font-size: 0.75rem; color: var(--muted); }
+    .arrow { color: var(--muted); font-family: var(--mono); font-weight: 700; }
+    .reset-badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--yellow);
+      background: rgba(210, 153, 34, 0.14);
+      border: 1px dashed rgba(210, 153, 34, 0.5);
+      padding: 0.3rem 0.55rem;
+      border-radius: 6px;
+    }
+
+    /* Golden Rules */
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.9rem;
+    }
+    .rule-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .rule-card h3 { font-size: 0.95rem; margin-bottom: 0.35rem; color: var(--text); }
+    .rule-card p { font-size: 0.85rem; color: var(--muted); }
+
+    /* Scenario Selector */
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active {
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .scenario-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .scenario-panel { display: none; }
+    .scenario-panel.active { display: block; }
+    .scenario-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .scenario-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+    .scenario-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .flow-chip {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--green);
+    }
+    .scenario-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+      border-left: 3px solid var(--accent);
+      padding-left: 0.75rem;
+    }
+
+    /* Skill Cards */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+    }
+    .skill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+    .skill-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .skill-cmd {
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.gate { color: var(--red); border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.08); }
+    .badge.code { color: var(--green); border-color: rgba(63, 185, 80, 0.4); background: rgba(63, 185, 80, 0.08); }
+    .skill-summary { font-size: 0.88rem; color: var(--text); }
+    .meta-list { list-style: none; font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.35rem; }
+    .meta-list strong { color: var(--text); font-weight: 600; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: var(--surface-2);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: #c9d1d9;
+    }
+
+    /* Tree */
+    .tree-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #c9d1d9;
+      line-height: 1.55;
+    }
+    .pre-title {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand">
+          <span class="logo">AXIS</span>
+          <h1>AXIS (ax) Skill Set — Kullanım Kılavuzu</h1>
+        </div>
+        <p class="subtitle">Teknoloji bağımsız, minimum token tüketen, sıfır belirsizlikli uçtan uca yazılım geliştirme hattı.</p>
+      </div>
+      <div class="pill-row">
+        <span class="pill">Global: ~/.agents/skills/</span>
+        <span class="pill">Multi-Repo Uyumlu</span>
+        <span class="pill">Manuel Tetikleme</span>
+      </div>
+    </header>
+
+    <!-- 1. PIPELINE -->
+    <h2><span class="num">01</span> Çalışma Sırası (Ana Hat)</h2>
+    <div class="pipeline">
+      <div class="step-node">
+        <div class="cmd">/ax-init</div>
+        <div class="role">1 kez kurulum</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-grill</div>
+        <div class="role">Keşif & Sorgu</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-plan</div>
+        <div class="role">Zero-Context Plan</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-resolve</div>
+        <div class="role">Denetim & READY</div>
+      </div>
+      <span class="arrow">→</span>
+      <span class="reset-badge">↻ Yeni Sohbet</span>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-code</div>
+        <div class="role">Kod & Unit Test</div>
+      </div>
+      <span class="arrow">→</span>
+      <span class="reset-badge">↻ Yeni Sohbet</span>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-review</div>
+        <div class="role">Diff Denetimi</div>
+      </div>
+    </div>
+
+    <!-- 2. GOLDEN RULES -->
+    <h2><span class="num">02</span> Sistemin 4 Altın Kuralı</h2>
+    <div class="rules-grid">
+      <div class="rule-card">
+        <h3>Açıkça Çağrılır</h3>
+        <p>Yalnızca <code>/ax-init</code> <code>disable-model-invocation: true</code> ile işaretlidir. Diğer skill'lerde bu bayrak yoktur.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Bağlam Sıfırlama (Context Reset)</h3>
+        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında mutlaka yeni sohbet aç. Kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-plan.md</code> dosyasını okur.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Subagent Delegasyonu</h3>
+        <p>Çok dosya okuma, sembol tarama, uzun test logları ve büyük <code>git diff</code> incelemeleri destekleyen ortamlarda subagent'a devredilir; ana sohbete sadece kısa özet döner.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Hızlı Çoktan Seçmeli Akış</h3>
+        <p>Tüm sorular ve sonraki adım önerileri aracın yerel soru arayüzüyle, çoktan seçmeli ve bir tanesi <code>(Recommended)</code> işaretli olarak sunulur.</p>
+      </div>
+    </div>
+
+    <!-- 3. SCENARIOS -->
+    <h2><span class="num">03</span> Hangi Senaryoda Hangi Sıra?</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-target="sc-feature">Yeni Özellik / Karmaşık İş</button>
+      <button class="tab-btn" data-target="sc-init">Yeni Repo / Multi-Repo Kurulum</button>
+      <button class="tab-btn" data-target="sc-bug">Küçük & Net Bug Fix</button>
+      <button class="tab-btn" data-target="sc-handoff">Planı Başka Geliştiriciye Verme</button>
+      <button class="tab-btn" data-target="sc-review">Sadece PR / Kod İnceleme</button>
+    </div>
+
+    <div class="scenario-box">
+      <div id="sc-feature" class="scenario-panel active">
+        <div class="scenario-title">Yeni Özellik veya Çoklu Repo Değişikliği (Önerilen Tam Hat)</div>
+        <div class="scenario-desc">Gereksinimler tam net değilse, birden fazla modülü/repoyu etkiliyorsa veya mimari karar gerektiriyorsa tam hattı kullan.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-grill</code> sırasında çıkan yeni terimler <code>GLOSSARY.md</code>'ye işlenir, geri dönülmez mimari kararlar ADR olarak işaretlenir.</p>
+      </div>
+
+      <div id="sc-init" class="scenario-panel">
+        <div class="scenario-title">Yeni Repo veya Multi-Repo Workspace Kurulumu</div>
+        <div class="scenario-desc">Bir projede veya 3+ git reposunu barındıran üst workspace klasöründe ilk kez çalışırken sadece 1 kez çalıştır.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-init</span>
+        </div>
+        <p class="scenario-note"><strong>İpucu:</strong> Mevcut <code>AGENTS.md</code>, <code>context.md</code> veya <code>GLOSSARY.md</code> dosyalarını ezmez. Üst klasörde <code>.git</code> olmasa bile alt repoları otomatik tanır.</p>
+      </div>
+
+      <div id="sc-bug" class="scenario-panel">
+        <div class="scenario-title">Kapsamı Tamamen Net Küçük Bug Fix</div>
+        <div class="scenario-desc">Kök neden ve istenen davranış belliyse, ilgili brief mevcutken doğrudan planlayabilirsin. Brief yoksa önce <code>/ax-grill</code> çalıştır.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill (brief yoksa)</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-code</code> yalnızca <code>Status: READY</code> ile başlar; açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeni doğrulanarak devam edilebilir. Hızlı işlerde bile <code>/ax-resolve</code> çalıştırmak unutulan edge-case ve unit testleri yakalar.</p>
+      </div>
+
+      <div id="sc-handoff" class="scenario-panel">
+        <div class="scenario-title">Sıfır Bağlamlı Geliştiriciye Teknik Spec / Plan Teslimi</div>
+        <div class="scenario-desc">Kodu kendin veya ajanla yazmayıp başka bir geliştiriciye (veya başka bir ajana) kusursuz bir görev dosyası vereceksen ilk 3 adımı çalıştır.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span>
+        </div>
+        <p class="scenario-note"><strong>Çıktı:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: READY</code>). Geliştirici başka hiçbir belge okumadan tüm dosya yollarını, hata kodlarını, mevcut helper'ları ve unit test adımlarını görür.</p>
+      </div>
+
+      <div id="sc-review" class="scenario-panel">
+        <div class="scenario-title">Mevcut Değişiklikleri veya PR'ı Denetleme</div>
+        <div class="scenario-desc">Mevcut değişiklikleri veya PR'ı incelemek için AXIS kurulumu ve ilgili plan gereklidir. Kurulum yoksa <code>/ax-init</code> çalıştır. Plan yoksa brief'i kontrol et: brief de yoksa önce <code>/ax-grill</code> çalıştır; ardından <code>/ax-plan</code> ile planı oluştur. Planın <code>READY</code> olması gerekmez.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>Çıktı:</strong> Bulgular <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> olarak sınıflandırılır; boş kategoriler gizlenir. Stil/format gürültüsü üretmez.</p>
+      </div>
+    </div>
+
+    <!-- 4. SKILL CARDS -->
+    <h2><span class="num">04</span> Hangi Skill Ne İşe Yarar?</h2>
+    <div class="skills-grid">
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-init</span>
+          <span class="badge gate">Kod Yazmaz</span>
+        </div>
+        <p class="skill-summary">Projeyi veya multi-repo workspace'i sığ şekilde tarar, AXIS iskeletini kurar ve <code>AGENTS.md</code> içine güvenli özet bloğu ekler.</p>
+        <ul class="meta-list">
+          <li><strong>Üretir:</strong> <code>.axis/context.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/README.md</code>, <code>AGENTS.md</code></li>
+          <li><strong>Kısıt:</strong> Kaynak koduna dokunmaz, mevcut kullanıcı notlarını ezmez.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-grill</span>
+          <span class="badge gate">Kod & Plan Yazmaz</span>
+        </div>
+        <p class="skill-summary">İlgili kod tabanını araştırır, çelişkileri ve eksik edge-case'leri bulur; tur başına en fazla 4 çoktan seçmeli soruyla kapsamı kilitler.</p>
+        <ul class="meta-list">
+          <li><strong>Üretir:</strong> <code>.axis/work/01-brief.md</code> + anlık <code>GLOSSARY.md</code> güncellemesi.</li>
+          <li><strong>ADR:</strong> 3 şartı sağlayan kararları <code>ADR Needed</code> olarak işaretler.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-plan</span>
+          <span class="badge gate">Kod Yazmaz</span>
+        </div>
+        <p class="skill-summary"><code>01-brief.md</code> dosyasını sıfır bağlamlı bir geliştiricinin tek başına uygulayabileceği kesin, sıralı teknik plana dönüştürür.</p>
+        <ul class="meta-list">
+          <li><strong>Üretir:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: DRAFT</code>).</li>
+          <li><strong>Zorunlu:</strong> Kesin dosya/sembol adları, hata davranışları, mevcut helper'lar ve <strong>unit test adımı</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-resolve</span>
+          <span class="badge gate">Kod Yazmaz</span>
+        </div>
+        <p class="skill-summary">Planı sıfır bağlamlı geliştirici gözüyle denetler. Nesnel açıkları doğrudan <code>02-plan.md</code> içine yamar, sadece karar gereken ödünleşmeleri sorar.</p>
+        <ul class="meta-list">
+          <li><strong>Üretir:</strong> Güncellenmiş <code>02-plan.md</code> (<code>Status: READY</code>) + 3-5 maddelik özet.</li>
+          <li><strong>Sonrası:</strong> Yeni sohbet açıp <code>/ax-code</code> çalıştırmayı önerir.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-code</span>
+          <span class="badge code">Uygulama & Test</span>
+        </div>
+        <p class="skill-summary"><code>Status: READY</code> planıyla başlar veya açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
+        <ul class="meta-list">
+          <li><strong>Kısıt:</strong> Plan dışı refactor veya mimari değişiklik yasak; çelişki çıkarsa durup sorar.</li>
+          <li><strong>Sonrası:</strong> Yeni sohbet açıp <code>/ax-review</code> çalıştırmayı önerir.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-review</span>
+          <span class="badge gate">Salt Denetim</span>
+        </div>
+        <p class="skill-summary"><code>git diff</code> çıktısını (multi-repo'da her etkilenen repoda) <code>02-plan.md</code>, güvenlik, performans, test ve sözlük açısından denetler.</p>
+        <ul class="meta-list">
+          <li><strong>Çıktı:</strong> <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> (boş katmanlar yazılmaz).</li>
+          <li><strong>Kısıt:</strong> Stil/format eleştirisi yapmaz; onay almadan kodu değiştirmez.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 5. FOLDER STRUCTURE -->
+    <h2><span class="num">05</span> Klasör Yapısı (Global + Workspace)</h2>
+    <div class="tree-grid">
+      <div>
+        <div class="pre-title">Global Skill Çekirdeği (Makinede Tek Yer)</div>
+        <pre>~/.agents/skills/
+├── ax-init/SKILL.md
+├── ax-grill/SKILL.md
+├── ax-plan/SKILL.md
+├── ax-resolve/SKILL.md
+├── ax-code/SKILL.md
+└── ax-review/SKILL.md</pre>
+      </div>
+      <div>
+        <div class="pre-title">Çalışma Alanı (Tek Repo veya Multi-Repo Üst Klasör)</div>
+        <pre>workspace/
+├── AGENTS.md           # AXIS özet bloğu (~60 token)
+├── .axis/
+│   ├── context.md      # Stack, komutlar, kısıtlar (&lt;150 token)
+│   ├── GLOSSARY.md     # Ortak domain terimleri
+│   └── work/           # Geçici: 01-brief.md, 02-plan.md
+├── docs/adr/           # 3 şartlı mimari karar kayıtları
+├── repo-1/ (.git)
+└── repo-2/ (.git)</pre>
+      </div>
+    </div>
+
+    <footer>
+      AXIS (ax) Workflow Guide — Az token, yüksek disiplin, sıfır belirsizlik.
+    </footer>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.scenario-panel');
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.target).classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>

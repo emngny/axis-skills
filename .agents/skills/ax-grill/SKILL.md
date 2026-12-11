@@ -1,0 +1,55 @@
+---
+name: ax-grill
+description: Clarify task requirements and produce a brief.
+---
+
+# Skill: ax-grill (Discovery & Interrogation)
+
+## Locate AXIS
+- Scan the workspace root and each immediate child Git repository (`.git` file or directory) for `.axis/context.md`.
+- With zero matches, stop and direct the user to `/ax-init`. With multiple matches, ask which exact context path to use; never choose automatically. Mark the workspace-root match `(Recommended)` when present, otherwise the first listed path, and wait for the user's selection.
+- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, and `<axis_root>/docs/adr/`.
+- Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from the workspace root. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
+
+## Objective
+Eliminate all critical ambiguity before planning. Output a dated, topic-named brief under `<work_dir>`.
+
+## Artifact Identity
+- Name each new brief `<work_dir>/01-YYYY-MM-DD-<topic>-brief.md`. Use the local current date when creating it. Derive `<topic>` from the final brief title as concise lowercase ASCII kebab-case; transliterate Turkish characters. These placeholders describe the pattern and are never written literally.
+- Check the exact destination before writing. If it exists, ask with the native question tool whether to resume that exact brief or start a distinct topic/identity. Recommend starting a distinct job; if resuming, preserve and continue its content rather than resetting it. Never overwrite another task or rename existing artifacts.
+- When starting distinct identity, get a distinct title/topic and recompute the destination; repeat the existence check before writing.
+
+## Hard Gates
+- NEVER write implementation code or an execution plan.
+- NEVER ask questions already answered by the codebase or existing docs.
+- NEVER proceed to `ax-plan` automatically; STOP after writing the selected brief.
+- NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock").
+- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
+- DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it; instruct the subagent to return only a concise summary (file paths, symbols, findings).
+
+## Workflow
+1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
+2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
+3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
+   - Ask 3-4 high-impact questions **per turn** (no limit on total turns).
+   - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
+4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and immediately append it to `<axis_root>/.axis/GLOSSARY.md` (`- **Term:** 1-sentence definition. *Avoid: synonyms*`).
+5. **ADR Check:** If a decision meets ALL 3 criteria in `<axis_root>/docs/adr/README.md` (hard to reverse, surprising, real trade-off), note it under `ADR Needed` in the brief.
+6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Proceed with `/ax-plan`?"* (Options: `Proceed to /ax-plan (Recommended)`, `Revise brief`, `Stop here`), then STOP. Use actual resolved `<work_dir>` path in the handoff.
+
+## Output Template (`<selected_brief_path>`)
+# Brief: <Title>
+**Status:** LOCKED
+## Goal
+<1-2 sentences>
+## Scope
+- **In:** <bullets>
+- **Out:** <bullets>
+## Codebase Findings
+- `path/to/file`: <relevant constraint or pattern>
+## Decisions & Edge Cases
+- <resolved decision or edge case>
+## Acceptance Criteria
+- [ ] <observable, testable condition>
+## ADR Needed
+- <short title & 1-line trade-off, or "None">
