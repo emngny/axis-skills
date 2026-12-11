@@ -1,0 +1,27 @@
+README.md
+  s_627a8594084058::t_91b1fbb4ead13a 3
+  s_627a8594084058::t_86c15c3e83b602 4
+axis-howto.tr.html
+  s_627a8594084058::t_91b1fbb4ead13a 1,277
+.gitignore
+  s_627a8594084058::t_91b1fbb4ead13a 8
+  s_627a8594084058::t_b9208ae21e661c 7
+axis-howto.en.html
+  s_627a8594084058::t_91b1fbb4ead13a 1,277
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f91f8b565f581e9c28aa673d8f808bbe64d20425",
+  "prompts": {},
+  "sessions": {
+    "s_627a8594084058": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9ae66c04ffeucmIHgKbjDG7NS",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
