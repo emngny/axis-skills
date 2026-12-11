@@ -1,0 +1,30 @@
+.agents/skills/ax-grill/SKILL.md
+  s_709371a216294b::t_66be80c751ff67 26
+  s_709371a216294b::t_55b984e22fb21c 37-40
+.agents/skills/ax-plan/SKILL.md
+  s_709371a216294b::t_48dc46c286e147 37
+axis-howto.tr.html
+  s_709371a216294b::t_6ec7f417bdc411 371
+  s_709371a216294b::t_6a8b639e27dca4 440-441
+axis-howto.en.html
+  s_709371a216294b::t_bc92e7dcaf2ccd 371
+  s_709371a216294b::t_fd6c0150bd71e7 440-441
+.agents/skills/ax-review/SKILL.md
+  s_709371a216294b::t_5cacb5acba3282 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "79ea7713711dd22c86d1ba562a024fd97526b506",
+  "prompts": {},
+  "sessions": {
+    "s_709371a216294b": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9bb7dda9ffeCwZJE0DwtFF2ov",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
