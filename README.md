@@ -1,5 +1,7 @@
 # axis-skills
 
+<p align="center"><img src="assets/axis-logo.png" alt="AXIS logo" width="180"></p>
+
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Skills](https://img.shields.io/badge/skills-6-brightgreen.svg)
 
 AXIS is a workflow of six agent skills that take a task from discovery to reviewed code. Each step writes a file the next step reads, so every phase starts from a clean, explicit artifact instead of a long chat history.

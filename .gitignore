@@ -4,6 +4,8 @@
 !/LICENSE
 !/axis-howto.en.html
 !/axis-howto.tr.html
+!/assets/
+!/assets/axis-logo.png
 !/tests/
 /tests/*
 !/tests/validate-skills.test.mjs
