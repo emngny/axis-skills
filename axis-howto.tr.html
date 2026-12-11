@@ -368,7 +368,7 @@
           <span class="reset-badge">↻ Yeni Sohbet</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-grill</code> sırasında çıkan yeni terimler <code>GLOSSARY.md</code>'ye işlenir, geri dönülmez mimari kararlar ADR olarak işaretlenir.</p>
+        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-grill</code> sırasında çıkan yeni terimler önce onayınıza sunulur, onaylanınca <code>GLOSSARY.md</code>'ye işlenir; mevcut kayıtlar güncellenir, çoğaltılmaz. 3 ADR şartını sağlayan kararlar için "ADR'yi şimdi kaydet / yalnızca brief'e not düş / atla" sorulur.</p>
       </div>
 
       <div id="sc-init" class="scenario-panel">
@@ -437,8 +437,8 @@
         </div>
         <p class="skill-summary">İlgili kod tabanını araştırır, çelişkileri ve eksik edge-case'leri bulur; tur başına en fazla 4 çoktan seçmeli soruyla kapsamı kilitler.</p>
         <ul class="meta-list">
-          <li><strong>Üretir:</strong> <code>.axis/work/01-brief.md</code> + anlık <code>GLOSSARY.md</code> güncellemesi.</li>
-          <li><strong>ADR:</strong> 3 şartı sağlayan kararları <code>ADR Needed</code> olarak işaretler.</li>
+          <li><strong>Üretir:</strong> <code>.axis/work/01-brief.md</code>; <code>GLOSSARY.md</code> ve ADR dosyaları yalnızca onayınızla güncellenir.</li>
+          <li><strong>ADR:</strong> 3 şartı sağlayan kararlar için "ADR'yi şimdi kaydet / yalnızca brief'e not düş / atla" sorulur; kaydedilenler <code>ADR Needed</code> altında <code>Recorded: &lt;yol&gt;</code> olarak görünür.</li>
         </ul>
       </div>
 

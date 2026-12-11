@@ -368,7 +368,7 @@
           <span class="reset-badge">↻ New Chat</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>Tip:</strong> New terms that come up during <code>/ax-grill</code> are recorded in <code>GLOSSARY.md</code>; irreversible architectural decisions are marked as ADRs.</p>
+        <p class="scenario-note"><strong>Tip:</strong> New terms that come up during <code>/ax-grill</code> are proposed for <code>GLOSSARY.md</code> and saved only after you approve; existing entries are updated, not duplicated. Decisions that meet the 3 ADR criteria are offered for recording as ADR files, and you choose whether to record them now.</p>
       </div>
 
       <div id="sc-init" class="scenario-panel">
@@ -437,8 +437,8 @@
         </div>
         <p class="skill-summary">Researches the relevant codebase, finds contradictions and missing edge cases; locks down scope with at most 4 multiple-choice questions per round.</p>
         <ul class="meta-list">
-          <li><strong>Produces:</strong> <code>.axis/work/01-brief.md</code> + an immediate <code>GLOSSARY.md</code> update.</li>
-          <li><strong>ADR:</strong> Marks decisions that meet the 3 criteria as <code>ADR Needed</code>.</li>
+          <li><strong>Produces:</strong> <code>.axis/work/01-brief.md</code>; <code>GLOSSARY.md</code> and ADR files are updated only after your approval.</li>
+          <li><strong>ADR:</strong> Decisions that meet the 3 criteria prompt "Record ADR now / Note in brief only / Skip"; recorded ones appear as <code>Recorded: &lt;path&gt;</code> under <code>ADR Needed</code>.</li>
         </ul>
       </div>
 
