@@ -1,0 +1,29 @@
+.agents/skills/ax-review/SKILL.md
+  s_c26f42083df7d6::t_a0a8b7eda752f1 44
+  s_c26f42083df7d6::t_5808aea2d1b600 45
+.agents/skills/ax-plan/SKILL.md
+  s_c26f42083df7d6::t_12687e31fc897c 38
+  s_c26f42083df7d6::t_2aaf342f46c7c4 21
+tests/validate-skills.test.mjs
+  s_c26f42083df7d6::t_6272948a412032 198-200
+  s_c26f42083df7d6::t_8684694bcf0bcf 188-197,201
+.agents/skills/ax-code/SKILL.md
+  s_c26f42083df7d6::t_6a4629a8e70901 31
+  s_c26f42083df7d6::t_36062cf1a666d7 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ba1abe61ed934a006c2755c4ce3ffbe2eceda80",
+  "prompts": {},
+  "sessions": {
+    "s_c26f42083df7d6": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9bc619ecffeZ08QTGb06yWjbp",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
