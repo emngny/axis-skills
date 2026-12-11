@@ -185,3 +185,17 @@ test('guides do not claim all skills are flagged', () => {
     assert.ok(!content.includes("tüm skill'ler"), `${path.basename(guide)}: contains "Tüm skill'ler" claim`);
   }
 });
+
+test('lifecycle recovery rules are documented', () => {
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(plan.includes('Exception: if the exact destination exists'));
+  assert.ok(plan.includes('Write the plan file before editing the brief'));
+  assert.ok(code.includes('Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.'));
+  assert.ok(code.includes('map each Atomic Step to existing code'));
+  assert.ok(code.includes('refuse `**Status:** READY_FOR_REVIEW`'));
+  assert.ok(code.includes('this skill never performs that reset'));
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('has only `LOW` findings, and the user chooses `Finish review`'));
+  assert.ok(review.includes('in the LOW-only case it sets the plan `**Status:**` to `DONE`'));
+});
