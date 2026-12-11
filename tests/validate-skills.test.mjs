@@ -160,6 +160,30 @@ test('README has Mermaid workflow block', () => {
   assert.equal(count, 1, 'README: expected exactly one ```mermaid block');
 });
 
+test('README has Update section with both commands', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.split(/\r?\n/).includes('## Update'), 'README: missing ## Update section');
+  assert.match(readme, /^npx skills update$/m, 'README: missing npx skills update');
+  assert.match(readme, /^npx skills update -g$/m, 'README: missing npx skills update -g');
+});
+
+test('README Update section sits between Install and Skills', () => {
+  const lines = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split(/\r?\n/);
+  const install = lines.indexOf('## Install');
+  const update = lines.indexOf('## Update');
+  const skills = lines.indexOf('## Skills');
+  assert.ok(install !== -1 && update !== -1 && skills !== -1, 'README: missing Install, Update or Skills heading');
+  assert.ok(install < update && update < skills, 'README: ## Update must sit between ## Install and ## Skills');
+});
+
+test('howto guides mention skills update commands', () => {
+  for (const guide of ['axis-howto.en.html', 'axis-howto.tr.html']) {
+    const content = fs.readFileSync(path.join(ROOT, guide), 'utf8');
+    assert.ok(content.includes('npx skills update</code>'), `${guide}: missing npx skills update`);
+    assert.ok(content.includes('npx skills update -g</code>'), `${guide}: missing npx skills update -g`);
+  }
+});
+
 test('README links full guide and the guide exists', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('axis-howto.en.html'), 'README: missing link to axis-howto.en.html');
