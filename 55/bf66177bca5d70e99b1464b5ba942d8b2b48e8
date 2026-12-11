@@ -1,0 +1,26 @@
+tests/validate-skills.test.mjs
+  s_b6f441ab2ed436::t_3c8253a37aa192 166-167
+  s_b6f441ab2ed436::t_8f66e1f9d86c4b 182-183
+README.md
+  s_b6f441ab2ed436::t_bbb729f6447783 33-34,37
+axis-howto.tr.html
+  s_b6f441ab2ed436::t_25400de89ba17b 289
+axis-howto.en.html
+  s_b6f441ab2ed436::t_65f98ec7b9615c 289
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "55bf66177bca5d70e99b1464b5ba942d8b2b48e8",
+  "prompts": {},
+  "sessions": {
+    "s_b6f441ab2ed436": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9bb2d418ffeHDYACdTRsQkuM8",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
