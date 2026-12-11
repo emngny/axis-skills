@@ -1,0 +1,43 @@
+README.md
+  s_6e9a8b0c81b13e::t_b0aedb3397df5d 1-30
+LICENSE
+  s_6e9a8b0c81b13e::t_8ec641ac9c83be 1-9
+tests/validate-skills.test.mjs
+  s_2fe33d014e17c0::t_07646bfe35c0af 82,85
+  s_3b7836ef0a51ee::t_c52c23d649ff4a 1-9,21-81,83-84,86-116
+  s_2fe33d014e17c0::t_0125f9745c946c 10-20
+.gitignore
+  s_2fe33d014e17c0::t_4c544595518293 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "71cdfdbc323f06b5c2e3ed539f2eb6a8a8a398d2",
+  "prompts": {},
+  "sessions": {
+    "s_2fe33d014e17c0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9c11f277ffehv7AIfERraLf2f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    },
+    "s_3b7836ef0a51ee": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9c1881b0ffeneS8v1znlUMQoW",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    },
+    "s_6e9a8b0c81b13e": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9c1a7009ffevZwzLnuRdSB19z",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
