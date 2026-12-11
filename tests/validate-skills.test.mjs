@@ -163,8 +163,8 @@ test('README has Mermaid workflow block', () => {
 test('README has Update section with both commands', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.split(/\r?\n/).includes('## Update'), 'README: missing ## Update section');
-  assert.match(readme, /^npx skills update$/m, 'README: missing npx skills update');
-  assert.match(readme, /^npx skills update -g$/m, 'README: missing npx skills update -g');
+  assert.match(readme, /^npx skills update --source emngny\/axis-skills -p$/m, 'README: missing project update command');
+  assert.match(readme, /^npx skills update --source emngny\/axis-skills -g$/m, 'README: missing global update command');
 });
 
 test('README Update section sits between Install and Skills', () => {
@@ -179,8 +179,8 @@ test('README Update section sits between Install and Skills', () => {
 test('howto guides mention skills update commands', () => {
   for (const guide of ['axis-howto.en.html', 'axis-howto.tr.html']) {
     const content = fs.readFileSync(path.join(ROOT, guide), 'utf8');
-    assert.ok(content.includes('npx skills update</code>'), `${guide}: missing npx skills update`);
-    assert.ok(content.includes('npx skills update -g</code>'), `${guide}: missing npx skills update -g`);
+    assert.ok(content.includes('npx skills update --source emngny/axis-skills -p</code>'), `${guide}: missing project update command`);
+    assert.ok(content.includes('npx skills update --source emngny/axis-skills -g</code>'), `${guide}: missing global update command`);
   }
 });
 

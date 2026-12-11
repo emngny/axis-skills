@@ -30,11 +30,11 @@ Full guide: [https://emngny.github.io/axis-skills/axis-howto.en.html](https://em
 ## Update
 
 ```sh
-npx skills update
-npx skills update -g
+npx skills update --source emngny/axis-skills -p
+npx skills update --source emngny/axis-skills -g
 ```
 
-`npx skills update` asks which scope to update (or auto-detects it). `npx skills update -p` updates project skills only; `npx skills update -g` updates global skills only. Updates only work for skills installed with `npx skills add`. If you copied the files manually, they will not update; reinstall with `npx skills add emngny/axis-skills`.
+`--source emngny/axis-skills` limits the update to AXIS skills. `-p` updates project-scoped skills; `-g` updates global skills. Updates only work for skills installed with `npx skills add emngny/axis-skills`; manually copied files are not tracked and will not update. If you copied the files manually, they will not update; reinstall with `npx skills add emngny/axis-skills`.
 
 ## Skills
 
