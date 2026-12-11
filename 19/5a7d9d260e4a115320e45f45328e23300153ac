@@ -1,0 +1,19 @@
+README.md
+  s_2fe33d014e17c0::t_8109e6ea02dc3f 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "195a7d9d260e4a115320e45f45328e23300153ac",
+  "prompts": {},
+  "sessions": {
+    "s_2fe33d014e17c0": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d9c11f277ffehv7AIfERraLf2f",
+        "model": "claude-haiku-5-5"
+      },
+      "human_author": "Emin Günay <emingunay@gmail.com>"
+    }
+  }
+}
