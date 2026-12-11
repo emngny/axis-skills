@@ -25,7 +25,7 @@ ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
 npx skills add emngny/axis-skills
 ```
 
-Full guide: [axis-howto.en.html](axis-howto.en.html)
+Full guide: [https://emngny.github.io/axis-skills/axis-howto.en.html](https://emngny.github.io/axis-skills/axis-howto.en.html)
 
 ## Skills
 
