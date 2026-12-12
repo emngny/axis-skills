@@ -222,4 +222,8 @@ test('lifecycle recovery rules are documented', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes('has only `LOW` findings, and the user chooses `Finish review`'));
   assert.ok(review.includes('in the LOW-only case it sets the plan `**Status:**` to `DONE`'));
+  assert.ok(review.includes('only if its prior `**Status:**` is `READY_FOR_REVIEW`'));
+  assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
+  assert.ok(review.includes('PASSED: status already DONE.'));
+  assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
 });

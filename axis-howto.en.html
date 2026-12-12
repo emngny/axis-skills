@@ -408,7 +408,7 @@
 
       <div id="sc-review" class="scenario-panel">
         <div class="scenario-title">Auditing Current Changes or a PR</div>
-        <div class="scenario-desc">To review current changes or a PR, an AXIS setup and the related plan are required. If there is no setup, run <code>/ax-init</code>. If there is no plan, check the brief: if there is no brief either, run <code>/ax-grill</code> first; then create the plan with <code>/ax-plan</code>. The plan does not need to be <code>READY</code>.</div>
+        <div class="scenario-desc">To review current changes or a PR, an AXIS setup and the related plan are required. If there is no setup, run <code>/ax-init</code>. If there is no plan, check the brief: if there is no brief either, run <code>/ax-grill</code> first; then create the plan with <code>/ax-plan</code>. The plan does not need to be <code>READY</code>, but <code>ax-review</code> sets it to <code>DONE</code> only when its status is <code>READY_FOR_REVIEW</code>.</div>
         <div class="scenario-flow">
           <span class="flow-chip">/ax-review</span>
         </div>
