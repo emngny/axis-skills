@@ -262,4 +262,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
+  assert.ok(code.includes('apply the requested fix, then re-run every verification command from step 3'));
+  assert.ok(review.includes('fix the covered findings in this review session'));
+  assert.ok(review.includes('re-run this review from step 1 in the same run'));
 });

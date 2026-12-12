@@ -41,3 +41,4 @@
 !/docs/adr/0001-gate-done-on-ready-for-review.md
 !/docs/adr/0002-repair-brief-link-in-ax-resolve-before-ready.md
 docs/adr/0001-gate-done-on-ready-for-review.md
+!/docs/adr/0003-fix-review-findings-in-review-with-reverification-loop.md
