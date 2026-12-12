@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
@@ -22,10 +23,10 @@ const FORBIDDEN_DIGESTS = [
   [8, 'df8fb33d1f45146593070b03c053e07ba5a2c30f2b74c94360ee2ec657ec6f45'],
 ];
 
-function forbiddenDigestsInLine(line) {
+function forbiddenDigestsInLine(line, digests = FORBIDDEN_DIGESTS) {
   const lower = line.toLowerCase();
   const found = [];
-  for (const [length, digest] of FORBIDDEN_DIGESTS) {
+  for (const [length, digest] of digests) {
     for (let start = 0; start + length <= lower.length; start++) {
       const candidate = createHash('sha256').update(lower.slice(start, start + length), 'utf8').digest('hex');
       if (candidate === digest) {
@@ -49,6 +50,10 @@ function filesRecursively(directory) {
     const entryPath = path.join(directory, entry.name);
     return entry.isDirectory() ? filesRecursively(entryPath) : [entryPath];
   });
+}
+
+function checkIgnoreStatus(relativePath) {
+  return spawnSync('git', ['-C', ROOT, 'check-ignore', '-q', '--no-index', '--', relativePath], { encoding: 'utf8' }).status;
 }
 
 test('skill set is exactly EXPECTED_SKILLS', () => {
@@ -129,6 +134,34 @@ test('no forbidden identifiers', () => {
   }
 
   assert.equal(hits.length, 0, hits.join('\n'));
+});
+
+test('forbidden scan detects a planted digest', () => {
+  const planted = createHash('sha256').update('zzz', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInLine('fake zzz line', [[3, planted]]), [planted.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInLine('fake zzz line', []), []);
+});
+
+test('gitignore re-ignores stray files in opened folders', () => {
+  const strayPaths = [
+    'assets/notes.txt',
+    '.agents/skills/ax-code/draft.md',
+    '.agents/skills/ax-grill/extra.md',
+    '.agents/skills/ax-init/x.md',
+    '.agents/skills/ax-plan/x.md',
+    '.agents/skills/ax-resolve/x.md',
+    '.agents/skills/ax-review/x.md',
+    '.agents/skills/ax-code/nested/foo.md',
+  ];
+  for (const p of strayPaths) {
+    const status = checkIgnoreStatus(p);
+    assert.equal(status, 0, `${p}: expected ignored (exit 0), got exit ${status}`);
+  }
+  const wantedPaths = ['assets/axis-logo.png', ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  for (const p of wantedPaths) {
+    const status = checkIgnoreStatus(p);
+    assert.equal(status, 1, `${p}: expected not ignored (exit 1), got exit ${status}`);
+  }
 });
 
 test('README install line', () => {
@@ -220,6 +253,9 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(code.includes('refuse `**Status:** READY_FOR_REVIEW`'));
   assert.ok(code.includes('this skill never performs that reset'));
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assert.ok(resolve.includes('repair the brief in place'));
+  assert.ok(resolve.includes('keep `**Status:** DRAFT` and report the brief mismatch'));
   assert.ok(review.includes('has only `LOW` findings, and the user chooses `Finish review`'));
   assert.ok(review.includes('in the LOW-only case it sets the plan `**Status:**` to `DONE`'));
   assert.ok(review.includes('only if its prior `**Status:**` is `READY_FOR_REVIEW`'));
