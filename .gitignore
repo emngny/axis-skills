@@ -43,3 +43,4 @@
 docs/adr/0001-gate-done-on-ready-for-review.md
 !/docs/adr/0003-fix-review-findings-in-review-with-reverification-loop.md
 !/docs/adr/0004-derive-review-default-branch-from-origin-head.md
+!/docs/adr/0005-guard-guide-tabs-and-test-the-guard.md

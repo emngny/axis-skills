@@ -529,10 +529,12 @@
     const panels = document.querySelectorAll('.scenario-panel');
     buttons.forEach(btn => {
       btn.addEventListener('click', () => {
+        const panel = document.getElementById(btn.dataset.target);
+        if (!panel) return;
         buttons.forEach(b => b.classList.remove('active'));
         panels.forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
-        document.getElementById(btn.dataset.target).classList.add('active');
+        panel.classList.add('active');
       });
     });
   </script>

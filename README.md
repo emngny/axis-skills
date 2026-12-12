@@ -56,7 +56,7 @@ npx skills update --source emngny/axis-skills -g
 - **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan; explicitly selected `IN_PROGRESS` work can resume with READY provenance (`.agents/skills/ax-code/SKILL.md`).
 - **Fresh chat recommended between phases** — `/ax-resolve` and `/ax-code` offer a new chat (recommended) so the next agent reads only the written files. You can also continue in the same chat; the skill then loads the next skill there (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`).
 - **Multi-repo aware** — `/ax-init` detects the root repo and each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
-- **Tests and decisions are mandatory** — every plan needs a unit-test file and step (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
+- **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief explicitly waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
 
 ## License
 

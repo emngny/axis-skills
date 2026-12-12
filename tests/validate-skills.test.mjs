@@ -237,9 +237,28 @@ test('guides do not claim all skills are flagged', () => {
     path.join(ROOT, 'axis-howto.tr.html'),
   ];
   for (const guide of guides) {
-    const content = fs.readFileSync(guide, 'utf8').toLowerCase();
+    const content = fs.readFileSync(guide, 'utf8').toLowerCase().replace(/’/g, "'");
     assert.ok(!content.includes('all skills'), `${path.basename(guide)}: contains "All skills" claim`);
     assert.ok(!content.includes("tüm skill'ler"), `${path.basename(guide)}: contains "Tüm skill'ler" claim`);
+    assert.ok(!content.includes('every skill'), `${path.basename(guide)}: contains "every skill" claim`);
+    assert.ok(!content.includes('tüm skill'), `${path.basename(guide)}: contains "tüm skill" claim`);
+  }
+});
+
+test('guide tab targets match panel ids', () => {
+  const guides = [
+    path.join(ROOT, 'axis-howto.en.html'),
+    path.join(ROOT, 'axis-howto.tr.html'),
+  ];
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8');
+    const targets = new Set([...content.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id));
+    const panelIds = new Set([...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)]
+      .map(([tag]) => tag.match(/\bid="([^"]+)"/)?.[1])
+      .filter(Boolean));
+    assert.ok(targets.size > 0, `${path.basename(guide)}: no tab targets`);
+    assert.ok(panelIds.size > 0, `${path.basename(guide)}: no scenario panels`);
+    assert.deepEqual(panelIds, targets, `${path.basename(guide)}: tab targets and panel ids differ`);
   }
 });
 
@@ -275,4 +294,6 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(code.includes('apply the requested fix, then re-run every verification command from step 3'));
   assert.ok(review.includes('fix the covered findings in this review session'));
   assert.ok(review.includes('re-run this review from step 1 in the same run'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('unless the brief explicitly waives it'));
+  const contextPath = path.join(ROOT, '.axis', 'context.md'); if (fs.existsSync(contextPath)) assert.ok(fs.readFileSync(contextPath, 'utf8').includes('resumes an explicitly selected `IN_PROGRESS` plan'));
 });
