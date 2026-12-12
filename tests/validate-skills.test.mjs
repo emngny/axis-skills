@@ -245,9 +245,16 @@ test('guides do not claim all skills are flagged', () => {
 
 test('lifecycle recovery rules are documented', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('Exception: if the exact destination exists'));
   assert.ok(plan.includes('Write the plan file before editing the brief'));
+  assert.ok(plan.includes('creating a new dated plan does not require an existing plan'));
+  assert.ok(plan.includes('ö→o'));
+  assert.ok(init.includes('Workspace root (outside version control'));
+  assert.ok(init.includes('first direct child Git repository in alphabetical path order is `(Recommended)`'));
+  assert.ok(init.includes('stay unversioned and cannot be committed or backed up via Git'));
+  assert.ok(init.includes('only when `<axis_root>` is inside a Git repository'));
   assert.ok(code.includes('Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.'));
   assert.ok(code.includes('map each Atomic Step to existing code'));
   assert.ok(code.includes('refuse `**Status:** READY_FOR_REVIEW`'));
@@ -262,6 +269,9 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
+  assert.ok(review.includes('resolve `refs/remotes/origin/HEAD`'));
+  assert.ok(review.includes('fall back to `refs/heads/main`'));
+  assert.ok(review.includes('only if that also fails, ask the user for the exact default branch ref'))
   assert.ok(code.includes('apply the requested fix, then re-run every verification command from step 3'));
   assert.ok(review.includes('fix the covered findings in this review session'));
   assert.ok(review.includes('re-run this review from step 1 in the same run'));
