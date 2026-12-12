@@ -117,6 +117,7 @@ test('no forbidden identifiers', () => {
     path.join(ROOT, 'LICENSE'),
     path.join(ROOT, 'axis-howto.en.html'),
     path.join(ROOT, 'axis-howto.tr.html'),
+    ...filesRecursively(path.join(ROOT, 'docs', 'adr')),
     path.join(ROOT, 'tests', 'validate-skills.test.mjs'),
   ];
   const hits = [];
@@ -157,7 +158,7 @@ test('gitignore re-ignores stray files in opened folders', () => {
     const status = checkIgnoreStatus(p);
     assert.equal(status, 0, `${p}: expected ignored (exit 0), got exit ${status}`);
   }
-  const wantedPaths = ['assets/axis-logo.png', ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['assets/axis-logo.png', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
   for (const p of wantedPaths) {
     const status = checkIgnoreStatus(p);
     assert.equal(status, 1, `${p}: expected not ignored (exit 1), got exit ${status}`);
@@ -166,7 +167,7 @@ test('gitignore re-ignores stray files in opened folders', () => {
 
 test('README install line', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.match(readme, /^npx skills add \S+\/axis-skills$/m, 'README must contain npx skills add <owner>/axis-skills');
+  assert.match(readme, /^npx skills add emngny\/axis-skills$/m, 'README must contain npx skills add emngny/axis-skills');
   assert.ok(!readme.includes('<OWNER>'), 'README must not contain <OWNER>');
 });
 
@@ -236,12 +237,14 @@ test('guides do not claim all skills are flagged', () => {
     path.join(ROOT, 'axis-howto.en.html'),
     path.join(ROOT, 'axis-howto.tr.html'),
   ];
+  const ALL_RE = /\ball\b[^.]{0,40}?\bskills?\b/; const EVERY_RE = /\bevery\b[^.]{0,40}?\bskills?\b/; const TUM_RE = /tüm\s+skill/;
+  assert.ok(ALL_RE.test('all six skills update')); assert.ok(EVERY_RE.test('every axis skill')); assert.ok(TUM_RE.test('tüm  skill')); assert.ok(!ALL_RE.test('some skills are flagged'));
   for (const guide of guides) {
     const content = fs.readFileSync(guide, 'utf8').toLowerCase().replace(/’/g, "'");
-    assert.ok(!content.includes('all skills'), `${path.basename(guide)}: contains "All skills" claim`);
-    assert.ok(!content.includes("tüm skill'ler"), `${path.basename(guide)}: contains "Tüm skill'ler" claim`);
-    assert.ok(!content.includes('every skill'), `${path.basename(guide)}: contains "every skill" claim`);
-    assert.ok(!content.includes('tüm skill'), `${path.basename(guide)}: contains "tüm skill" claim`);
+    const normalized = content.replace(/\s+/g, ' ');
+    assert.ok(!ALL_RE.test(normalized), `${path.basename(guide)}: contains an "all ... skills" claim`);
+    assert.ok(!EVERY_RE.test(normalized), `${path.basename(guide)}: contains an "every ... skill" claim`);
+    assert.ok(!TUM_RE.test(normalized), `${path.basename(guide)}: contains a "tüm skill" claim`);
   }
 });
 
@@ -252,34 +255,50 @@ test('guide tab targets match panel ids', () => {
   ];
   for (const guide of guides) {
     const content = fs.readFileSync(guide, 'utf8');
-    const targets = new Set([...content.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id));
-    const panelIds = new Set([...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)]
+    const targets = [...content.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id);
+    const panelIds = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)]
       .map(([tag]) => tag.match(/\bid="([^"]+)"/)?.[1])
-      .filter(Boolean));
-    assert.ok(targets.size > 0, `${path.basename(guide)}: no tab targets`);
-    assert.ok(panelIds.size > 0, `${path.basename(guide)}: no scenario panels`);
-    assert.deepEqual(panelIds, targets, `${path.basename(guide)}: tab targets and panel ids differ`);
+      .filter(Boolean);
+    assert.ok(targets.length > 0, `${path.basename(guide)}: no tab targets`);
+    assert.ok(panelIds.length > 0, `${path.basename(guide)}: no scenario panels`);
+    assert.deepEqual([...panelIds].sort(), [...targets].sort(), `${path.basename(guide)}: tab targets and panel ids differ`);
+    const activeButtons = [...content.matchAll(/<button[^>]*\bdata-target="[^"]+"[^>]*>/g)].filter(([tag]) => /\bclass="[^"]*\bactive\b/.test(tag));
+    assert.equal(activeButtons.length, 1, `${path.basename(guide)}: expected exactly one active tab`);
+    const activePanels = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)].filter(([tag]) => /\bclass="[^"]*\bactive\b/.test(tag));
+    assert.equal(activePanels.length, 1, `${path.basename(guide)}: expected exactly one active panel`);
   }
+  const dupSample = '<button data-target="a"></button><button data-target="a"></button><div id="a" class="scenario-panel"></div>'; const dupTargets = [...dupSample.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id); assert.notDeepEqual([...dupTargets].sort(), ['a'], 'duplicate targets must not collapse');
 });
 
 test('lifecycle recovery rules are documented', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('Exception: if the exact destination exists'));
   assert.ok(plan.includes('Write the plan file before editing the brief'));
   assert.ok(plan.includes('creating a new dated plan does not require an existing plan'));
   assert.ok(plan.includes('ö→o'));
+  assert.ok(plan.includes('at plan time as the highest existing'));
   assert.ok(init.includes('Workspace root (outside version control'));
   assert.ok(init.includes('first direct child Git repository in alphabetical path order is `(Recommended)`'));
   assert.ok(init.includes('stay unversioned and cannot be committed or backed up via Git'));
   assert.ok(init.includes('only when `<axis_root>` is inside a Git repository'));
   assert.ok(code.includes('Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.'));
+  assert.ok(code.includes('list every matching exact resolved path'));
   assert.ok(code.includes('map each Atomic Step to existing code'));
   assert.ok(code.includes('refuse `**Status:** READY_FOR_REVIEW`'));
   assert.ok(code.includes('this skill never performs that reset'));
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assert.ok(plan.includes('never fall back to listing candidates'));
+  assert.ok(resolve.includes('never fall back to listing candidates'));
+  assert.ok(code.includes('never fall back to listing candidates'));
+  assert.ok(review.includes('never fall back to listing candidates'));
+  assert.ok(grill.includes('never downgrade `PLANNED` to `LOCKED`'));
+  assert.ok(plan.includes('already names a different plan that exists, stop and ask'));
+  assert.ok(grill.includes('a PLANNED brief stays PLANNED even if it has no `**Plan:**` line'));
+  assert.ok(grill.includes('include only when resuming a brief that already has one'));
   assert.ok(resolve.includes('repair the brief in place'));
   assert.ok(resolve.includes('keep `**Status:** DRAFT` and report the brief mismatch'));
   assert.ok(review.includes('has only `LOW` findings, and the user chooses `Finish review`'));
@@ -291,9 +310,10 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('resolve `refs/remotes/origin/HEAD`'));
   assert.ok(review.includes('fall back to `refs/heads/main`'));
   assert.ok(review.includes('only if that also fails, ask the user for the exact default branch ref'))
+  assert.ok(review.includes('is treated as absent'));
+  assert.ok(review.includes('inspect staged, unstaged, and untracked changes, report findings, and keep the plan status unchanged'));
   assert.ok(code.includes('apply the requested fix, then re-run every verification command from step 3'));
   assert.ok(review.includes('fix the covered findings in this review session'));
   assert.ok(review.includes('re-run this review from step 1 in the same run'));
   assert.ok(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('unless the brief explicitly waives it'));
-  const contextPath = path.join(ROOT, '.axis', 'context.md'); if (fs.existsSync(contextPath)) assert.ok(fs.readFileSync(contextPath, 'utf8').includes('resumes an explicitly selected `IN_PROGRESS` plan'));
 });

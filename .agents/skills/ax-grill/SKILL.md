@@ -16,7 +16,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 
 ## Artifact Identity
 - Name each new brief `<work_dir>/01-YYYY-MM-DD-<topic>-brief.md`. Use the local current date when creating it. Derive `<topic>` from the final brief title as concise lowercase ASCII kebab-case; transliterate Turkish characters. These placeholders describe the pattern and are never written literally.
-- Check the exact destination before writing. If it exists, ask with the native question tool whether to resume that exact brief or start a distinct topic/identity. Recommend starting a distinct job; if resuming, preserve and continue its content rather than resetting it. Never overwrite another task or rename existing artifacts.
+- Check the exact destination before writing. If it exists, ask with the native question tool whether to resume that exact brief or start a distinct topic/identity. Recommend starting a distinct job; if resuming, preserve and continue its content rather than resetting it. When resuming, preserve the brief's existing `**Status:**` and `**Plan:**` metadata; never downgrade `PLANNED` to `LOCKED`. Never overwrite another task or rename existing artifacts.
 - When starting distinct identity, get a distinct title/topic and recompute the destination; repeat the existence check before writing.
 
 ## Hard Gates
@@ -38,11 +38,12 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 5. **ADR Check:** If a decision meets ALL 3 criteria in `<axis_root>/docs/adr/README.md` (hard to reverse, surprising, real trade-off), ask via the native question tool: *"Record this decision as an ADR now?"* (Options: `Record ADR now (Recommended)`, `Note in brief only`, `Skip`).
    - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none). Create `<axis_root>/docs/adr/NNNN-<short-title>.md` using the README template (`# NNNN: <Title>`, `Status:`, `Context:`, `Decision:`, `Consequences:`). If README has an `## Index` section, append the entry there; never rewrite other README content. Record the path under `ADR Needed` as `Recorded: <path>`.
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
-6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"* (Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`). On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Revise brief`, return to step 3; on `Stop here`, end. Use actual resolved `<work_dir>` path in the handoff.
+6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (when resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line; preserve the `**Plan:**` line exactly when present, omit it otherwise) (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"* (Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`). On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Revise brief`, return to step 3; on `Stop here`, end. Use actual resolved `<work_dir>` path in the handoff.
 
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
 **Status:** LOCKED
+**Plan:** <existing plan path — include only when resuming a brief that already has one; omit otherwise>
 ## Goal
 <1-2 sentences>
 ## Scope
