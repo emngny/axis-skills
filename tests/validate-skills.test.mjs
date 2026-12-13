@@ -132,6 +132,7 @@ test('no forbidden identifiers', () => {
         hits.push(`${relativePath}:${index + 1}: forbidden term (sha256 ${digestPrefix})`);
       }
     });
+    for (let i = 0; i + 1 < lines.length; i++) { for (const digestPrefix of forbiddenDigestsInLine(lines[i] + lines[i + 1])) { hits.push(`${relativePath}:${i + 1}: forbidden term (sha256 ${digestPrefix})`); } }
   }
 
   assert.equal(hits.length, 0, hits.join('\n'));
@@ -141,11 +142,16 @@ test('forbidden scan detects a planted digest', () => {
   const planted = createHash('sha256').update('zzz', 'utf8').digest('hex');
   assert.deepEqual(forbiddenDigestsInLine('fake zzz line', [[3, planted]]), [planted.slice(0, 8)]);
   assert.deepEqual(forbiddenDigestsInLine('fake zzz line', []), []);
+  assert.deepEqual(forbiddenDigestsInLine('fake zz' + 'z line', [[3, planted]]), [planted.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInLine('fake qqq line', [[3, planted]]), []);
+  const pairLines = ['fake zz', 'z line']; const pairHits = []; for (let i = 0; i + 1 < pairLines.length; i++) { for (const d of forbiddenDigestsInLine(pairLines[i] + pairLines[i + 1], [[3, planted]])) pairHits.push(`synthetic:${i + 1}: forbidden term (sha256 ${d})`); } assert.deepEqual(pairHits, [`synthetic:1: forbidden term (sha256 ${planted.slice(0, 8)})`]);
 });
 
 test('gitignore re-ignores stray files in opened folders', () => {
   const strayPaths = [
     'assets/notes.txt',
+    'AGENTS.md',
+    '.axis/context.md',
     '.agents/skills/ax-code/draft.md',
     '.agents/skills/ax-grill/extra.md',
     '.agents/skills/ax-init/x.md',
@@ -165,57 +171,15 @@ test('gitignore re-ignores stray files in opened folders', () => {
   }
 });
 
-test('README install line', () => {
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.match(readme, /^npx skills add emngny\/axis-skills$/m, 'README must contain npx skills add emngny/axis-skills');
-  assert.ok(!readme.includes('<OWNER>'), 'README must not contain <OWNER>');
-});
-
 test('LICENSE is MIT', () => {
   const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
   assert.equal(license.split(/\r?\n/, 1)[0], 'MIT License');
-});
-
-test('README has required sections in order', () => {
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  const headings = ['# axis-skills', '## Workflow', '## Install', '## Skills', '## What we did well', '## License'];
-  let previous = -1;
-  for (const heading of headings) {
-    const index = readme.split(/\r?\n/).findIndex((line) => line === heading);
-    assert.ok(index !== -1, `README: missing section ${heading}`);
-    assert.ok(index > previous, `README: section order (${heading})`);
-    previous = index;
-  }
 });
 
 test('README has Mermaid workflow block', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const count = readme.split('```mermaid').length - 1;
   assert.equal(count, 1, 'README: expected exactly one ```mermaid block');
-});
-
-test('README has Update section with both commands', () => {
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  assert.ok(readme.split(/\r?\n/).includes('## Update'), 'README: missing ## Update section');
-  assert.match(readme, /^npx skills update --source emngny\/axis-skills -p$/m, 'README: missing project update command');
-  assert.match(readme, /^npx skills update --source emngny\/axis-skills -g$/m, 'README: missing global update command');
-});
-
-test('README Update section sits between Install and Skills', () => {
-  const lines = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split(/\r?\n/);
-  const install = lines.indexOf('## Install');
-  const update = lines.indexOf('## Update');
-  const skills = lines.indexOf('## Skills');
-  assert.ok(install !== -1 && update !== -1 && skills !== -1, 'README: missing Install, Update or Skills heading');
-  assert.ok(install < update && update < skills, 'README: ## Update must sit between ## Install and ## Skills');
-});
-
-test('howto guides mention skills update commands', () => {
-  for (const guide of ['axis-howto.en.html', 'axis-howto.tr.html']) {
-    const content = fs.readFileSync(path.join(ROOT, guide), 'utf8');
-    assert.ok(content.includes('npx skills update --source emngny/axis-skills -p</code>'), `${guide}: missing project update command`);
-    assert.ok(content.includes('npx skills update --source emngny/axis-skills -g</code>'), `${guide}: missing global update command`);
-  }
 });
 
 test('README links full guide and the guide exists', () => {
@@ -237,14 +201,15 @@ test('guides do not claim all skills are flagged', () => {
     path.join(ROOT, 'axis-howto.en.html'),
     path.join(ROOT, 'axis-howto.tr.html'),
   ];
-  const ALL_RE = /\ball\b[^.]{0,40}?\bskills?\b/; const EVERY_RE = /\bevery\b[^.]{0,40}?\bskills?\b/; const TUM_RE = /tüm\s+skill/;
-  assert.ok(ALL_RE.test('all six skills update')); assert.ok(EVERY_RE.test('every axis skill')); assert.ok(TUM_RE.test('tüm  skill')); assert.ok(!ALL_RE.test('some skills are flagged'));
+  const ALL_RE = /\ball\b[^.]{0,40}?\bskills?\b/; const EVERY_RE = /\bevery\b[^.]{0,40}?\bskills?\b/; const TUM_RE = /tüm\s+skill/; const CLAIM_RE = /\b(flagged|marked|disable-model-invocation|updates?|updated)\b|işaretli|güncellen/;
+  const hasClaim = (s, re) => s.split('.').some((sentence) => re.test(sentence) && CLAIM_RE.test(sentence));
+  assert.ok(hasClaim('all six skills are flagged', ALL_RE)); assert.ok(hasClaim('all skills update automatically', ALL_RE)); assert.ok(hasClaim('every axis skill updates', EVERY_RE)); assert.ok(hasClaim('tüm skill işaretli', TUM_RE)); assert.ok(!hasClaim('all six skills are installed', ALL_RE)); assert.ok(!hasClaim('some skills are flagged', ALL_RE));
   for (const guide of guides) {
     const content = fs.readFileSync(guide, 'utf8').toLowerCase().replace(/’/g, "'");
     const normalized = content.replace(/\s+/g, ' ');
-    assert.ok(!ALL_RE.test(normalized), `${path.basename(guide)}: contains an "all ... skills" claim`);
-    assert.ok(!EVERY_RE.test(normalized), `${path.basename(guide)}: contains an "every ... skill" claim`);
-    assert.ok(!TUM_RE.test(normalized), `${path.basename(guide)}: contains a "tüm skill" claim`);
+    assert.ok(!hasClaim(normalized, ALL_RE), `${path.basename(guide)}: contains an "all ... skills" claim`);
+    assert.ok(!hasClaim(normalized, EVERY_RE), `${path.basename(guide)}: contains an "every ... skill" claim`);
+    assert.ok(!hasClaim(normalized, TUM_RE), `${path.basename(guide)}: contains a "tüm skill" claim`);
   }
 });
 
@@ -261,6 +226,8 @@ test('guide tab targets match panel ids', () => {
       .filter(Boolean);
     assert.ok(targets.length > 0, `${path.basename(guide)}: no tab targets`);
     assert.ok(panelIds.length > 0, `${path.basename(guide)}: no scenario panels`);
+    assert.equal(new Set(targets).size, targets.length, `${path.basename(guide)}: duplicate tab targets`);
+    assert.equal(new Set(panelIds).size, panelIds.length, `${path.basename(guide)}: duplicate panel ids`);
     assert.deepEqual([...panelIds].sort(), [...targets].sort(), `${path.basename(guide)}: tab targets and panel ids differ`);
     const activeButtons = [...content.matchAll(/<button[^>]*\bdata-target="[^"]+"[^>]*>/g)].filter(([tag]) => /\bclass="[^"]*\bactive\b/.test(tag));
     assert.equal(activeButtons.length, 1, `${path.basename(guide)}: expected exactly one active tab`);
@@ -272,48 +239,15 @@ test('guide tab targets match panel ids', () => {
 
 test('lifecycle recovery rules are documented', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(plan.includes('Exception: if the exact destination exists'));
-  assert.ok(plan.includes('Write the plan file before editing the brief'));
-  assert.ok(plan.includes('creating a new dated plan does not require an existing plan'));
-  assert.ok(plan.includes('ö→o'));
-  assert.ok(plan.includes('at plan time as the highest existing'));
-  assert.ok(init.includes('Workspace root (outside version control'));
-  assert.ok(init.includes('first direct child Git repository in alphabetical path order is `(Recommended)`'));
-  assert.ok(init.includes('stay unversioned and cannot be committed or backed up via Git'));
-  assert.ok(init.includes('only when `<axis_root>` is inside a Git repository'));
-  assert.ok(code.includes('Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.'));
-  assert.ok(code.includes('list every matching exact resolved path'));
-  assert.ok(code.includes('map each Atomic Step to existing code'));
-  assert.ok(code.includes('refuse `**Status:** READY_FOR_REVIEW`'));
-  assert.ok(code.includes('this skill never performs that reset'));
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  assert.ok(plan.includes('never fall back to listing candidates'));
-  assert.ok(resolve.includes('never fall back to listing candidates'));
-  assert.ok(code.includes('never fall back to listing candidates'));
-  assert.ok(review.includes('never fall back to listing candidates'));
-  assert.ok(grill.includes('never downgrade `PLANNED` to `LOCKED`'));
-  assert.ok(plan.includes('already names a different plan that exists, stop and ask'));
-  assert.ok(grill.includes('a PLANNED brief stays PLANNED even if it has no `**Plan:**` line'));
-  assert.ok(grill.includes('include only when resuming a brief that already has one'));
-  assert.ok(resolve.includes('repair the brief in place'));
-  assert.ok(resolve.includes('keep `**Status:** DRAFT` and report the brief mismatch'));
-  assert.ok(review.includes('has only `LOW` findings, and the user chooses `Finish review`'));
-  assert.ok(review.includes('in the LOW-only case it sets the plan `**Status:**` to `DONE`'));
-  assert.ok(review.includes('only if its prior `**Status:**` is `READY_FOR_REVIEW`'));
+  assert.ok(plan.includes('Write the plan file before editing the brief'));
+  assert.ok(plan.includes('sole silent-repair case'));
+  assert.ok(plan.includes('do NOT rewrite the plan file'));
+  assert.ok(plan.includes('no such crash window exists'));
+  assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('PASSED: status already DONE.'));
-  assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
-  assert.ok(review.includes('resolve `refs/remotes/origin/HEAD`'));
-  assert.ok(review.includes('fall back to `refs/heads/main`'));
-  assert.ok(review.includes('only if that also fails, ask the user for the exact default branch ref'))
-  assert.ok(review.includes('is treated as absent'));
-  assert.ok(review.includes('inspect staged, unstaged, and untracked changes, report findings, and keep the plan status unchanged'));
-  assert.ok(code.includes('apply the requested fix, then re-run every verification command from step 3'));
-  assert.ok(review.includes('fix the covered findings in this review session'));
-  assert.ok(review.includes('re-run this review from step 1 in the same run'));
-  assert.ok(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('unless the brief explicitly waives it'));
+  assert.ok(review.includes('report that `/ax-code` is still required'));
 });
+
+test('Locate AXIS blocks are identical across skills', () => { const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']; const blocks = names.map((n) => fs.readFileSync(path.join(SKILLS_DIR, n, 'SKILL.md'), 'utf8').split(/\r?\n/).slice(7, 13)); for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`); });

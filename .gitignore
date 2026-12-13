@@ -7,6 +7,11 @@
 !/assets/
 /assets/*
 !/assets/axis-logo.png
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/test.yml
 !/tests/
 /tests/*
 !/tests/validate-skills.test.mjs
