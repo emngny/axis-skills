@@ -11,7 +11,8 @@ const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolv
 const SKILLS_DIR = path.join(ROOT, '.agents', 'skills');
 // Forbidden terms are stored only as [length, SHA-256 of lowercased term] pairs, so this
 // public file names no employer, username, or local path. A term is found when some
-// lowercased substring of a scanned line has the same length and digest.
+// lowercased substring of a normalized scanned file (entities decoded, tags and CR/LF
+// removed) has the same length and digest.
 const FORBIDDEN_DIGESTS = [
   [8, 'b1fdd9fb306fcd910a30a9aa4718c710f6d7386c7ad9cf6bbc046224c2b33a47'],
   [6, 'cc6d7cb4421504e940652a362b6f3ce48eee51a51082e08539b05bc5d6ed0812'],
@@ -23,8 +24,15 @@ const FORBIDDEN_DIGESTS = [
   [8, 'df8fb33d1f45146593070b03c053e07ba5a2c30f2b74c94360ee2ec657ec6f45'],
 ];
 
-function forbiddenDigestsInLine(line, digests = FORBIDDEN_DIGESTS) {
-  const lower = line.toLowerCase();
+function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
+  const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  const decoded = text.replace(/&#(\d+);|&#[xX]([0-9a-fA-F]+);|&(amp|lt|gt|quot|apos);/g, (match, dec, hex, named) => {
+    if (named) return namedEntities[named];
+    const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+    return code > 0x10FFFF ? match : String.fromCodePoint(code);
+  });
+  const normalized = decoded.replace(/<[^>]*>/g, '').replace(/[\r\n]/g, '');
+  const lower = normalized.toLowerCase();
   const found = [];
   for (const [length, digest] of digests) {
     for (let start = 0; start + length <= lower.length; start++) {
@@ -125,14 +133,9 @@ test('no forbidden identifiers', () => {
   for (const filePath of filesToScan) {
     const content = fs.readFileSync(filePath, 'utf8');
     const relativePath = path.relative(ROOT, filePath).split(path.sep).join('/');
-    const lines = content.split(/\r?\n/);
-
-    lines.forEach((line, index) => {
-      for (const digestPrefix of forbiddenDigestsInLine(line)) {
-        hits.push(`${relativePath}:${index + 1}: forbidden term (sha256 ${digestPrefix})`);
-      }
-    });
-    for (let i = 0; i + 1 < lines.length; i++) { for (const digestPrefix of forbiddenDigestsInLine(lines[i] + lines[i + 1])) { hits.push(`${relativePath}:${i + 1}: forbidden term (sha256 ${digestPrefix})`); } }
+    for (const digestPrefix of forbiddenDigestsInText(content)) {
+      hits.push(`${relativePath}: forbidden term (sha256 ${digestPrefix})`);
+    }
   }
 
   assert.equal(hits.length, 0, hits.join('\n'));
@@ -140,11 +143,19 @@ test('no forbidden identifiers', () => {
 
 test('forbidden scan detects a planted digest', () => {
   const planted = createHash('sha256').update('zzz', 'utf8').digest('hex');
-  assert.deepEqual(forbiddenDigestsInLine('fake zzz line', [[3, planted]]), [planted.slice(0, 8)]);
-  assert.deepEqual(forbiddenDigestsInLine('fake zzz line', []), []);
-  assert.deepEqual(forbiddenDigestsInLine('fake zz' + 'z line', [[3, planted]]), [planted.slice(0, 8)]);
-  assert.deepEqual(forbiddenDigestsInLine('fake qqq line', [[3, planted]]), []);
-  const pairLines = ['fake zz', 'z line']; const pairHits = []; for (let i = 0; i + 1 < pairLines.length; i++) { for (const d of forbiddenDigestsInLine(pairLines[i] + pairLines[i + 1], [[3, planted]])) pairHits.push(`synthetic:${i + 1}: forbidden term (sha256 ${d})`); } assert.deepEqual(pairHits, [`synthetic:1: forbidden term (sha256 ${planted.slice(0, 8)})`]);
+  const hit = [planted.slice(0, 8)];
+  assert.deepEqual(forbiddenDigestsInText('fake zzz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zzz line', []), []);
+  assert.deepEqual(forbiddenDigestsInText('fake zz' + 'z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake qqq line', [[3, planted]]), []);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<strong>z</strong> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&#122; line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&#x7a; line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&lt;b&gt;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z\nz\nz line', [[3, planted]]), hit);
+  const plantedAmp = createHash('sha256').update('z&z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), []);
 });
 
 test('gitignore re-ignores stray files in opened folders', () => {
