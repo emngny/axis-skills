@@ -6,10 +6,12 @@ description: Review repository changes against their execution plan.
 # Skill: ax-review (Diff & Plan Audit)
 
 ## Locate AXIS
-- Scan the workspace root and each immediate child Git repository (`.git` file or directory) for `.axis/context.md`.
-- With zero matches, stop and direct the user to `/ax-init`. With multiple matches, ask which exact context path to use; never choose automatically. Mark the workspace-root match `(Recommended)` when present, otherwise the first listed path, and wait for the user's selection.
+- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repositories (`.git` file/directory) of current folder. Deduplicate by path.
+- Exactly one match -> treat as `<axis_root>`, no asking.
+- Multiple matches -> ask exact path, never choose automatically; mark nearest-to-current-folder match `(Recommended)` (self, ancestors upward, then children); wait for selection.
+- Zero matches -> stop, direct user to `/ax-init`.
 - Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`. For ADRs, use the `## ADR Index` section in `<axis_root>/.axis/context.md` (one line per ADR: repository-relative path — title [keywords]): read in full only ADRs matching the current task; when relevance is uncertain, read it. If the index section is missing, generate it on this call from each `docs/adr/NNNN-*.md` filename, title line, and opening lines — silently, as derived data. If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting. If the index is malformed or a listed file is missing, fall back to reading all ADRs.
-- Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from the workspace root. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
+- Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from `<axis_root>`. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
 
 ## Objective
 Perform a high-signal code review of current changes against the selected plan and project constraints.
@@ -96,7 +98,8 @@ Perform a high-signal code review of current changes against the selected plan a
    - If pre-loop status was `DONE`, restore `DONE`.
    - For any other pre-loop status, restore value verbatim; if missing, leave `IN_PROGRESS` and report.
    - If any verification fails, restore nothing: leave `IN_PROGRESS`, report failure, and do not re-run review for a DONE decision.
-   - Then re-run review from step 1 in same run; apply step 5 DONE gate using exit status as prior status.
+   - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run, already-selected plan; apply step 5 DONE gate using exit status as prior status.
+   - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
    - Ask handoff again if findings remain, then STOP.
    - `Finish review` ends without deleting, committing, pushing, or changing code files.
    - For LOW-only, set `DONE` only when prior status is `READY_FOR_REVIEW`, as defined in step 5.

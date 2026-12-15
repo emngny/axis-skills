@@ -334,7 +334,7 @@
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler.</p>
+        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
@@ -403,7 +403,7 @@
           <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-resolve</span>
         </div>
-        <p class="scenario-note"><strong>Çıktı:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: READY</code>). Geliştirici başka hiçbir belge okumadan tüm dosya yollarını, hata kodlarını, mevcut helper'ları ve unit test adımlarını görür.</p>
+        <p class="scenario-note"><strong>Çıktı:</strong> <code>.axis/work/02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: READY</code>). Geliştirici başka hiçbir belge okumadan tüm dosya yollarını, hata kodlarını, mevcut helper'ları ve unit test adımlarını görür.</p>
       </div>
 
       <div id="sc-review" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-review" tabindex="0">
@@ -438,7 +438,7 @@
         </div>
         <p class="skill-summary">İlgili kod tabanını araştırır, çelişkileri ve eksik edge-case'leri bulur; tur başına en fazla 4 çoktan seçmeli soruyla kapsamı kilitler.</p>
         <ul class="meta-list">
-          <li><strong>Üretir:</strong> <code>.axis/work/01-brief.md</code>; <code>GLOSSARY.md</code> ve ADR dosyaları yalnızca onayınızla güncellenir.</li>
+          <li><strong>Üretir:</strong> <code>.axis/work/01-YYYY-MM-DD-&lt;topic&gt;-brief.md</code>; <code>GLOSSARY.md</code> ve ADR dosyaları yalnızca onayınızla güncellenir.</li>
           <li><strong>ADR:</strong> 3 şartı sağlayan kararlar için "ADR'yi şimdi kaydet / yalnızca brief'e not düş / atla" sorulur; kaydedilenler <code>ADR Needed</code> altında <code>Recorded: &lt;yol&gt;</code> olarak görünür.</li>
         </ul>
       </div>
@@ -448,9 +448,9 @@
           <span class="skill-cmd">/ax-plan</span>
           <span class="badge gate">Kod Yazmaz</span>
         </div>
-        <p class="skill-summary"><code>01-brief.md</code> dosyasını sıfır bağlamlı bir geliştiricinin tek başına uygulayabileceği kesin, sıralı teknik plana dönüştürür.</p>
+        <p class="skill-summary"><code>01-YYYY-MM-DD-&lt;topic&gt;-brief.md</code> dosyasını sıfır bağlamlı bir geliştiricinin tek başına uygulayabileceği kesin, sıralı teknik plana dönüştürür.</p>
         <ul class="meta-list">
-          <li><strong>Üretir:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: DRAFT</code>).</li>
+          <li><strong>Üretir:</strong> <code>.axis/work/02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: DRAFT</code>).</li>
           <li><strong>Zorunlu:</strong> Kesin dosya/sembol adları, hata davranışları, mevcut helper'lar ve <strong>unit test adımı</strong>.</li>
         </ul>
       </div>
@@ -460,9 +460,9 @@
           <span class="skill-cmd">/ax-resolve</span>
           <span class="badge gate">Kod Yazmaz</span>
         </div>
-        <p class="skill-summary">Planı sıfır bağlamlı geliştirici gözüyle denetler. Nesnel açıkları doğrudan <code>02-plan.md</code> içine yamar, sadece karar gereken ödünleşmeleri sorar.</p>
+        <p class="skill-summary">Planı sıfır bağlamlı geliştirici gözüyle denetler. Nesnel açıkları doğrudan <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> içine yamar, sadece karar gereken ödünleşmeleri sorar.</p>
         <ul class="meta-list">
-          <li><strong>Üretir:</strong> Güncellenmiş <code>02-plan.md</code> (<code>Status: READY</code>) + 3-5 maddelik özet.</li>
+          <li><strong>Üretir:</strong> Güncellenmiş <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: READY</code>) + 3-5 maddelik özet.</li>
           <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar; <code>/ax-code</code> için.</li>
         </ul>
       </div>
@@ -484,7 +484,7 @@
           <span class="skill-cmd">/ax-review</span>
           <span class="badge gate">Salt Denetim</span>
         </div>
-        <p class="skill-summary"><code>git diff</code> çıktısını (multi-repo'da her etkilenen repoda) <code>02-plan.md</code>, güvenlik, performans, test ve sözlük açısından denetler.</p>
+        <p class="skill-summary"><code>git diff</code> çıktısını (multi-repo'da her etkilenen repoda) <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code>, güvenlik, performans, test ve sözlük açısından denetler.</p>
         <ul class="meta-list">
           <li><strong>Çıktı:</strong> <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> (boş katmanlar yazılmaz).</li>
           <li><strong>Kısıt:</strong> Stil/format eleştirisi yapmaz; onay almadan kodu değiştirmez.</li>
@@ -512,10 +512,11 @@
 ├── .axis/
 │   ├── context.md      # Stack, komutlar, kısıtlar (&lt;250 token)
 │   ├── GLOSSARY.md     # Ortak domain terimleri
-│   └── work/           # Geçici: 01-brief.md, 02-plan.md
+│   └── work/           # Geçici: 01-YYYY-MM-DD-&lt;topic&gt;-brief.md, 02-YYYY-MM-DD-&lt;topic&gt;-plan.md
 ├── docs/adr/           # 3 şartlı mimari karar kayıtları
 ├── repo-1/ (.git)
 └── repo-2/ (.git)</pre>
+        <p><strong>Eski işler:</strong> Eski işleri sürdürürken <code>01-brief.md</code> ve <code>02-plan.md</code> hâlâ kabul edilir; yeni işler tarihli adları kullanır.</p>
       </div>
     </div>
 

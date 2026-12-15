@@ -11,9 +11,9 @@ const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolv
 const SKILLS_DIR = path.join(ROOT, '.agents', 'skills');
 // Forbidden terms are stored only as [length, SHA-256 of normalized term] pairs, so this
 // public file names no employer, username, or local path. A term is found when some
-// normalized substring of a scanned file (real tags stripped, entities decoded until
-// stable with the semicolon optional, CR/LF removed, NFC, lowercased, U+0307 dropped)
-// has the same length and digest. Encoded tags are literal text (ADR 0010).
+// normalized substring (tags stripped, entities decoded, five zero-width characters
+// removed, then scanned as CR/LF-removed, whitespace-collapsed, and whitespace-removed
+// NFC/lowercase copies with U+0307 dropped) matches a stored digest. Encoded tags are literal text (ADR 0010).
 const FORBIDDEN_DIGESTS = [
   [8, 'b1fdd9fb306fcd910a30a9aa4718c710f6d7386c7ad9cf6bbc046224c2b33a47'],
   [6, 'cc6d7cb4421504e940652a362b6f3ce48eee51a51082e08539b05bc5d6ed0812'],
@@ -38,22 +38,32 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
     if (next === decoded) break;
     decoded = next;
   }
-  const normalized = decoded.replace(/[\r\n]/g, '');
-  const lower = normalized.normalize('NFC').toLowerCase().replace(/\u0307/g, '');
+  const base = decoded.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').normalize('NFC').toLowerCase().replace(/\u0307/g, '');
+  const copies = [
+    base.replace(/[\r\n]/g, ''),
+    base.replace(/\s+/g, ' '),
+    base.replace(/\s+/g, ''),
+  ];
   const grouped = new Map();
   for (const [length, digest] of digests) {
     if (!grouped.has(length)) grouped.set(length, new Set());
     grouped.get(length).add(digest);
   }
   const found = new Set();
-  for (const [length, expected] of grouped) {
-    for (let start = 0; start + length <= lower.length; start++) {
-      const candidate = createHash('sha256').update(lower.slice(start, start + length), 'utf8').digest('hex');
-      if (expected.has(candidate)) found.add(candidate);
-      if ([...expected].every((digest) => found.has(digest))) break;
+  const totalDistinct = [...grouped.values()].reduce((total, expected) => total + expected.size, 0);
+  copiesLoop: for (const copy of copies) {
+    for (const [length, expected] of grouped) {
+      for (let start = 0; start + length <= copy.length; start++) {
+        const candidate = createHash('sha256').update(copy.slice(start, start + length), 'utf8').digest('hex');
+        if (expected.has(candidate)) {
+          found.add(candidate);
+          if (found.size === totalDistinct) break copiesLoop;
+        }
+        if ([...expected].every((digest) => found.has(digest))) break;
+      }
     }
   }
-  return digests.filter(([, digest]) => found.has(digest)).map(([, digest]) => digest.slice(0, 8));
+  return [...found].map((digest) => digest.slice(0, 8));
 }
 
 function skillDirectories() {
@@ -200,14 +210,24 @@ test('forbidden scan detects a planted digest', () => {
   assert.deepEqual(forbiddenDigestsInText('fake Z\u0130Z line', [[3, plantedTurkish]]), [plantedTurkish.slice(0, 8)]);
   const plantedcomposed = createHash('sha256').update('z\u00e9z', 'utf8').digest('hex');
   assert.deepEqual(forbiddenDigestsInText('fake ze\u0301z line', [[3, plantedcomposed]]), [plantedcomposed.slice(0, 8)]);
+  const plantedAccented = createHash('sha256').update('é', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake e\u200B\u0301 line', [[1, plantedAccented]]), [plantedAccented.slice(0, 8)]);
   assert.deepEqual(forbiddenDigestsInText('fake z < zzz > line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake &lt;zzz&gt; line', [[3, planted]]), hit);
   // Encoded tags are literal text (ADR 0010): a term split by one is not joined.
   assert.deepEqual(forbiddenDigestsInText('fake zz&lt;b&gt;z line', [[3, planted]]), []);
   assert.deepEqual(forbiddenDigestsInText('fake z\nz\nz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z\n zz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z\tzz line', [[3, planted]]), hit);
+  for (const zeroWidth of ['\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF']) {
+    assert.deepEqual(forbiddenDigestsInText(`fake z${zeroWidth}zz line`, [[3, planted]]), hit);
+  }
+  const spaced = createHash('sha256').update('a b', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake a  b line', [[3, spaced]]), [spaced.slice(0, 8)]);
   const plantedAmp = createHash('sha256').update('z&z', 'utf8').digest('hex');
   assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
-  assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), []);
+  assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z q z q line', [[3, planted]]), []);
 });
 
 test('gitignore re-ignores stray files in opened folders', () => {
@@ -369,6 +389,31 @@ test('lifecycle recovery rules are documented', () => {
 });
 
 test('Locate AXIS blocks are identical across skills', () => { const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']; const blocks = names.map((name) => { const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/); const start = lines.findIndex((line) => line.trim() === '## Locate AXIS'); assert.ok(start >= 0, `${name}: Locate AXIS heading missing`); const next = lines.findIndex((line, index) => index > start && line.startsWith('## ')); return lines.slice(start, next < 0 ? lines.length : next); }); for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`); });
+
+test('Locate AXIS blocks search ancestors and prioritize nearest match', () => {
+  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  for (const name of names) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const start = content.indexOf('## Locate AXIS');
+    const next = content.indexOf('\n## ', start + 1);
+    const block = content.slice(start, next < 0 ? undefined : next);
+    for (const phrase of ['every ancestor to filesystem root', 'nearest-to-current-folder', 'Zero matches']) {
+      assert.ok(block.includes(phrase), `${name}: missing "${phrase}"`);
+    }
+  }
+});
+
+test('guides use dated artifact names and one legacy note', () => {
+  const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8');
+    const decoded = content.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    assert.ok(decoded.includes('01-YYYY-MM-DD-<topic>-brief.md'), `${path.basename(guide)}: dated brief pattern missing`);
+    assert.ok(decoded.includes('02-YYYY-MM-DD-<topic>-plan.md'), `${path.basename(guide)}: dated plan pattern missing`);
+    assert.equal((content.match(/01-brief\.md/g) || []).length, 1, `${path.basename(guide)}: legacy brief reference count`);
+    assert.equal((content.match(/02-plan\.md/g) || []).length, 1, `${path.basename(guide)}: legacy plan reference count`);
+  }
+});
 
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
