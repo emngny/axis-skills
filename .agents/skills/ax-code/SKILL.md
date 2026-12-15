@@ -8,7 +8,7 @@ description: Implement a READY AXIS plan with its required tests and verificatio
 ## Locate AXIS
 - Scan the workspace root and each immediate child Git repository (`.git` file or directory) for `.axis/context.md`.
 - With zero matches, stop and direct the user to `/ax-init`. With multiple matches, ask which exact context path to use; never choose automatically. Mark the workspace-root match `(Recommended)` when present, otherwise the first listed path, and wait for the user's selection.
-- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, and `<axis_root>/docs/adr/`.
+- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`. For ADRs, use the `## ADR Index` section in `<axis_root>/.axis/context.md` (one line per ADR: repository-relative path — title [keywords]): read in full only ADRs matching the current task; when relevance is uncertain, read it. If the index section is missing, generate it on this call from each `docs/adr/NNNN-*.md` filename, title line, and opening lines — silently, as derived data. If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting. If the index is malformed or a listed file is missing, fall back to reading all ADRs.
 - Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from the workspace root. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
 
 ## Objective

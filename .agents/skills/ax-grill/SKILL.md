@@ -8,7 +8,7 @@ description: Clarify task requirements and produce a brief.
 ## Locate AXIS
 - Scan the workspace root and each immediate child Git repository (`.git` file or directory) for `.axis/context.md`.
 - With zero matches, stop and direct the user to `/ax-init`. With multiple matches, ask which exact context path to use; never choose automatically. Mark the workspace-root match `(Recommended)` when present, otherwise the first listed path, and wait for the user's selection.
-- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, and `<axis_root>/docs/adr/`.
+- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`. For ADRs, use the `## ADR Index` section in `<axis_root>/.axis/context.md` (one line per ADR: repository-relative path — title [keywords]): read in full only ADRs matching the current task; when relevance is uncertain, read it. If the index section is missing, generate it on this call from each `docs/adr/NNNN-*.md` filename, title line, and opening lines — silently, as derived data. If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting. If the index is malformed or a listed file is missing, fall back to reading all ADRs.
 - Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from the workspace root. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
 
 ## Objective
@@ -27,6 +27,9 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock").
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it; instruct the subagent to return only a concise summary (file paths, symbols, findings).
+- NEVER write an Acceptance Criteria item over 25 words. One assertion per item; split compound items.
+- NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
+- NEVER delete a condition, exception, or negation to shorten an item. Split instead; each rule appears exactly once. Quoted exact text inside backticks or quotes is exempt from word caps.
 
 ## Workflow
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
@@ -36,7 +39,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
 4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and propose the definition to the user via the native question tool (Options: `Save to GLOSSARY (Recommended)`, `Edit definition`, `Skip`). Only after approval, read `<axis_root>/.axis/GLOSSARY.md` and curate it: if the concept already exists, update or merge its canonical entry; never append a duplicate; remove obsolete or conflicting entries the decision replaces. Entry format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`. Glossary describes current language only; history lives in Git and ADRs.
 5. **ADR Check:** If a decision meets ALL 3 criteria in `<axis_root>/docs/adr/README.md` (hard to reverse, surprising, real trade-off), ask via the native question tool: *"Record this decision as an ADR now?"* (Options: `Record ADR now (Recommended)`, `Note in brief only`, `Skip`).
-   - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none). Create `<axis_root>/docs/adr/NNNN-<short-title>.md` using the README template (`# NNNN: <Title>`, `Status:`, `Context:`, `Decision:`, `Consequences:`). Never rewrite other README content. Record the path under `ADR Needed` as `Recorded: <path>`.
+    - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none). Create `<axis_root>/docs/adr/NNNN-<short-title>.md` using the README template (`# NNNN: <Title>`, `Status:`, `Context:`, `Decision:`, `Consequences:`). Never rewrite other README content. Record the path under `ADR Needed` as `Recorded: <path>`. Append one index line (path — title [keywords]) to the ## ADR Index section of <axis_root>/.axis/context.md (create the section if absent).
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
 6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (when resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line; preserve the `**Plan:**` line exactly when present, omit it otherwise) (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"* (Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`). On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Revise brief`, return to step 3; on `Stop here`, end. Use actual resolved `<work_dir>` path in the handoff.
 
@@ -52,8 +55,10 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 ## Codebase Findings
 - `path/to/file`: <relevant constraint or pattern>
 ## Decisions & Edge Cases
-- <resolved decision or edge case>
+| Condition | Decision | Exception |
+| :--- | :--- | :--- |
+| <condition> | <resolved decision> | <exception or leave empty> |
 ## Acceptance Criteria
-- [ ] <observable, testable condition>
+- [ ] <one observable, testable condition, <=25 words>
 ## ADR Needed
 - <short title & 1-line trade-off, or "None">

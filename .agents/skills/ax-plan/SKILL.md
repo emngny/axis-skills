@@ -8,7 +8,7 @@ description: Turn an approved brief into a self-contained execution plan.
 ## Locate AXIS
 - Scan the workspace root and each immediate child Git repository (`.git` file or directory) for `.axis/context.md`.
 - With zero matches, stop and direct the user to `/ax-init`. With multiple matches, ask which exact context path to use; never choose automatically. Mark the workspace-root match `(Recommended)` when present, otherwise the first listed path, and wait for the user's selection.
-- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, and `<axis_root>/docs/adr/`.
+- Treat the selected location as `<axis_root>`. Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`. For ADRs, use the `## ADR Index` section in `<axis_root>/.axis/context.md` (one line per ADR: repository-relative path — title [keywords]): read in full only ADRs matching the current task; when relevance is uncertain, read it. If the index section is missing, generate it on this call from each `docs/adr/NNNN-*.md` filename, title line, and opening lines — silently, as derived data. If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting. If the index is malformed or a listed file is missing, fall back to reading all ADRs.
 - Preserve the context's `Work Dir:` value. Resolve absolute paths as-is and relative paths from the workspace root. If absent, use `<axis_root>/.axis/work`. Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
 
 ## Objective
@@ -30,6 +30,10 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` that a 
 - Every plan MUST include a dedicated unit test file in `File Map` and an explicit step in `Atomic Steps` to write unit tests (unless explicitly waived in the selected brief).
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it; instruct the subagent to return only a concise summary (file paths, symbols, findings).
+- NEVER write a `Change:` item over 25 words. Split into numbered sub-items (a)(b)(c), each <=25 words.
+- NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
+- NEVER delete a condition, exception, or negation to shorten a step. Split instead; each rule appears exactly once.
+- NEVER write `**Context:**` over 40 words total (still <=2 sentences). Quoted exact text inside backticks is exempt from word caps.
 
 ## Workflow
 1. **Load Context & Gate:** Apply `Locate AXIS` and `Artifact Identity`. Read the selected brief by its exact resolved path and selected AXIS context, glossary, and relevant ADR files.
@@ -42,7 +46,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` that a 
 # Plan: <Title>
 **Status:** DRAFT
 **Brief:** <exact resolved selected brief path>
-**Context:** <2 sentences: why this change exists and what is explicitly out of scope>
+**Context:** <2 sentences, <=40 words total: why this change exists and what is explicitly out of scope>
 
 ## Repository Review Bases
 List every affected Git repository once. Use repository-root paths relative to the workspace root. Identify a known base as `Branch: refs/heads/<name>`, `Branch: refs/remotes/<remote>/<name>`, or `Commit: <full commit object ID>`; if unknown, write `Unknown—ask at review`.
@@ -65,7 +69,7 @@ List every affected Git repository once. Use repository-root paths relative to t
 ## Atomic Steps (Strict Order)
 1. **<Step Name>** (`path/to/file`)
    - **Target:** <exact symbol/section>
-   - **Change:** <unambiguous logic, inputs, outputs, side effects>
+   - **Change:** <split into (a)(b)(c) sub-items, each <=25 words; one condition -> outcome per line; unambiguous logic, inputs, outputs, side effects>
 2. **Write Unit Tests** (`path/to/test_file`)
    - **Setup/Mocks:** <exact test pattern/fixtures to follow>
    - **Cases:** <happy path, boundary cases, exact error assertions>

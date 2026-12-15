@@ -348,17 +348,44 @@ test('lifecycle recovery rules are documented', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('Write the plan file before editing the brief'));
   assert.ok(plan.includes('sole silent-repair case'));
   assert.ok(plan.includes('do NOT rewrite the plan file'));
   assert.ok(plan.includes('no such crash window exists'));
-  assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
+  assert.ok(review.includes('set reviewed plan `**Status:**` to `DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`'));
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('report that `/ax-code` is still required'));
   assert.ok(code.includes('Before any selection, list every'));
   assert.ok(resolve.includes('`READY_FOR_REVIEW` → `/ax-review`'));
+  assert.ok(plan.includes('NEVER write a `Change:` item over 25 words'));
+  assert.ok(plan.includes('over 40 words'));
+  assert.ok(grill.includes('NEVER write an Acceptance Criteria item over 25 words'));
+  assert.ok(grill.includes('| Condition | Decision | Exception |'));
+  assert.ok(plan.includes('Write each outcome on its own line'));
+  assert.ok(grill.includes('Write each outcome on its own line'));
 });
 
 test('Locate AXIS blocks are identical across skills', () => { const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']; const blocks = names.map((name) => { const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/); const start = lines.findIndex((line) => line.trim() === '## Locate AXIS'); assert.ok(start >= 0, `${name}: Locate AXIS heading missing`); const next = lines.findIndex((line, index) => index > start && line.startsWith('## ')); return lines.slice(start, next < 0 ? lines.length : next); }); for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`); });
+
+test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
+  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  for (const name of names) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const start = content.indexOf('## Locate AXIS');
+    const next = content.indexOf('\n## ', start + 1);
+    const block = content.slice(start, next < 0 ? undefined : next);
+    assert.ok(block.includes('## ADR Index'), `${name}: ADR Index rule missing`);
+    assert.ok(block.includes('when relevance is uncertain, read it'), `${name}: uncertain relevance rule missing`);
+    assert.ok(block.includes('fall back to reading all ADRs'), `${name}: fallback rule missing`);
+    assert.ok(block.includes('generate it on this call'), `${name}: missing-index generation rule missing`);
+    assert.ok(block.includes('index line count differs'), `${name}: index refresh rule missing`);
+    assert.ok(!block.includes('and `<axis_root>/docs/adr/`.'), `${name}: whole ADR directory read remains`);
+  }
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('an empty `## ADR Index` section'), 'ax-init context must include empty ADR Index section');
+  assert.ok(init.includes('**ADR index:**'));
+  assert.ok(init.includes('ADR Index in `<axis_path>/.axis/context.md`'), 'ax-init AGENTS template must select ADRs via index');
+});
