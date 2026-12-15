@@ -9,10 +9,11 @@ import { spawnSync } from 'node:child_process';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
 const SKILLS_DIR = path.join(ROOT, '.agents', 'skills');
-// Forbidden terms are stored only as [length, SHA-256 of lowercased term] pairs, so this
+// Forbidden terms are stored only as [length, SHA-256 of normalized term] pairs, so this
 // public file names no employer, username, or local path. A term is found when some
-// lowercased substring of a normalized scanned file (entities decoded, tags and CR/LF
-// removed) has the same length and digest.
+// normalized substring of a scanned file (real tags stripped, entities decoded until
+// stable with the semicolon optional, CR/LF removed, NFC, lowercased, U+0307 dropped)
+// has the same length and digest. Encoded tags are literal text (ADR 0010).
 const FORBIDDEN_DIGESTS = [
   [8, 'b1fdd9fb306fcd910a30a9aa4718c710f6d7386c7ad9cf6bbc046224c2b33a47'],
   [6, 'cc6d7cb4421504e940652a362b6f3ce48eee51a51082e08539b05bc5d6ed0812'],
@@ -25,14 +26,20 @@ const FORBIDDEN_DIGESTS = [
 ];
 
 function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
-  const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-  const decoded = text.replace(/&#(\d+);|&#[xX]([0-9a-fA-F]+);|&(amp|lt|gt|quot|apos);/g, (match, dec, hex, named) => {
-    if (named) return namedEntities[named];
-    const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
-    return code > 0x10FFFF ? match : String.fromCodePoint(code);
-  });
-  const normalized = decoded.replace(/<[^>]*>/g, '').replace(/[\r\n]/g, '');
-  const lower = normalized.toLowerCase();
+  const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', commat: '@', period: '.', semi: ';', num: '#', ast: '*', excl: '!', quest: '?', sol: '/', equals: '=', plus: '+', lpar: '(', rpar: ')', hyphen: '-', lowbar: '_' };
+  const entityPattern = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&(amp|lt|gt|quot|apos|colon|commat|period|semi|num|ast|excl|quest|sol|equals|plus|lpar|rpar|hyphen|lowbar);?/g;
+  let decoded = text.replace(/<\/?[a-zA-Z][^<>]*>/g, '');
+  for (;;) {
+    const next = decoded.replace(entityPattern, (match, dec, hex, named) => {
+      if (named) return namedEntities[named];
+      const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+      return code > 0x10FFFF ? match : String.fromCodePoint(code);
+    });
+    if (next === decoded) break;
+    decoded = next;
+  }
+  const normalized = decoded.replace(/[\r\n]/g, '');
+  const lower = normalized.normalize('NFC').toLowerCase().replace(/\u0307/g, '');
   const grouped = new Map();
   for (const [length, digest] of digests) {
     if (!grouped.has(length)) grouped.set(length, new Set());
@@ -63,8 +70,23 @@ function filesRecursively(directory) {
   });
 }
 
+function runGit(args) {
+  const result = spawnSync('git', args, { encoding: 'utf8' });
+  assert.notEqual(result.status, null, 'git not found in PATH: cannot run git ' + args.join(' ') + ' (spawn error: ' + (result.error ? result.error.code : 'unknown') + ')');
+  return result;
+}
+
 function checkIgnoreStatus(relativePath) {
-  return spawnSync('git', ['-C', ROOT, 'check-ignore', '-q', '--no-index', '--', relativePath], { encoding: 'utf8' }).status;
+  return runGit(['-C', ROOT, 'check-ignore', '-q', '--no-index', '--', relativePath]).status;
+}
+
+function guideTextElementTexts(content, tag) {
+  return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
+    .map(([, inner]) => inner.replace(/<[^>]*>/g, '').trim());
+}
+
+function guideSectionParagraphCounts(content) {
+  return content.split(/(?=<h2[\s>])/).map((section) => (section.match(/<p[\s>]/g) || []).length);
 }
 
 test('skill set is exactly EXPECTED_SKILLS', () => {
@@ -141,6 +163,14 @@ test('no forbidden identifiers', () => {
       hits.push(`${relativePath}: forbidden term (sha256 ${digestPrefix})`);
     }
   }
+  // Tracked filenames are scanned; untracked and ignored contents (.axis/, AGENTS.md) are not scanned.
+  const lsFiles = runGit(['-C', ROOT, 'ls-files']);
+  assert.equal(lsFiles.status, 0, 'git ls-files failed with exit ' + lsFiles.status);
+  for (const name of lsFiles.stdout.split('\n').filter(Boolean)) {
+    for (const digestPrefix of forbiddenDigestsInText(name)) {
+      hits.push(`${name}: forbidden term in filename (sha256 ${digestPrefix})`);
+    }
+  }
 
   assert.equal(hits.length, 0, hits.join('\n'));
 });
@@ -149,13 +179,31 @@ test('forbidden scan detects a planted digest', () => {
   const planted = createHash('sha256').update('zzz', 'utf8').digest('hex');
   const hit = [planted.slice(0, 8)];
   assert.deepEqual(forbiddenDigestsInText('fake zzz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('docs/zzz-note.md', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake zzz line', []), []);
   assert.deepEqual(forbiddenDigestsInText('fake zz' + 'z line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake qqq line', [[3, planted]]), []);
   assert.deepEqual(forbiddenDigestsInText('fake zz<strong>z</strong> line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake zz&#122; line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake zz&#x7a; line', [[3, planted]]), hit);
-  assert.deepEqual(forbiddenDigestsInText('fake zz&lt;b&gt;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z&#122z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z&#x7az line', [[3, planted]]), hit);
+  const plantedAt = createHash('sha256').update('z@z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&commat;z line', [[3, plantedAt]]), [plantedAt.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake z&commatz line', [[3, plantedAt]]), [plantedAt.slice(0, 8)]);
+  const plantedColon = createHash('sha256').update('z:z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&colon;z line', [[3, plantedColon]]), [plantedColon.slice(0, 8)]);
+  const plantedPeriod = createHash('sha256').update('z.z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&period;z line', [[3, plantedPeriod]]), [plantedPeriod.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake z&amp;#122;z line', [[3, planted]]), hit);
+  const plantedTurkish = createHash('sha256').update('ziz', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake Z\u0130Z line', [[3, plantedTurkish]]), [plantedTurkish.slice(0, 8)]);
+  const plantedcomposed = createHash('sha256').update('z\u00e9z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake ze\u0301z line', [[3, plantedcomposed]]), [plantedcomposed.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake z < zzz > line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake &lt;zzz&gt; line', [[3, planted]]), hit);
+  // Encoded tags are literal text (ADR 0010): a term split by one is not joined.
+  assert.deepEqual(forbiddenDigestsInText('fake zz&lt;b&gt;z line', [[3, planted]]), []);
   assert.deepEqual(forbiddenDigestsInText('fake z\nz\nz line', [[3, planted]]), hit);
   const plantedAmp = createHash('sha256').update('z&z', 'utf8').digest('hex');
   assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
@@ -234,8 +282,17 @@ test('EN/TR guides have identical tag sequences', () => {
   const tags = (content) => [...content.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g)]
     .map(([match, name]) => (match.startsWith('</') ? '/' : '') + name.toLowerCase());
   assert.deepEqual(tags(tr), tags(en), 'guide tag sequences differ');
+  assert.deepEqual(guideSectionParagraphCounts('<p>a</p><h2>x</h2><p>b</p><p>c</p>'), [1, 2]);
+  assert.deepEqual(guideTextElementTexts('<p> <strong>x</strong> </p><p> </p>', 'p'), ['x', '']);
+  for (const [i, content] of [en, tr].entries()) {
+    for (const tag of ['p', 'li', 'h1', 'h2', 'h3']) {
+      assert.ok(guideTextElementTexts(content, tag).every((text) => text.length > 0), `${path.basename(guides[i])}: empty <${tag}> text`);
+    }
+  }
+  assert.deepEqual(guideSectionParagraphCounts(tr), guideSectionParagraphCounts(en), 'guide section paragraph counts differ');
 });
 
+// shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
 test('guide tab targets match panel ids', () => {
   const guides = [
     path.join(ROOT, 'axis-howto.en.html'),
