@@ -251,12 +251,21 @@ test('README links full guide and the guide exists', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'axis-howto.en.html')), 'axis-howto.en.html: missing');
 });
 
+function hasFrontmatterFlag(lines) {
+  const closingIndex = lines.findIndex((line, index) => index > 0 && line === '---');
+  return lines.slice(0, closingIndex + 1).includes('disable-model-invocation: true');
+}
+
 test('disable-model-invocation is set only on ax-init', () => {
   for (const name of EXPECTED_SKILLS) {
-    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/).slice(0, 10);
-    const flagged = lines.includes('disable-model-invocation: true');
+    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const flagged = hasFrontmatterFlag(lines);
     assert.equal(flagged, name === 'ax-init', `${name}: disable-model-invocation mismatch`);
   }
+  assert.equal(hasFrontmatterFlag(['---', ...Array(11).fill('key: v'), 'disable-model-invocation: true', '---', 'body']), true);
+  assert.equal(hasFrontmatterFlag(['---', 'name: x', '---', ...Array(9).fill('body'), 'disable-model-invocation: true']), false);
+  assert.equal(hasFrontmatterFlag(['---', 'name: x', '---', 'disable-model-invocation: true']), false);
+  assert.equal(hasFrontmatterFlag(['---', 'name: x', 'disable-model-invocation: true']), false);
 });
 
 test('guides do not claim all skills are flagged', () => {
