@@ -265,6 +265,16 @@ test('README has Mermaid workflow block', () => {
   assert.equal(count, 1, 'README: expected exactly one ```mermaid block');
 });
 
+test('README heading order and npx commands are exact', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const trimmed = readme.split(/\r?\n/).map((line) => line.trim());
+  const headings = trimmed.filter((line) => /^#{1,6}\s/.test(line));
+  assert.deepEqual(headings, ['# axis-skills', '## Workflow', '## Install', '## Update', '## Skills', '## What we did well', '## License'], 'README: heading sequence differs');
+  for (const command of ['npx skills add emngny/axis-skills', 'npx skills update --source emngny/axis-skills -p', 'npx skills update --source emngny/axis-skills -g']) {
+    assert.ok(trimmed.includes(command), `README: missing exact command line: ${command}`);
+  }
+});
+
 test('README links full guide and the guide exists', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('axis-howto.en.html'), 'README: missing link to axis-howto.en.html');
@@ -319,6 +329,15 @@ test('EN/TR guides have identical tag sequences', () => {
     }
   }
   assert.deepEqual(guideSectionParagraphCounts(tr), guideSectionParagraphCounts(en), 'guide section paragraph counts differ');
+});
+
+test('guides carry exact update commands', () => {
+  const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8');
+    assert.ok(content.includes('npx skills update --source emngny/axis-skills -p'), `${path.basename(guide)}: missing update command -p`);
+    assert.ok(content.includes('npx skills update --source emngny/axis-skills -g'), `${path.basename(guide)}: missing update command -g`);
+  }
 });
 
 // shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
@@ -433,4 +452,19 @@ test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   assert.ok(init.includes('an empty `## ADR Index` section'), 'ax-init context must include empty ADR Index section');
   assert.ok(init.includes('**ADR index:**'));
   assert.ok(init.includes('ADR Index in `<axis_path>/.axis/context.md`'), 'ax-init AGENTS template must select ADRs via index');
+});
+
+test('ax-init embedded ADR README matches source', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'docs', 'adr', 'README.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const syncIndex = readme.indexOf('\nSync:');
+  assert.ok(syncIndex > 0, 'docs/adr/README.md: Sync: line missing');
+  const body = readme.slice(0, syncIndex).trim();
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const heading = '### `docs/adr/README.md`';
+  const start = init.indexOf(heading);
+  assert.ok(start >= 0, 'ax-init: embedded ADR README template heading missing');
+  const rest = init.slice(start + heading.length);
+  const next = ['\n### ', '\n## '].map((marker) => rest.indexOf(marker)).filter((index) => index >= 0);
+  const section = rest.slice(0, next.length ? Math.min(...next) : rest.length);
+  assert.ok(section.includes(body), 'ax-init embedded ADR copy stale vs docs/adr/README.md');
 });
