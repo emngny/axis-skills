@@ -38,7 +38,7 @@ npx skills update --source emngny/axis-skills -p
 npx skills update --source emngny/axis-skills -g
 ```
 
-`--source emngny/axis-skills` limits the update to AXIS skills. `-p` updates project-scoped skills; `-g` updates global skills. Updates only work for skills installed with `npx skills add emngny/axis-skills`; manually copied files are not tracked and will not update. If you copied the files manually, they will not update; reinstall with `npx skills add emngny/axis-skills`.
+`--source emngny/axis-skills` limits the update to AXIS skills. `-p` updates project-scoped skills; `-g` updates global skills. Updates only work for skills installed with `npx skills add emngny/axis-skills`; manually copied files are not tracked and will not update.
 
 ## Skills
 

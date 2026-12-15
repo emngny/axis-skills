@@ -349,15 +349,15 @@
     <!-- 3. SCENARIOS -->
     <h2><span class="num">03</span> Hangi Senaryoda Hangi Sıra?</h2>
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-target="sc-feature">Yeni Özellik / Karmaşık İş</button>
-      <button class="tab-btn" data-target="sc-init">Yeni Repo / Multi-Repo Kurulum</button>
-      <button class="tab-btn" data-target="sc-bug">Küçük & Net Bug Fix</button>
-      <button class="tab-btn" data-target="sc-handoff">Planı Başka Geliştiriciye Verme</button>
-      <button class="tab-btn" data-target="sc-review">Sadece PR / Kod İnceleme</button>
+      <button id="tab-sc-feature" class="tab-btn active" data-target="sc-feature" role="tab" aria-controls="sc-feature" aria-selected="true" tabindex="0">Yeni Özellik / Karmaşık İş</button>
+      <button id="tab-sc-init" class="tab-btn" data-target="sc-init" role="tab" aria-controls="sc-init" aria-selected="false" tabindex="-1">Yeni Repo / Multi-Repo Kurulum</button>
+      <button id="tab-sc-bug" class="tab-btn" data-target="sc-bug" role="tab" aria-controls="sc-bug" aria-selected="false" tabindex="-1">Küçük & Net Bug Fix</button>
+      <button id="tab-sc-handoff" class="tab-btn" data-target="sc-handoff" role="tab" aria-controls="sc-handoff" aria-selected="false" tabindex="-1">Planı Başka Geliştiriciye Verme</button>
+      <button id="tab-sc-review" class="tab-btn" data-target="sc-review" role="tab" aria-controls="sc-review" aria-selected="false" tabindex="-1">Sadece PR / Kod İnceleme</button>
     </div>
 
     <div class="scenario-box">
-      <div id="sc-feature" class="scenario-panel active">
+      <div id="sc-feature" class="scenario-panel active" role="tabpanel" aria-labelledby="tab-sc-feature" tabindex="0">
         <div class="scenario-title">Yeni Özellik veya Çoklu Repo Değişikliği (Önerilen Tam Hat)</div>
         <div class="scenario-desc">Gereksinimler tam net değilse, birden fazla modülü/repoyu etkiliyorsa veya mimari karar gerektiriyorsa tam hattı kullan.</div>
         <div class="scenario-flow">
@@ -372,7 +372,7 @@
         <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-grill</code> sırasında çıkan yeni terimler önce onayınıza sunulur, onaylanınca <code>GLOSSARY.md</code>'ye işlenir; mevcut kayıtlar güncellenir, çoğaltılmaz. 3 ADR şartını sağlayan kararlar için "ADR'yi şimdi kaydet / yalnızca brief'e not düş / atla" sorulur.</p>
       </div>
 
-      <div id="sc-init" class="scenario-panel">
+      <div id="sc-init" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-init" tabindex="0">
         <div class="scenario-title">Yeni Repo veya Multi-Repo Workspace Kurulumu</div>
         <div class="scenario-desc">Bir projede veya 3+ git reposunu barındıran üst workspace klasöründe ilk kez çalışırken sadece 1 kez çalıştır.</div>
         <div class="scenario-flow">
@@ -381,7 +381,7 @@
         <p class="scenario-note"><strong>İpucu:</strong> Mevcut <code>AGENTS.md</code>, <code>context.md</code> veya <code>GLOSSARY.md</code> dosyalarını ezmez. Üst klasörde <code>.git</code> olmasa bile alt repoları otomatik tanır.</p>
       </div>
 
-      <div id="sc-bug" class="scenario-panel">
+      <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Kapsamı Tamamen Net Küçük Bug Fix</div>
         <div class="scenario-desc">Kök neden ve istenen davranış belliyse, ilgili brief mevcutken doğrudan planlayabilirsin. Brief yoksa önce <code>/ax-grill</code> çalıştır.</div>
         <div class="scenario-flow">
@@ -395,7 +395,7 @@
         <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-code</code> yalnızca <code>Status: READY</code> ile başlar; açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeni doğrulanarak devam edilebilir. Hızlı işlerde bile <code>/ax-resolve</code> çalıştırmak unutulan edge-case ve unit testleri yakalar.</p>
       </div>
 
-      <div id="sc-handoff" class="scenario-panel">
+      <div id="sc-handoff" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-handoff" tabindex="0">
         <div class="scenario-title">Sıfır Bağlamlı Geliştiriciye Teknik Spec / Plan Teslimi</div>
         <div class="scenario-desc">Kodu kendin veya ajanla yazmayıp başka bir geliştiriciye (veya başka bir ajana) kusursuz bir görev dosyası vereceksen ilk 3 adımı çalıştır.</div>
         <div class="scenario-flow">
@@ -406,7 +406,7 @@
         <p class="scenario-note"><strong>Çıktı:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: READY</code>). Geliştirici başka hiçbir belge okumadan tüm dosya yollarını, hata kodlarını, mevcut helper'ları ve unit test adımlarını görür.</p>
       </div>
 
-      <div id="sc-review" class="scenario-panel">
+      <div id="sc-review" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-review" tabindex="0">
         <div class="scenario-title">Mevcut Değişiklikleri veya PR'ı Denetleme</div>
         <div class="scenario-desc">Mevcut değişiklikleri veya PR'ı incelemek için AXIS kurulumu ve ilgili plan gereklidir. Kurulum yoksa <code>/ax-init</code> çalıştır. Plan yoksa brief'i kontrol et: brief de yoksa önce <code>/ax-grill</code> çalıştır; ardından <code>/ax-plan</code> ile planı oluştur. Planın <code>READY</code> olması gerekmez, ancak <code>ax-review</code> planı yalnızca <code>READY_FOR_REVIEW</code> durumundaysa <code>DONE</code> olarak işaretler.</div>
         <div class="scenario-flow">
@@ -527,14 +527,29 @@
   <script>
     const buttons = document.querySelectorAll('.tab-btn');
     const panels = document.querySelectorAll('.scenario-panel');
-    buttons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const panel = document.getElementById(btn.dataset.target);
-        if (!panel) return;
-        buttons.forEach(b => b.classList.remove('active'));
-        panels.forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        panel.classList.add('active');
+    function activateTab(btn) {
+      const panel = document.getElementById(btn.dataset.target);
+      if (!panel) return;
+      buttons.forEach(b => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+        b.tabIndex = isActive ? 0 : -1;
+      });
+      panels.forEach(p => p.classList.toggle('active', p === panel));
+    }
+    buttons.forEach((btn, i) => {
+      btn.addEventListener('click', () => activateTab(btn));
+      btn.addEventListener('keydown', e => {
+        let target;
+        if (e.key === 'ArrowRight') target = (i + 1) % buttons.length;
+        else if (e.key === 'ArrowLeft') target = (i - 1 + buttons.length) % buttons.length;
+        else if (e.key === 'Home') target = 0;
+        else if (e.key === 'End') target = buttons.length - 1;
+        else return;
+        e.preventDefault();
+        activateTab(buttons[target]);
+        buttons[target].focus();
       });
     });
   </script>

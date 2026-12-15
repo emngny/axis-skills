@@ -349,15 +349,15 @@
     <!-- 3. SCENARIOS -->
     <h2><span class="num">03</span> Which Sequence for Which Scenario?</h2>
     <div class="tabs" role="tablist">
-      <button class="tab-btn active" data-target="sc-feature">New Feature / Complex Work</button>
-      <button class="tab-btn" data-target="sc-init">New Repo / Multi-Repo Setup</button>
-      <button class="tab-btn" data-target="sc-bug">Small & Clear Bug Fix</button>
-      <button class="tab-btn" data-target="sc-handoff">Handing the Plan to Another Developer</button>
-      <button class="tab-btn" data-target="sc-review">PR / Code Review Only</button>
+      <button id="tab-sc-feature" class="tab-btn active" data-target="sc-feature" role="tab" aria-controls="sc-feature" aria-selected="true" tabindex="0">New Feature / Complex Work</button>
+      <button id="tab-sc-init" class="tab-btn" data-target="sc-init" role="tab" aria-controls="sc-init" aria-selected="false" tabindex="-1">New Repo / Multi-Repo Setup</button>
+      <button id="tab-sc-bug" class="tab-btn" data-target="sc-bug" role="tab" aria-controls="sc-bug" aria-selected="false" tabindex="-1">Small & Clear Bug Fix</button>
+      <button id="tab-sc-handoff" class="tab-btn" data-target="sc-handoff" role="tab" aria-controls="sc-handoff" aria-selected="false" tabindex="-1">Handing the Plan to Another Developer</button>
+      <button id="tab-sc-review" class="tab-btn" data-target="sc-review" role="tab" aria-controls="sc-review" aria-selected="false" tabindex="-1">PR / Code Review Only</button>
     </div>
 
     <div class="scenario-box">
-      <div id="sc-feature" class="scenario-panel active">
+      <div id="sc-feature" class="scenario-panel active" role="tabpanel" aria-labelledby="tab-sc-feature" tabindex="0">
         <div class="scenario-title">New Feature or Multi-Repo Change (Recommended Full Path)</div>
         <div class="scenario-desc">Use the full path when requirements are not fully clear, when multiple modules/repos are affected, or when an architectural decision is needed.</div>
         <div class="scenario-flow">
@@ -372,7 +372,7 @@
         <p class="scenario-note"><strong>Tip:</strong> New terms that come up during <code>/ax-grill</code> are proposed for <code>GLOSSARY.md</code> and saved only after you approve; existing entries are updated, not duplicated. Decisions that meet the 3 ADR criteria are offered for recording as ADR files, and you choose whether to record them now.</p>
       </div>
 
-      <div id="sc-init" class="scenario-panel">
+      <div id="sc-init" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-init" tabindex="0">
         <div class="scenario-title">New Repo or Multi-Repo Workspace Setup</div>
         <div class="scenario-desc">Run this only once, the first time you work in a project or in a parent workspace folder that holds 3+ git repos.</div>
         <div class="scenario-flow">
@@ -381,7 +381,7 @@
         <p class="scenario-note"><strong>Tip:</strong> It does not overwrite existing <code>AGENTS.md</code>, <code>context.md</code>, or <code>GLOSSARY.md</code> files. It detects child repos automatically, even when the parent folder has no <code>.git</code>.</p>
       </div>
 
-      <div id="sc-bug" class="scenario-panel">
+      <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Small, Clearly Scoped Bug Fix</div>
         <div class="scenario-desc">If the root cause and the expected behavior are clear, you can plan directly when a brief already exists. If there is no brief, run <code>/ax-grill</code> first.</div>
         <div class="scenario-flow">
@@ -395,7 +395,7 @@
         <p class="scenario-note"><strong>Tip:</strong> <code>/ax-code</code> starts only from <code>Status: READY</code>; explicitly selected <code>IN_PROGRESS</code> work can resume with READY provenance. Even for quick jobs, running <code>/ax-resolve</code> catches edge cases and unit tests that would otherwise be forgotten.</p>
       </div>
 
-      <div id="sc-handoff" class="scenario-panel">
+      <div id="sc-handoff" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-handoff" tabindex="0">
         <div class="scenario-title">Handing a Zero-Context Developer a Technical Spec / Plan</div>
         <div class="scenario-desc">If you are not writing the code yourself or with an agent, but giving a complete task file to another developer (or another agent), run the first 3 steps.</div>
         <div class="scenario-flow">
@@ -406,7 +406,7 @@
         <p class="scenario-note"><strong>Output:</strong> <code>.axis/work/02-plan.md</code> (<code>Status: READY</code>). The developer sees every file path, error code, existing helper, and unit test step without reading any other document.</p>
       </div>
 
-      <div id="sc-review" class="scenario-panel">
+      <div id="sc-review" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-review" tabindex="0">
         <div class="scenario-title">Auditing Current Changes or a PR</div>
         <div class="scenario-desc">To review current changes or a PR, an AXIS setup and the related plan are required. If there is no setup, run <code>/ax-init</code>. If there is no plan, check the brief: if there is no brief either, run <code>/ax-grill</code> first; then create the plan with <code>/ax-plan</code>. The plan does not need to be <code>READY</code>, but <code>ax-review</code> sets it to <code>DONE</code> only when its status is <code>READY_FOR_REVIEW</code>.</div>
         <div class="scenario-flow">
@@ -527,14 +527,29 @@
   <script>
     const buttons = document.querySelectorAll('.tab-btn');
     const panels = document.querySelectorAll('.scenario-panel');
-    buttons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const panel = document.getElementById(btn.dataset.target);
-        if (!panel) return;
-        buttons.forEach(b => b.classList.remove('active'));
-        panels.forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        panel.classList.add('active');
+    function activateTab(btn) {
+      const panel = document.getElementById(btn.dataset.target);
+      if (!panel) return;
+      buttons.forEach(b => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+        b.tabIndex = isActive ? 0 : -1;
+      });
+      panels.forEach(p => p.classList.toggle('active', p === panel));
+    }
+    buttons.forEach((btn, i) => {
+      btn.addEventListener('click', () => activateTab(btn));
+      btn.addEventListener('keydown', e => {
+        let target;
+        if (e.key === 'ArrowRight') target = (i + 1) % buttons.length;
+        else if (e.key === 'ArrowLeft') target = (i - 1 + buttons.length) % buttons.length;
+        else if (e.key === 'Home') target = 0;
+        else if (e.key === 'End') target = buttons.length - 1;
+        else return;
+        e.preventDefault();
+        activateTab(buttons[target]);
+        buttons[target].focus();
       });
     });
   </script>

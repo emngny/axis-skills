@@ -33,17 +33,20 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
   });
   const normalized = decoded.replace(/<[^>]*>/g, '').replace(/[\r\n]/g, '');
   const lower = normalized.toLowerCase();
-  const found = [];
+  const grouped = new Map();
   for (const [length, digest] of digests) {
+    if (!grouped.has(length)) grouped.set(length, new Set());
+    grouped.get(length).add(digest);
+  }
+  const found = new Set();
+  for (const [length, expected] of grouped) {
     for (let start = 0; start + length <= lower.length; start++) {
       const candidate = createHash('sha256').update(lower.slice(start, start + length), 'utf8').digest('hex');
-      if (candidate === digest) {
-        found.push(digest.slice(0, 8));
-        break;
-      }
+      if (expected.has(candidate)) found.add(candidate);
+      if ([...expected].every((digest) => found.has(digest))) break;
     }
   }
-  return found;
+  return digests.filter(([, digest]) => found.has(digest)).map(([, digest]) => digest.slice(0, 8));
 }
 
 function skillDirectories() {
@@ -127,6 +130,7 @@ test('no forbidden identifiers', () => {
     path.join(ROOT, 'axis-howto.tr.html'),
     ...filesRecursively(path.join(ROOT, 'docs', 'adr')),
     path.join(ROOT, 'tests', 'validate-skills.test.mjs'),
+    path.join(ROOT, '.github', 'workflows', 'test.yml'),
   ];
   const hits = [];
 
@@ -212,9 +216,9 @@ test('guides do not claim all skills are flagged', () => {
     path.join(ROOT, 'axis-howto.en.html'),
     path.join(ROOT, 'axis-howto.tr.html'),
   ];
-  const ALL_RE = /\ball\b[^.]{0,40}?\bskills?\b/; const EVERY_RE = /\bevery\b[^.]{0,40}?\bskills?\b/; const TUM_RE = /tüm\s+skill/; const CLAIM_RE = /\b(flagged|marked|disable-model-invocation|updates?|updated)\b|işaretli|güncellen/;
+  const ALL_RE = /\ball\b[^.]*\bskills?\b/; const EVERY_RE = /\bevery\b[^.]*\bskills?\b/; const TUM_RE = /(tüm|bütün)\s+skill/; const CLAIM_RE = /\b(flagged|marked|disable-model-invocation|updates?|updated)\b|işaretli|güncellen/;
   const hasClaim = (s, re) => s.split('.').some((sentence) => re.test(sentence) && CLAIM_RE.test(sentence));
-  assert.ok(hasClaim('all six skills are flagged', ALL_RE)); assert.ok(hasClaim('all skills update automatically', ALL_RE)); assert.ok(hasClaim('every axis skill updates', EVERY_RE)); assert.ok(hasClaim('tüm skill işaretli', TUM_RE)); assert.ok(!hasClaim('all six skills are installed', ALL_RE)); assert.ok(!hasClaim('some skills are flagged', ALL_RE));
+  assert.ok(hasClaim('all six skills are flagged', ALL_RE)); assert.ok(hasClaim('all skills update automatically', ALL_RE)); assert.ok(hasClaim('every axis skill updates', EVERY_RE)); assert.ok(hasClaim('tüm skill işaretli', TUM_RE)); assert.ok(hasClaim('all of the six AXIS workflow skills that are currently installed are marked disable-model-invocation', ALL_RE)); assert.ok(hasClaim("bütün skill'ler işaretli", TUM_RE)); assert.ok(!hasClaim('all six skills are installed', ALL_RE)); assert.ok(!hasClaim('some skills are flagged', ALL_RE));
   for (const guide of guides) {
     const content = fs.readFileSync(guide, 'utf8').toLowerCase().replace(/’/g, "'");
     const normalized = content.replace(/\s+/g, ' ');
@@ -222,6 +226,14 @@ test('guides do not claim all skills are flagged', () => {
     assert.ok(!hasClaim(normalized, EVERY_RE), `${path.basename(guide)}: contains an "every ... skill" claim`);
     assert.ok(!hasClaim(normalized, TUM_RE), `${path.basename(guide)}: contains a "tüm skill" claim`);
   }
+});
+
+test('EN/TR guides have identical tag sequences', () => {
+  const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
+  const [en, tr] = guides.map((guide) => fs.readFileSync(guide, 'utf8'));
+  const tags = (content) => [...content.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g)]
+    .map(([match, name]) => (match.startsWith('</') ? '/' : '') + name.toLowerCase());
+  assert.deepEqual(tags(tr), tags(en), 'guide tag sequences differ');
 });
 
 test('guide tab targets match panel ids', () => {
@@ -244,6 +256,23 @@ test('guide tab targets match panel ids', () => {
     assert.equal(activeButtons.length, 1, `${path.basename(guide)}: expected exactly one active tab`);
     const activePanels = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)].filter(([tag]) => /\bclass="[^"]*\bactive\b/.test(tag));
     assert.equal(activePanels.length, 1, `${path.basename(guide)}: expected exactly one active panel`);
+    const activeTarget = activeButtons[0][0].match(/\bdata-target="([^"]+)"/)?.[1];
+    const activePanelId = activePanels[0][0].match(/\bid="([^"]+)"/)?.[1];
+    assert.equal(activeTarget, activePanelId, `${path.basename(guide)}: active tab target (${activeTarget}) differs from active panel id (${activePanelId})`);
+    const tabs = [...content.matchAll(/<button[^>]*\brole="tab"[^>]*>/g)].map(([tag]) => tag);
+    const tabIds = tabs.map(tag => tag.match(/\bid="([^"]+)"/)?.[1]).filter(Boolean);
+    const tabControls = tabs.map(tag => tag.match(/\baria-controls="([^"]+)"/)?.[1]).filter(Boolean);
+    const selectedTabs = tabs.filter(tag => tag.match(/\baria-selected="([^"]+)"/)?.[1] === 'true');
+    assert.deepEqual([...tabControls].sort(), [...panelIds].sort(), `${path.basename(guide)}: tab controls and panel ids differ`);
+    assert.equal(selectedTabs.length, 1, `${path.basename(guide)}: expected exactly one selected tab`);
+    assert.equal(selectedTabs[0]?.match(/\baria-controls="([^"]+)"/)?.[1], activeTarget, `${path.basename(guide)}: selected tab does not control active panel`);
+    assert.equal(selectedTabs[0]?.match(/\btabindex="([^"]+)"/)?.[1], '0', `${path.basename(guide)}: selected tab must have tabindex 0`);
+    assert.ok(tabs.filter(tag => !selectedTabs.includes(tag)).every(tag => tag.match(/\btabindex="([^"]+)"/)?.[1] === '-1'), `${path.basename(guide)}: inactive tabs must have tabindex -1`);
+    const panelTags = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)].map(([tag]) => tag);
+    const labelledBy = panelTags.map(tag => tag.match(/\baria-labelledby="([^"]+)"/)?.[1]).filter(Boolean);
+    assert.deepEqual([...labelledBy].sort(), [...tabIds].sort(), `${path.basename(guide)}: panel labels and tab ids differ`);
+    assert.equal(panelTags.filter(tag => /\brole="tabpanel"/.test(tag)).length, panelIds.length, `${path.basename(guide)}: tabpanel count differs from panel count`);
+    assert.equal(new Set(tabIds).size, tabIds.length, `${path.basename(guide)}: duplicate tab ids`);
   }
   const dupSample = '<button data-target="a"></button><button data-target="a"></button><div id="a" class="scenario-panel"></div>'; const dupTargets = [...dupSample.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id); assert.notDeepEqual([...dupTargets].sort(), ['a'], 'duplicate targets must not collapse');
 });
@@ -251,14 +280,19 @@ test('guide tab targets match panel ids', () => {
 test('lifecycle recovery rules are documented', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('Write the plan file before editing the brief'));
   assert.ok(plan.includes('sole silent-repair case'));
   assert.ok(plan.includes('do NOT rewrite the plan file'));
   assert.ok(plan.includes('no such crash window exists'));
   assert.ok(review.includes('to `DONE` only when the prior status is `READY_FOR_REVIEW`'));
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
+  assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('report that `/ax-code` is still required'));
+  assert.ok(code.includes('Before any selection, list every'));
+  assert.ok(resolve.includes('`READY_FOR_REVIEW` → `/ax-review`'));
 });
 
-test('Locate AXIS blocks are identical across skills', () => { const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']; const blocks = names.map((n) => fs.readFileSync(path.join(SKILLS_DIR, n, 'SKILL.md'), 'utf8').split(/\r?\n/).slice(7, 13)); for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`); });
+test('Locate AXIS blocks are identical across skills', () => { const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']; const blocks = names.map((name) => { const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/); const start = lines.findIndex((line) => line.trim() === '## Locate AXIS'); assert.ok(start >= 0, `${name}: Locate AXIS heading missing`); const next = lines.findIndex((line, index) => index > start && line.startsWith('## ')); return lines.slice(start, next < 0 ? lines.length : next); }); for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`); });
