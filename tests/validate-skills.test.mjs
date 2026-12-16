@@ -28,21 +28,29 @@ const FORBIDDEN_DIGESTS = [
 function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
   const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', commat: '@', period: '.', semi: ';', num: '#', ast: '*', excl: '!', quest: '?', sol: '/', equals: '=', plus: '+', lpar: '(', rpar: ')', hyphen: '-', lowbar: '_' };
   const entityPattern = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&(amp|lt|gt|quot|apos|colon|commat|period|semi|num|ast|excl|quest|sol|equals|plus|lpar|rpar|hyphen|lowbar);?/g;
-  let decoded = text.replace(/<\/?[a-zA-Z][^<>]*>/g, '');
-  for (;;) {
-    const next = decoded.replace(entityPattern, (match, dec, hex, named) => {
-      if (named) return namedEntities[named];
-      const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
-      return code > 0x10FFFF ? match : String.fromCodePoint(code);
-    });
-    if (next === decoded) break;
-    decoded = next;
-  }
-  const base = decoded.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').normalize('NFC').toLowerCase().replace(/\u0307/g, '');
+  const decodeEntities = (value) => {
+    let decoded = value;
+    for (;;) {
+      const next = decoded.replace(entityPattern, (match, dec, hex, named) => {
+        if (named) return namedEntities[named];
+        const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+        return code > 0x10FFFF ? match : String.fromCodePoint(code);
+      });
+      if (next === decoded) break;
+      decoded = next;
+    }
+    return decoded;
+  };
+  const normalize = (value) => value.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').normalize('NFC').toLowerCase().replace(/\u0307/g, '');
+  const stripped = normalize(decodeEntities(text.replace(/<\/?[a-zA-Z][^<>]*>/g, '')));
+  const unstripped = normalize(decodeEntities(text));
   const copies = [
-    base.replace(/[\r\n]/g, ''),
-    base.replace(/\s+/g, ' '),
-    base.replace(/\s+/g, ''),
+    stripped.replace(/[\r\n]/g, ''),
+    stripped.replace(/\s+/g, ' '),
+    stripped.replace(/\s+/g, ''),
+    unstripped.replace(/[\r\n]/g, ''),
+    unstripped.replace(/\s+/g, ' '),
+    unstripped.replace(/\s+/g, ''),
   ];
   const grouped = new Map();
   for (const [length, digest] of digests) {
@@ -216,6 +224,10 @@ test('forbidden scan detects a planted digest', () => {
   assert.deepEqual(forbiddenDigestsInText('fake &lt;zzz&gt; line', [[3, planted]]), hit);
   // Encoded tags are literal text (ADR 0010): a term split by one is not joined.
   assert.deepEqual(forbiddenDigestsInText('fake zz&lt;b&gt;z line', [[3, planted]]), []);
+  assert.deepEqual(forbiddenDigestsInText('fake <zzz> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake <zzz>/x line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake <code>zzz</code> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake <zzz>x</zzz> line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake z\nz\nz line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake z\n zz line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake z\tzz line', [[3, planted]]), hit);
