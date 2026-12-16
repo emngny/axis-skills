@@ -484,3 +484,31 @@ test('ax-init embedded ADR README matches source', () => {
   const section = rest.slice(0, next.length ? Math.min(...next) : rest.length);
   assert.ok(section.includes(body), 'ax-init embedded ADR copy stale vs docs/adr/README.md');
 });
+
+test('brief and plan links are filename-only', () => {
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assert.ok(!plan.includes('Keep absolute paths absolute'), 'ax-plan: absolute-path instruction remains');
+  assert.ok(!plan.includes('**Brief:** <exact resolved'), 'ax-plan: exact resolved brief placeholder remains');
+  assert.ok(!plan.includes('**Plan:** <exact resolved plan path>'), 'ax-plan: exact resolved plan placeholder remains');
+  assert.ok(!resolve.includes('**Plan:** <exact resolved plan path>'), 'ax-resolve: exact resolved plan placeholder remains');
+  assert.ok(plan.includes('**Brief:** <selected brief filename>'), 'ax-plan: filename-only brief placeholder missing');
+  assert.ok(plan.includes('**Plan:** <plan filename>'), 'ax-plan: filename-only plan placeholder missing');
+  assert.ok(resolve.includes('**Plan:** <plan filename>'), 'ax-resolve: filename-only plan repair missing');
+  assert.ok(resolve.includes('converting any legacy absolute value'), 'ax-resolve: legacy conversion wording missing');
+});
+
+test('Locate AXIS blocks document basename link recovery', () => {
+  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  for (const name of names) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const start = content.indexOf('## Locate AXIS');
+    const next = content.indexOf('\n## ', start + 1);
+    const block = content.slice(start, next < 0 ? undefined : next);
+    assert.ok(block.includes('Legacy absolute links resolve by basename'), `${name}: missing basename resolution rule`);
+    assert.ok(block.includes('Multiple basename matches -> stop, never guess'), `${name}: missing multiple-match stop rule`);
+  }
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('legacy absolute `**Brief:**` recovers by basename'), 'ax-code: legacy basename recovery wording missing');
+  assert.ok(code.includes('not found -> stop, no listing fallback'), 'ax-code: not-found stop wording missing');
+});
