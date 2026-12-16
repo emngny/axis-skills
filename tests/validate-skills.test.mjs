@@ -409,6 +409,10 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('report that `/ax-code` is still required'));
+  assert.ok(review.includes('Commit & Push (Recommended)'));
+  assert.ok(review.includes('Do nothing'));
+  assert.ok(review.includes('only when tracked'));
+  assert.ok(review.includes('do not ask; end'));
   assert.ok(code.includes('Before any selection, list every'));
   assert.ok(resolve.includes('`READY_FOR_REVIEW` → `/ax-review`'));
   assert.ok(plan.includes('NEVER write a `Change:` item over 25 words'));
