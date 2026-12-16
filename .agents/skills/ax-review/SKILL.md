@@ -31,6 +31,9 @@ Perform a high-signal code review of current changes against the selected plan a
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` and `Artifact Identity`. Review requires no brief; read only the selected plan and selected AXIS context, glossary, and ADRs. Cross-check task scope against `Repository Review Bases`; map each planned path to its Git root. If an affected repository is missing, a path maps ambiguously, or the plan has no repository rows, mark the review incomplete and ask the user to confirm scope.
 2. **Choose and Verify Base Per Repository:**
+   - Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths. Any dirty in-scope path -> ask via native question tool: Review working-tree changes only (Recommended) / Review committed changes since base. No dirty in-scope path -> continue with branch-base flow below unchanged. Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking. Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS.
+   - review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison); inspect staged, unstaged, untracked whole tree per step 3; committed source excluded. Skipped base checks are complete under this scope, never REVIEW INCOMPLETE.
+   - review_scope = committed: existing branch-base flow below applies unchanged, including ADR 0004 derivation.
    - Run Git commands inside affected repository (for example, `git -C <repo> ...`); retain exit status and error. Never pipe away status.
    - Use repository's plan entry. Accept branches only as fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` refs.
    - **Full branch review:** When the user selects full branch review, a present `Branch:` row other than `Unknown—ask at review` is used as-is; skip derivation.
@@ -99,7 +102,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - If pre-loop status was `DONE`, restore `DONE`.
    - For any other pre-loop status, restore value verbatim; if missing, leave `IN_PROGRESS` and report.
    - If any verification fails, restore nothing: leave `IN_PROGRESS`, report failure, and do not re-run review for a DONE decision.
-   - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run, already-selected plan; apply step 5 DONE gate using exit status as prior status.
+   - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run, already-selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
    - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
    - Ask handoff again if findings remain, then STOP.
    - `Finish review` chosen and reviewed plan transitioned to `DONE` in this review: prior status was `READY_FOR_REVIEW` AND resulting status is `DONE` after step 5 (step 5 PASSED set `DONE`, or LOW-only Finish set `DONE` per below): if any affected repository has committable in-scope changes, ask via native question tool *"Plan is DONE. Commit changes?"* with exactly `Commit & Push (Recommended)`, `Commit`, `Do nothing`. No committable change in any repository -> do not ask; end. `Finish review` chosen without this transition (plan not `DONE` after step 5 because MEDIUM+ findings remain, or prior status was not `READY_FOR_REVIEW`, including prior-`DONE` re-review where status is already `DONE`) -> do not ask; end.

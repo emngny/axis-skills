@@ -512,3 +512,16 @@ test('Locate AXIS blocks document basename link recovery', () => {
   assert.ok(code.includes('legacy absolute `**Brief:**` recovers by basename'), 'ax-code: legacy basename recovery wording missing');
   assert.ok(code.includes('not found -> stop, no listing fallback'), 'ax-code: not-found stop wording missing');
 });
+
+test('ax-review offers working-tree scope when File Map is dirty', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.'));
+  assert.ok(review.includes('ask via native question tool: Review working-tree changes only (Recommended) / Review committed changes since base.'));
+  assert.ok(review.includes('review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison)'));
+  assert.ok(review.includes('Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking.'));
+  assert.ok(review.includes('reusing stored `review_scope` without re-asking the scope question'));
+  assert.ok(review.includes('Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS.'));
+  for (const phrase of ['refs/remotes/origin/HEAD', 'refs/heads/main', 'merge-base']) {
+    assert.ok(review.includes(phrase), `ax-review: missing "${phrase}"`);
+  }
+});
