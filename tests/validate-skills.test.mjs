@@ -525,3 +525,15 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
     assert.ok(review.includes(phrase), `ax-review: missing "${phrase}"`);
   }
 });
+test('ax-grill asks frontier rounds without a per-turn cap', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  for (const phrase of [
+    'The frontier is every open decision whose prerequisites are settled.',
+    'A question whose answer depends on another open question belongs to a later round, never the current one.',
+    'no per-round question limit',
+    'governs every ax-grill question',
+  ]) {
+    assert.ok(grill.includes(phrase), `ax-grill: missing "${phrase}"`);
+  }
+  assert.ok(!grill.includes('3-4 high-impact questions'), 'ax-grill: per-turn cap still present');
+});
