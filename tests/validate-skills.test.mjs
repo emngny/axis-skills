@@ -501,6 +501,8 @@ test('ax-init embedded ADR README matches source', () => {
 test('brief and plan links are filename-only', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(!plan.includes('Keep absolute paths absolute'), 'ax-plan: absolute-path instruction remains');
   assert.ok(!plan.includes('**Brief:** <exact resolved'), 'ax-plan: exact resolved brief placeholder remains');
   assert.ok(!plan.includes('**Plan:** <exact resolved plan path>'), 'ax-plan: exact resolved plan placeholder remains');
@@ -509,6 +511,11 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.includes('**Plan:** <plan filename>'), 'ax-plan: filename-only plan placeholder missing');
   assert.ok(resolve.includes('**Plan:** <plan filename>'), 'ax-resolve: filename-only plan repair missing');
   assert.ok(resolve.includes('converting any legacy absolute value'), 'ax-resolve: legacy conversion wording missing');
+  assert.ok(plan.includes('**Depends-On:** <prerequisite plan filename'), 'ax-plan: Depends-On placeholder missing');
+  assert.ok(plan.includes('<brief-topic>-<subtopic>-plan.md'), 'ax-plan: sub-plan naming missing');
+  assert.ok(plan.includes('Split as proposed (Recommended)'), 'ax-plan: split proposal missing');
+  assert.ok(code.includes('NEVER start a sub-plan whose `**Depends-On:**` prerequisite is not DONE'), 'ax-code: Depends-On gate missing');
+  assert.ok(review.includes('if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`'), 'ax-review: brief DONE rollup missing');
 });
 
 test('Locate AXIS blocks document basename link recovery', () => {

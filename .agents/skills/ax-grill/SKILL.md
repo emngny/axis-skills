@@ -51,7 +51,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
 **Status:** LOCKED
-**Plan:** <plan filename — include only when resuming a brief that already has one; omit otherwise>
+**Plan:** <plan filename — include only when resuming a brief that already has one; omit otherwise> — one such line per sub-plan when the brief has multiple plans
 ## Goal
 <1-2 sentences>
 ## Scope
