@@ -24,7 +24,7 @@ Perform a high-signal code review of current changes against the selected plan a
 ## Hard Gates
 - NEVER comment on formatting, whitespace, or lintable style issues.
 - NEVER modify code during review unless the user explicitly chooses to apply fixes at handoff.
-- DELEGATE token-heavy follow-up read/search/verification tasks (affected call-site checks, test coverage checks) to a subagent when the host supports it; instruct the subagent to return only concrete findings with `file:line`. Step 3 inspection is the review itself and is NEVER waived: perform it yourself or via a subagent returning concrete findings — if no subagent is used, inspect every change source inline. NEVER declare `PASSED` or set `DONE` without having inspected every change source in step 3.
+- ALWAYS DELEGATE the step 3 inspection — the review itself, every change source in every affected repository — to a subagent, regardless of change size; NEVER inspect inline as a substitute and NEVER waive step 3. Instruct the subagent to return only concrete findings with `file:line` plus an inspection record listing each repository/source inspected, its result, and any failed check (exact command, exit status, error). Follow-up read/search/verification tasks (affected call-site checks, test coverage checks) likewise go to a subagent. NEVER declare `PASSED` or set `DONE` without that subagent inspection record; if no subagent is available or returns no record, report `REVIEW INCOMPLETE`.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
 - After `Locate AXIS`, apply `Artifact Identity`; if no plan exists, follow its prerequisite or selection blocker. Never use fixed legacy paths in place of resolved artifact paths.
 
@@ -61,7 +61,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Continue reviewing other repositories and remaining available sources.
    - No Git command is optional. Treat check as optional only when explicitly labeled optional with expected result.
    - Never claim `PASSED` while any affected repository or required check is incomplete.
-3. **Inspect Every Change Source Separately** in every affected repository:
+3. **Inspect Every Change Source Separately** in every affected repository, delegated to a subagent per Hard Gates (never inline):
     - Committed: inspect the verified base-to-`HEAD` comparison above.
     - Staged: inspect `git diff --cached`.
     - Unstaged tracked: inspect `git diff`.
@@ -81,7 +81,7 @@ Perform a high-signal code review of current changes against the selected plan a
      - `MEDIUM`: performance, maintainability, or glossary violation.
      - `LOW`: minor cleanup.
    - Omit empty tiers. Format each finding as `- \`file:line\` — issue + 1-line fix`.
-   - `PASSED` requires a completed inspection record listing each repository/source inspected and its result; if absent, report `REVIEW INCOMPLETE`.
+   - `PASSED` requires the subagent's completed inspection record listing each repository/source inspected and its result; if absent (including when no subagent was launched), report `REVIEW INCOMPLETE`.
    - Output `PASSED: Ready to ship.` only when scope and every base are complete, inspectable changes exist, and no findings remain.
    - On PASSED, set reviewed plan `**Status:**` to `DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
    - If prior status is `DONE`, leave it unchanged and output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`
