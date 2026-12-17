@@ -259,7 +259,6 @@ test('forbidden scan detects a planted digest', () => {
 test('gitignore re-ignores stray files in opened folders', () => {
   const strayPaths = [
     'assets/notes.txt',
-    'AGENTS.md',
     '.axis/context.md',
     '.agents/skills/ax-code/draft.md',
     '.agents/skills/ax-grill/extra.md',
@@ -273,7 +272,7 @@ test('gitignore re-ignores stray files in opened folders', () => {
     const status = checkIgnoreStatus(p);
     assert.equal(status, 0, `${p}: expected ignored (exit 0), got exit ${status}`);
   }
-  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['assets/axis-logo.png', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
   for (const p of wantedPaths) {
     const status = checkIgnoreStatus(p);
     assert.equal(status, 1, `${p}: expected not ignored (exit 1), got exit ${status}`);
