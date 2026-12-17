@@ -25,6 +25,19 @@ const FORBIDDEN_DIGESTS = [
   [8, 'df8fb33d1f45146593070b03c053e07ba5a2c30f2b74c94360ee2ec657ec6f45'],
 ];
 
+// SHA-256 of a substring does not depend on the target digest set, copy, or
+// file, so memoize it: clean text repeats most short substrings across the six
+// copies and across files, and hashing only distinct substrings finds the same hits.
+const substringSha256 = new Map();
+function sha256OfSubstring(value) {
+  let digest = substringSha256.get(value);
+  if (digest === undefined) {
+    digest = createHash('sha256').update(value, 'utf8').digest('hex');
+    substringSha256.set(value, digest);
+  }
+  return digest;
+}
+
 function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
   const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', commat: '@', period: '.', semi: ';', num: '#', ast: '*', excl: '!', quest: '?', sol: '/', equals: '=', plus: '+', lpar: '(', rpar: ')', hyphen: '-', lowbar: '_' };
   const entityPattern = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&(amp|lt|gt|quot|apos|colon|commat|period|semi|num|ast|excl|quest|sol|equals|plus|lpar|rpar|hyphen|lowbar);?/g;
@@ -59,15 +72,16 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
   }
   const found = new Set();
   const totalDistinct = [...grouped.values()].reduce((total, expected) => total + expected.size, 0);
-  copiesLoop: for (const copy of copies) {
+  copiesLoop: for (const copy of [...new Set(copies)]) {
     for (const [length, expected] of grouped) {
+      if ([...expected].every((digest) => found.has(digest))) continue;
       for (let start = 0; start + length <= copy.length; start++) {
-        const candidate = createHash('sha256').update(copy.slice(start, start + length), 'utf8').digest('hex');
+        const candidate = sha256OfSubstring(copy.slice(start, start + length));
         if (expected.has(candidate)) {
           found.add(candidate);
           if (found.size === totalDistinct) break copiesLoop;
+          if ([...expected].every((digest) => found.has(digest))) break;
         }
-        if ([...expected].every((digest) => found.has(digest))) break;
       }
     }
   }
