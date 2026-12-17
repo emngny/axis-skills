@@ -24,7 +24,7 @@ Perform a high-signal code review of current changes against the selected plan a
 ## Hard Gates
 - NEVER comment on formatting, whitespace, or lintable style issues.
 - NEVER modify code during review unless the user explicitly chooses to apply fixes at handoff.
-- DELEGATE token-heavy read/search/verification tasks (large `git diff` scans, affected call-site checks, test coverage checks) to a subagent if the host supports it; instruct the subagent to return only concrete findings with `file:line`.
+- DELEGATE token-heavy follow-up read/search/verification tasks (affected call-site checks, test coverage checks) to a subagent when the host supports it; instruct the subagent to return only concrete findings with `file:line`. Step 3 inspection is the review itself and is NEVER waived: perform it yourself or via a subagent returning concrete findings — if no subagent is used, inspect every change source inline. NEVER declare `PASSED` or set `DONE` without having inspected every change source in step 3.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
 - After `Locate AXIS`, apply `Artifact Identity`; if no plan exists, follow its prerequisite or selection blocker. Never use fixed legacy paths in place of resolved artifact paths.
 
@@ -81,6 +81,7 @@ Perform a high-signal code review of current changes against the selected plan a
      - `MEDIUM`: performance, maintainability, or glossary violation.
      - `LOW`: minor cleanup.
    - Omit empty tiers. Format each finding as `- \`file:line\` — issue + 1-line fix`.
+   - `PASSED` requires a completed inspection record listing each repository/source inspected and its result; if absent, report `REVIEW INCOMPLETE`.
    - Output `PASSED: Ready to ship.` only when scope and every base are complete, inspectable changes exist, and no findings remain.
    - On PASSED, set reviewed plan `**Status:**` to `DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
    - If prior status is `DONE`, leave it unchanged and output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`
