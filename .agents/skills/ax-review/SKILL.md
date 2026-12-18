@@ -77,7 +77,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - All sources no inspectable changes -> `REVIEW INCOMPLETE`, not `PASSED`; ask user confirm scope or comparison base.
    - User correction/retry -> rerun all previously failed required checks; success needs every prior failure succeed and every change source in every affected repo inspected.
    - `PASSED` only when scope, bases, checks, inspectable changes complete and no findings remain.
-4. **Audit 5 Dimensions:**
+4. **Audit 6 Dimensions:**
    - **Plan Fidelity:** Missing steps, wrong error codes, or unauthorized scope creep.
    - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion against changes; uncovered or failed AC -> HIGH finding.
    - **Correctness:** Logic bugs, race conditions, null/boundary failures.

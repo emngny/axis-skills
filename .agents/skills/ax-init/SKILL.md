@@ -12,7 +12,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 ## Hard Gates
 - NEVER modify application source code.
 - NEVER overwrite existing user content in `.axis/context.md`, `.axis/GLOSSARY.md`, `docs/adr/README.md`, or `AGENTS.md`; preserve all other bytes.
-  - Exception: the exact AGENTS diff explicitly approved under Workflow steps 3 and 8.
+  - Exception: the exact AGENTS diff explicitly approved under Workflow steps 3 and 9.
 - NEVER deep-read all source files.
   - Scan only manifests, configs, README, and top-level directory structure.
 - Treat a directory as a Git repository when it contains a `.git` file or directory.
@@ -50,7 +50,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - Read every existing target; a missing file is also valid.
    - Do this before creating or editing context, workdir, ADR, or AGENTS files.
    - Existing target cannot be read or its markers cannot be reliably validated -> report its exact path and error and stop before any write; do not treat it as missing or invent marker contents.
-   - Zero exact AXIS markers is valid and the block is appended in step 8 only if the user approves the exact proposed diff.
+   - Zero exact AXIS markers is valid and the block is appended in step 9 only if the user approves the exact proposed diff.
    - Exactly one `<!-- AXIS:START -->` followed by exactly one `<!-- AXIS:END -->` is valid.
    - Any orphan, reversed, or duplicate marker is malformed.
    - Any target malformed -> stop normal setup; show the complete proposed repair diff for all affected AGENTS files and ask for explicit approval via the native question tool (`Approve exact repair (Recommended)`, `Cancel initialization`).
@@ -83,7 +83,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - Keep every byte outside the block unchanged.
      - Repeating the operation must not add another block.
      - Make AXIS paths relative to that AGENTS.md file.
-   - If denied or unanswered, write no AGENTS file, continue to step 9, and report each target as `SKIPPED`.
+   - If denied or unanswered, write no AGENTS file, continue to step 10, and report each target as `SKIPPED`.
    - If a malformed-marker repair was already approved in step 3, the diff shown here covers only the remaining block write.
 10. **Report & Handoff:** Print a 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with its path.
    - Ask via the native question tool: *"AXIS is initialized. Continue with `ax-grill` in this chat?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`).
