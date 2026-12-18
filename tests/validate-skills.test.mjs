@@ -108,10 +108,6 @@ function runGit(args) {
   return result;
 }
 
-function checkIgnoreStatus(relativePath) {
-  return runGit(['-C', ROOT, 'check-ignore', '-q', '--no-index', '--', relativePath]).status;
-}
-
 function guideTextElementTexts(content, tag) {
   return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
     .map(([, inner]) => inner.replace(/<[^>]*>/g, '').trim());
@@ -268,14 +264,16 @@ test('gitignore re-ignores stray files in opened folders', () => {
     '.agents/skills/ax-review/x.md',
     '.agents/skills/ax-code/nested/foo.md',
   ];
-  for (const p of strayPaths) {
-    const status = checkIgnoreStatus(p);
-    assert.equal(status, 0, `${p}: expected ignored (exit 0), got exit ${status}`);
-  }
   const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  const result = spawnSync('git', ['-C', ROOT, 'check-ignore', '-z', '--no-index', '--stdin'], { encoding: 'utf8', input: [...strayPaths, ...wantedPaths].join('\0') + '\0' });
+  assert.notEqual(result.status, null, 'git not found in PATH: cannot run git check-ignore');
+  assert.ok(result.status === 0 || result.status === 1, 'git check-ignore batch failed with exit ' + result.status + ' ' + result.stderr);
+  const ignored = new Set(result.stdout.split('\0').filter(Boolean));
+  for (const p of strayPaths) {
+    assert.ok(ignored.has(p), `${p}: expected ignored`);
+  }
   for (const p of wantedPaths) {
-    const status = checkIgnoreStatus(p);
-    assert.equal(status, 1, `${p}: expected not ignored (exit 1), got exit ${status}`);
+    assert.ok(!ignored.has(p), `${p}: expected not ignored`);
   }
 });
 
