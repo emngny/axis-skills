@@ -1,6 +1,6 @@
 ---
 name: ax-review
-description: Review repository changes against their execution plan.
+description: Review repository changes against their execution plan and brief criteria. Use when user asks to review, audit, or check changes before shipping.
 ---
 
 # Skill: ax-review (Diff & Plan Audit)

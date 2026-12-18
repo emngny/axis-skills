@@ -150,6 +150,17 @@ test('each skill has valid frontmatter', () => {
       frontmatter.some((line) => /^description:\s*\S/.test(line)),
       `${name}: description must be non-empty`,
     );
+    assert.ok(
+      frontmatter.some((line) => line.startsWith('description:') && line.includes('Use when')),
+      `${name}: description must contain trigger phrases`,
+    );
+  }
+});
+
+test('docs examples exist and are labeled', () => {
+  for (const name of ['example-brief.md', 'example-plan.md']) {
+    const content = fs.readFileSync(path.join(ROOT, 'docs', 'examples', name), 'utf8');
+    assert.ok(content.includes('EXAMPLE ONLY'), `${name}: example label missing`);
   }
 });
 
@@ -203,6 +214,7 @@ test('no forbidden identifiers', () => {
     path.join(ROOT, 'axis-howto.en.html'),
     path.join(ROOT, 'axis-howto.tr.html'),
     ...filesRecursively(path.join(ROOT, 'docs', 'adr')),
+    ...filesRecursively(path.join(ROOT, 'docs', 'examples')),
     path.join(ROOT, 'tests', 'validate-skills.test.mjs'),
     path.join(ROOT, '.github', 'workflows', 'test.yml'),
   ];
@@ -316,7 +328,7 @@ test('README heading order and npx commands are exact', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const trimmed = readme.split(/\r?\n/).map((line) => line.trim());
   const headings = trimmed.filter((line) => /^#{1,6}\s/.test(line));
-  assert.deepEqual(headings, ['# axis-skills', '## Workflow', '## Install', '## Update', '## Skills', '## What we did well', '## License'], 'README: heading sequence differs');
+  assert.deepEqual(headings, ['# axis-skills', '## Workflow', '## Install', '## Update', '## Supported environments', '## Skills', '## What we did well', '## Known limitations', '## License'], 'README: heading sequence differs');
   for (const command of ['npx skills add emngny/axis-skills', 'npx skills update --source emngny/axis-skills -p', 'npx skills update --source emngny/axis-skills -g']) {
     assert.ok(trimmed.includes(command), `README: missing exact command line: ${command}`);
   }

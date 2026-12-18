@@ -47,6 +47,8 @@
 /docs/adr/*
 !/docs/adr/README.md
 !/docs/adr/*.md
+!/docs/examples/
+!/docs/examples/*.md
 /.axis/
 /premortem-*.html
 /premortem-*.md

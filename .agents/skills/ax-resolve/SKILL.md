@@ -1,6 +1,6 @@
 ---
 name: ax-resolve
-description: Audit a draft plan, resolve gaps, and mark it READY.
+description: Audit a draft plan, resolve gaps, and mark it READY. Use when user asks to check a draft plan, resolve gaps, or verify readiness before coding.
 ---
 
 # Skill: ax-resolve (Plan Audit & Resolution)

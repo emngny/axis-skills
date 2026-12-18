@@ -1,6 +1,6 @@
 ---
 name: ax-code
-description: Implement a READY AXIS plan with its required tests and verification.
+description: Implement a READY plan or confirmed S brief with tests and verification. Use when user asks to execute a plan, build the feature, or start coding.
 ---
 
 # Skill: ax-code (Strict Plan Execution)

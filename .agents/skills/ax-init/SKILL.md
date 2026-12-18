@@ -1,6 +1,6 @@
 ---
 name: ax-init
-description: Initialize AXIS in a repository or multi-repo workspace.
+description: Initialize AXIS in a repository or multi-repo workspace. Use when user asks to set up AXIS, bootstrap the workflow, or add .axis context.
 disable-model-invocation: true
 ---
 

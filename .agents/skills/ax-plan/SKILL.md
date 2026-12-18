@@ -1,6 +1,6 @@
 ---
 name: ax-plan
-description: Turn an approved brief into a self-contained execution plan.
+description: Turn an approved brief into a self-contained execution plan, splitting large jobs into sub-plans. Use when user asks to plan, spec, or break down approved work.
 ---
 
 # Skill: ax-plan (Zero-Context Technical Spec)

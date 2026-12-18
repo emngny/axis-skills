@@ -1,6 +1,6 @@
 ---
 name: ax-grill
-description: Clarify task requirements and produce a brief.
+description: Clarify task requirements and produce a brief. Use when user asks to grill, clarify, brainstorm, or scope a change before planning.
 ---
 
 # Skill: ax-grill (Discovery & Interrogation)
