@@ -580,6 +580,18 @@ test('ax-plan SKILL.md has no oversized lines or paragraphs', () => {
   assert.deepEqual(findOversizedParagraphs(plan), []);
 });
 
+test('ax-code SKILL.md has no oversized lines or paragraphs', () => {
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(code), []);
+  assert.deepEqual(findOversizedParagraphs(code), []);
+});
+
+test('ax-review SKILL.md has no oversized lines or paragraphs', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(review), []);
+  assert.deepEqual(findOversizedParagraphs(review), []);
+});
+
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   const shared = fs.readFileSync(path.join(SKILLS_DIR, '_shared', 'locate.md'), 'utf8');
   assert.ok(shared.includes('## ADR Index'), '_shared/locate.md: ADR Index rule missing');
