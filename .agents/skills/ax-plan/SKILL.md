@@ -65,13 +65,14 @@ List every affected Git repository once. Use repository-root paths relative to t
 | CREATE / MODIFY / DELETE | `path/to/file` | <concise change> |
 
 ## Atomic Steps (Strict Order)
-1. **<Step Name>** (`path/to/file`)
-   - **Target:** <exact symbol/section>
-   - **Change:** <split into (a)(b)(c) sub-items, each <=25 words; one condition -> outcome per line; unambiguous logic, inputs, outputs, side effects>
-2. **Write Unit Tests** (`path/to/test_file`)
+1. **Write Unit Tests** (`path/to/test_file`)
    - **Setup/Mocks:** <exact test pattern/fixtures to follow>
    - **Cases:** <happy path, boundary cases, exact error assertions>
+2. **<Step Name>** (`path/to/file`)
+   - **Target:** <exact symbol/section>
+   - **Change:** <split into (a)(b)(c) sub-items, each <=25 words; one condition -> outcome per line; unambiguous logic, inputs, outputs, side effects>
 
 ## Verification
+- Baseline: <PASS passed/total | FAIL test names>
 - **Commands:** <exact test/lint/build command from `.axis/context.md`>
 - **Done When:** <checklist mapped to Acceptance Criteria>

@@ -169,6 +169,18 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
 });
 
+test('ax-code records baseline and caps fix attempts', () => {
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('Baseline: PASS'), 'ax-code: baseline record missing');
+  assert.ok(code.includes('maximum 3 attempts'), 'ax-code: retry cap missing');
+  assert.ok(code.includes('never create a branch'), 'ax-code: no-branch gate missing');
+  const stepsStart = plan.indexOf('## Atomic Steps');
+  const testsAt = plan.indexOf('**Write Unit Tests**', stepsStart);
+  const stepAt = plan.indexOf('**<Step Name>**', stepsStart);
+  assert.ok(testsAt >= 0 && stepAt > testsAt, 'ax-plan template: Write Unit Tests must precede Step Name');
+});
+
 test('no forbidden identifiers', () => {
   const skillFiles = filesRecursively(SKILLS_DIR);
   const filesToScan = [
