@@ -13,27 +13,83 @@ description: Audit a draft plan, resolve gaps, and mark it READY. Use when user 
 Stress-test the selected plan as a zero-context implementer, fix every gap directly in that plan, and promote `Status: DRAFT` to `Status: READY`.
 
 ## Artifact Identity
-- Resolve the selected plan only when explicitly selected for this current job and it exists inside resolved `<work_dir>`. If an explicit selection is invalid (missing, or outside resolved `<work_dir>`), stop and report it; never fall back to listing candidates. Otherwise enumerate dated plan candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`). Offer only plans whose **Status:** is DRAFT or READY; plans in IN_PROGRESS, READY_FOR_REVIEW, or DONE are not offered. Preserve resolved absolute paths. Auto-select only one candidate; for multiple candidates ask via native question tool, show every exact path, and include `None—provide an exact path (Recommended)`. Never choose by date or mix jobs. When enumeration finds zero offered plans but at least one plan exists, print each enumerated plan's exact resolved path with its **Status:** value and route by status — `DONE` → `/ax-grill` for a new job, `IN_PROGRESS` → `/ax-code`, `READY_FOR_REVIEW` → `/ax-review` — then stop; explicitly selecting a filtered-out plan routes by the same mapping and stops without auditing. Only when enumeration finds zero plan candidates, first check for dated brief candidates; if none exist, stop and direct the user to `/ax-grill`, otherwise direct the user to `/ax-plan`.
-- If multiple plans exist and the user selects `None—provide an exact path`, ask via the native question tool for that exact path before continuing. If the user cancels or leaves selection unresolved, stop without treating existing candidates as absent or redirecting to `/ax-plan`.
-- Pair the selected plan with its brief by resolved `**Brief:**` identity: filename-only resolves inside `<work_dir>` root; Filename not found in `<work_dir>` root -> stop. The resolved path must exist inside `<work_dir>`. When both filenames are dated, date must match exactly and plan topic equals brief topic or starts with `<brief-topic>-` (sub-plan). A dated plan without metadata, missing/out-of-directory link, identity mismatch, or conflicting current-job selection is a blocker: ask the user to select/correct the pair; never guess a path.
-- If the selected plan's linked brief is missing, stop and direct the user to `/ax-grill`. Patch only the selected plan in place; preserve its path and all other plans. Never rename or delete artifacts.
+- Plan selection:
+  - Resolve the selected plan only when explicitly selected for this current job and it exists inside resolved `<work_dir>`.
+  - Explicit selection invalid (missing, or outside resolved `<work_dir>`) -> stop and report it; never fall back to listing candidates.
+  - Otherwise enumerate dated plan candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
+  - Offer only plans whose **Status:** is DRAFT or READY.
+    - Plans in IN_PROGRESS, READY_FOR_REVIEW, or DONE are not offered.
+  - Preserve resolved absolute paths.
+  - Auto-select only one candidate.
+  - Multiple candidates -> ask via native question tool, show every exact path, and include `None—provide an exact path (Recommended)`.
+  - Never choose by date or mix jobs.
+  - Enumeration finds zero offered plans but at least one plan exists -> print each enumerated plan's exact resolved path with its **Status:** value and route by status, then stop:
+    - `DONE` → `/ax-grill` for a new job.
+    - `IN_PROGRESS` → `/ax-code`.
+    - `READY_FOR_REVIEW` → `/ax-review`.
+  - Explicitly selecting a filtered-out plan routes by the same mapping and stops without auditing.
+  - Only when enumeration finds zero plan candidates, first check for dated brief candidates.
+    - No dated brief candidates -> stop and direct the user to `/ax-grill`.
+    - Otherwise -> direct the user to `/ax-plan`.
+  - Multiple plans and user selects `None—provide an exact path` -> ask via the native question tool for that exact path before continuing.
+  - User cancels or leaves selection unresolved -> stop without treating existing candidates as absent or redirecting to `/ax-plan`.
+- Brief pairing:
+  - Pair the selected plan with its brief by resolved `**Brief:**` identity: filename-only resolves inside `<work_dir>` root.
+  - Filename not found in `<work_dir>` root -> stop.
+  - The resolved path must exist inside `<work_dir>`.
+  - Both filenames dated -> date must match exactly and plan topic equals brief topic or starts with `<brief-topic>-` (sub-plan).
+  - Dated plan without metadata, missing/out-of-directory link, identity mismatch, or conflicting current-job selection -> blocker: ask the user to select/correct the pair; never guess a path.
+- Missing brief:
+  - Selected plan's linked brief is missing -> stop and direct the user to `/ax-grill`.
+  - Patch only the selected plan in place; preserve its path and all other plans.
+  - Never rename or delete artifacts.
 
 ## Hard Gates
 - NEVER write implementation code.
 - NEVER leave vague directives, missing error behaviors, or unverified file/symbol paths in the selected plan.
 - NEVER set `Status: READY` while any critical ambiguity remains.
-- Promote only a plan whose `**Status:**` is `DRAFT` (or re-audit a `READY` plan that has not started). NEVER change the status of a plan that is `IN_PROGRESS`, `READY_FOR_REVIEW`, or `DONE`: implementation has started, so stop without editing and report the status.
-- After `Locate AXIS`, apply `Artifact Identity`; if no valid brief/plan pair exists, follow its prerequisite or selection blocker. Never use fixed legacy paths in place of resolved artifact paths.
-- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
-- ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent, regardless of plan size; NEVER inspect inline as a substitute and NEVER waive step 2. Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error). Follow-up read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) likewise go to a subagent. NEVER set `READY` without that subagent inspection record; if no subagent is available or returns no record, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`. Host without a subagent tool -> audit inline yourself; inspection record remains mandatory; absent -> RESOLVE INCOMPLETE, keep DRAFT.
+- Promote only a plan whose `**Status:**` is `DRAFT` (or re-audit a `READY` plan that has not started).
+- NEVER change the status of a plan that is `IN_PROGRESS`, `READY_FOR_REVIEW`, or `DONE`: implementation has started, so stop without editing and report the status.
+- After `Locate AXIS`, apply `Artifact Identity`; if no valid brief/plan pair exists, follow its prerequisite or selection blocker.
+- Never use fixed legacy paths in place of resolved artifact paths.
+- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
+  - Fall back to plain text only if no such tool exists.
+- ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent, regardless of plan size.
+  - NEVER inspect inline as a substitute and NEVER waive step 2.
+  - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).
+  - Follow-up read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) likewise go to a subagent.
+  - NEVER set `READY` without that subagent inspection record.
+    - If no subagent is available or returns no record -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
+  - Host without a subagent tool -> audit inline yourself; inspection record remains mandatory; absent -> RESOLVE INCOMPLETE, keep DRAFT.
 
 ## Workflow
-1. **Load Artifacts & Gates:** Apply `Locate AXIS` and `Artifact Identity`. Read only the selected linked brief and plan paths, then selected AXIS context, glossary, and relevant ADR files.
+1. **Load Artifacts & Gates:** Apply `Locate AXIS` and `Artifact Identity`.
+   - Read only the selected linked brief and plan paths, then selected AXIS context, glossary, and relevant ADR files.
 2. **Audit Against 4 Checks:** delegated to a subagent per Hard Gates (never inline):
     - **Zero-Context Test:** Can a developer execute every step without reading the selected brief or guessing inputs, outputs, error codes, or reused helpers?
     - **Scope & Criteria:** Is every Acceptance Criterion in the selected brief covered? Remove any scope creep.
    - **Codebase Reality:** Spot-check referenced paths/symbols in the codebase. Flag hidden breaking changes, security, or performance risks.
-    - **Tests, ADR & Review Scope:** Verify a dedicated unit test step (with setup/edge cases), any flagged ADR in `File Map`, and a `Repository Review Bases` row for every affected repository. Each base must be a fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` branch ref, a full commit object ID, or `Unknown—ask at review`; that explicit unknown is a review-time question, not a planning blocker.
+    - **Tests, ADR & Review Scope:** Verify a dedicated unit test step (with setup/edge cases), any flagged ADR in `File Map`, and a `Repository Review Bases` row for every affected repository.
+      - Each base must be a fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` branch ref, a full commit object ID, or `Unknown—ask at review`.
+      - That explicit unknown is a review-time question, not a planning blocker.
 3. **Resolve Directly:** Patch objective gaps directly into the selected plan path.
-4. **Escalate Trade-offs Only:** For gaps requiring product/architecture decisions, ask at most 3 critical decision questions per round via the native question tool. Repeat rounds while critical decisions remain; patch each answered decision into the selected plan without assumptions. If the user stops or leaves questions unanswered, preserve answered decisions and add an explicit list of unresolved critical issues to that plan; retain, or set DRAFT via `set-status` on the selected plan, then STOP.
-5. **Lock & Handoff:** Run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY` only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains. Before setting `READY`, verify the linked brief link: if the brief `**Status:**` is `LOCKED` and this plan's filename is absent from its `**Plan:**` lines, repair the brief in place (run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under `**Status:**` alongside existing lines). If the brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines, add `**Plan:** <plan filename>` directly under `**Status:**`, then continue. If this plan's filename is already present among the `**Plan:**` lines, continue without editing the brief. If the brief `**Status:**` is `DONE`, do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the terminal brief. If the brief status is any other value, do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch. Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`. Script missing or exit nonzero -> stop, report exact path/command/exit, edit nothing further. When unresolved questions remain, follow step 4 and do not hand off. Otherwise, print a concise 3-5 bullet changelog of what was fixed. Ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Start fresh chat & run ax-code (Recommended)`, `Continue with ax-code in this chat`, `Audit again`, `Stop here`). On `Continue with ax-code in this chat`, load skill `ax-code` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, then end. On `Audit again`, return to step 2; on `Stop here`, end. Use actual resolved `<work_dir>` path.
+4. **Escalate Trade-offs Only:** For gaps requiring product/architecture decisions, ask at most 3 critical decision questions per round via the native question tool.
+   - Repeat rounds while critical decisions remain; patch each answered decision into the selected plan without assumptions.
+   - If the user stops or leaves questions unanswered, preserve answered decisions and add an explicit list of unresolved critical issues to that plan.
+   - Retain, or set DRAFT via `set-status` on the selected plan, then STOP.
+5. **Lock & Handoff:** Run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY` only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains.
+   - Before setting `READY`, verify the linked brief link:
+     - Brief `**Status:**` is `LOCKED` and this plan's filename is absent from its `**Plan:**` lines -> repair the brief in place: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under `**Status:**` alongside existing lines.
+     - Brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines -> add `**Plan:** <plan filename>` directly under `**Status:**`, then continue.
+     - This plan's filename is already present among the `**Plan:**` lines -> continue without editing the brief.
+     - Brief `**Status:**` is `DONE` -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the terminal brief.
+     - Brief status is any other value -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch.
+   - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
+   - Script missing or exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+   - When unresolved questions remain, follow step 4 and do not hand off.
+   - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
+   - Ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Start fresh chat & run ax-code (Recommended)`, `Continue with ax-code in this chat`, `Audit again`, `Stop here`).
+   - On `Continue with ax-code in this chat`, load skill `ax-code` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
+   - On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, then end.
+   - On `Audit again`, return to step 2; on `Stop here`, end.
+   - Use actual resolved `<work_dir>` path.

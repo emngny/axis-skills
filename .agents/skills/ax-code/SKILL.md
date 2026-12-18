@@ -14,20 +14,20 @@ Implement the selected plan exactly as specified, including unit tests and any p
 
 ## Artifact Identity
 - Resolve selected plan path only when explicitly selected for current job and inside resolved `<work_dir>`.
-- Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never fall back to candidate listing.
+- Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
 - Offered only when linked brief `**Status:** PLANNED`, one `**Plan:**` line resolves filename-only to plan identity, and plan `**Status:** READY`; `IN_PROGRESS` offered only when explicitly selected to resume; `READY_FOR_REVIEW`/`DONE` never offered.
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
-- READY candidates also exist -> print this listing first, then READY selection proceeds under other rules below; never silently skip markerless plans.
+- READY candidates also exist -> print this listing first, then READY selection proceeds under rules below; never silently skip markerless plans.
 - Auto-select one candidate; multiple -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
 - Question canceled -> stop: no candidate selected, do not treat candidates absent, modify no files.
-- Zero READY candidates + any `IN_PROGRESS` plan lacking `**Implementation started from:** READY` -> list every exact path, stop for manual recovery before any resume handling below; never redirect past markerless `IN_PROGRESS` plan.
+- Zero READY candidates + any `IN_PROGRESS` plan lacking `**Implementation started from:** READY` -> list every exact path, stop for manual recovery before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
 - Zero READY candidates + exactly one `IN_PROGRESS` plan with `**Implementation started from:** READY` in `<work_dir>` -> print plain text: `Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.`
-- Two or more such plans -> list every matching exact path; ask via native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
+- Two or more such plans -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
 - Do not change status in either case.
-- No plan candidates -> check dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
+- No plan candidates -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
 - S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.
 - Resolve plan brief from `**Brief:**` metadata: filename-only inside `<work_dir>` root; resolved path must exist inside `<work_dir>`, matching date and sibling topic (equal or `<brief-topic>-` prefix) when both dated.
 - Brief file not found -> stop, no listing fallback.
@@ -67,15 +67,15 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: brief stays LOCKED until ax-review; READY_FOR_REVIEW applies only to plans.
    - S criteria exceeded mid-flight -> stop, ask full-flow vs abort via question tool.
-2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper listed in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
+2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
    - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).
    - Fix loop maximum 3 attempts; attempt = one fix edit + one full Verification rerun; counter starts 0, increments after each failed full Verification, recorded in plan Verification as `- Fix attempts: N/3`.
-   - Third failure -> stop, ask via native question tool with prompt `Fix loop exhausted after 3 attempts.` and options `Stop here (Recommended)`, `Try one more fix`.
+   - Third failure -> stop, native question tool prompt `Fix loop exhausted after 3 attempts.` and options `Stop here (Recommended)`, `Try one more fix`.
    - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`.
-4. **Blocker Escalation:** Codebase contradicts plan -> STOP, ask via native question tool; never silently improvise.
+4. **Blocker Escalation:** Codebase contradicts plan -> STOP, native question tool; never silently improvise.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
-   - Ask via native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
+   - Native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
    - Continue with ax-review in this chat -> load skill `ax-review` via `skill` tool, continue same chat; never ask user to re-run command.
    - Start fresh chat & run ax-review -> tell user open new chat and run `ax-review` there, then end.
    - Fix something first -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).

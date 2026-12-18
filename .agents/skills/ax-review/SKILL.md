@@ -13,13 +13,13 @@ description: Review repository changes against their execution plan and brief cr
 Perform a high-signal code review of current changes against the selected plan and project constraints.
 
 ## Artifact Identity
-- Resolve selected plan only when explicitly selected for current job and inside resolved `<work_dir>`.
+- Resolve selected plan only when explicitly selected for this job and inside resolved `<work_dir>`.
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`); offer only `**Status:** READY_FOR_REVIEW` (`READY`/`IN_PROGRESS`/`DONE` skipped unless explicitly selected).
 - Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
-- Multiple candidates -> native question tool, every exact path, include `None—provide an exact path (Recommended)`.
+- Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
 - Question canceled -> stop: no candidate, not absent, modify no files.
-- Zero reviewable plans but ≥1 plan -> print each plan's exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
+- Zero reviewable plans but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
 - Selecting non-reviewable plan -> same mapping, stop, no review.
 - Zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
 - Explicit LOCKED S brief with Implementation Steps reviewable; invalid selection -> stop, report exact path.
@@ -27,15 +27,15 @@ Perform a high-signal code review of current changes against the selected plan a
 - Never rename/delete artifacts.
 
 ## Hard Gates
-- NEVER comment on formatting, whitespace, or lintable style.
+- NEVER comment on formatting, whitespace, lintable style.
 - NEVER modify code during review unless user explicitly chooses handoff fixes.
 - ALWAYS DELEGATE step 3 inspection — review itself, every change source in every affected repo — to subagent regardless of size; NEVER inspect inline as substitute, NEVER waive step 3.
-- Subagent returns only concrete `file:line` findings + inspection record per repo/source (result; failed check: exact command, exit status, error).
+- Subagent returns only concrete `file:line` findings + per-repo/source inspection record (result; failed check: exact command, exit status, error).
 - Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH.
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent.
 - NEVER declare `PASSED` or set `DONE` without that record; no subagent/record -> `REVIEW INCOMPLETE`.
 - Host without a subagent tool -> inspect inline yourself; inspection record mandatory; absent -> REVIEW INCOMPLETE.
-- ALWAYS ask user questions (incl. handoff) via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
+- ALWAYS ask user via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
 - After `Locate AXIS` apply `Artifact Identity`; no plan -> its prerequisite/selection blocker; never fixed legacy paths instead of resolved.
 - Any `axis.mjs` script missing/exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
@@ -53,12 +53,12 @@ Perform a high-signal code review of current changes against the selected plan a
    - Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS.
    - review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison); inspect staged, unstaged, untracked whole tree per step 3; committed excluded; skipped checks complete, never REVIEW INCOMPLETE.
    - review_scope = committed: branch-base flow unchanged, incl. ADR 0004 derivation.
-   - Git runs in affected repo (e.g. `git -C <repo>`); retain exit status/error; never pipe away status.
+   - Git runs in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status.
    - Use repo plan entry; branches only fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`.
    - **Full branch review:** present `Branch:` row ≠ `Unknown—ask at review` used as-is; skip derivation. `Unknown—ask at review` = absent; derive + offer default branch recommended; ask exact ref only if chain fails.
    - Resolve `refs/remotes/origin/HEAD` via `git symbolic-ref -q refs/remotes/origin/HEAD` -> branch; prefer existing `refs/heads/<branch>`, else `refs/remotes/origin/<branch>`; unresolved/fail -> `refs/heads/main`; fail -> ask exact default branch ref.
    - Namespace first: `git show-ref --verify --quiet <ref>` succeeds; `git cat-file -t <ref>` prints exactly `commit`; rejects tag refs/commit IDs even if names resolve to commits.
-   - Base = `git merge-base <ref> HEAD`; compare committed changes with `git diff <merge-base> HEAD` using merge-base commit ID; review committed `<merge-base>..HEAD` + staged, unstaged, untracked changes in every affected repo.
+   - Base = `git merge-base <ref> HEAD`; compare committed changes with `git diff <merge-base> HEAD` using merge-base commit ID; review committed `<merge-base>..HEAD` + staged/unstaged/untracked changes in every affected repo.
    - `Commit: <full-object-id>`: `git rev-parse --show-object-format` -> only `sha1`/`sha256`; full ID hex only, 40 chars sha1 or 64 sha256; `git cat-file -t <full-object-id>` prints exactly `commit`; `git diff <full-object-id> HEAD` keeps named commit as exact base.
    - Reject abbreviations, malformed IDs, non-commit objects; ask valid full commit object ID.
    - **Root-commit exception:** only when `git rev-parse --verify --quiet HEAD^` exits nonzero and user explicitly selects; empty tree computed at runtime, never hardcoded; shell form in repo uses repo object format:
@@ -66,17 +66,17 @@ Perform a high-signal code review of current changes against the selected plan a
      - cmd: `git hash-object -t tree --stdin < NUL`
      - POSIX: `git hash-object -t tree --stdin < /dev/null`
    - `git cat-file -t <empty-tree>` prints `tree`; `git diff <empty-tree> HEAD`; never exception when parent exists.
-   - Unknown/missing/invalid/ambiguous base -> ask exact branch ref or full commit ID; never infer target or invent history.
+   - Unknown/missing/invalid/ambiguous base -> ask exact branch ref or full commit ID; never infer target/invent history.
    - Failed required Git command (ref/object verify, `merge-base`, committed comparison) -> repo incomplete; record repo/cmd/exit/error; never treat failed output as empty comparison.
    - Continue other repos/sources; no Git command optional; optional only when explicitly labeled optional with expected result.
-   - Never claim `PASSED` while any affected repo or required check incomplete.
+   - Never claim `PASSED` while any affected repo/required check incomplete.
 3. **Inspect Every Change Source Separately** in every affected repo, delegated to subagent per Hard Gates (never inline):
-    - Committed: verified base-to-`HEAD` comparison above. Staged: `git diff --cached`. Unstaged tracked: `git diff`.
-    - Untracked non-ignored: `git ls-files --others --exclude-standard`; read each listed file directly; entry directory/unreadable -> record repo/entry/error; repo incomplete; continue remaining entries/repos; entry not inspected; never stage/change Git state.
-    - Every listed collection command required; nonzero exit = failed check, not empty source; record repo/cmd/exit/error; repo incomplete; continue other repos/sources; keep sources separate.
-    - All sources no inspectable changes -> `REVIEW INCOMPLETE`, not `PASSED`; ask user confirm scope or comparison base.
-    - User correction/retry -> rerun all previously failed required checks; success needs every prior failure succeed and every change source in every affected repo inspected.
-    - `PASSED` only when scope, bases, checks, inspectable changes complete and no findings remain.
+   - Committed: verified base-to-`HEAD` comparison above. Staged: `git diff --cached`. Unstaged tracked: `git diff`.
+   - Untracked non-ignored: `git ls-files --others --exclude-standard`; read each listed file directly; entry directory/unreadable -> record repo/entry/error; repo incomplete; continue remaining entries/repos; entry not inspected; never stage/change Git state.
+   - Every listed collection command required; nonzero exit = failed check, not empty source; record repo/cmd/exit/error; repo incomplete; continue other repos/sources; keep sources separate.
+   - All sources no inspectable changes -> `REVIEW INCOMPLETE`, not `PASSED`; ask user confirm scope or comparison base.
+   - User correction/retry -> rerun all previously failed required checks; success needs every prior failure succeed and every change source in every affected repo inspected.
+   - `PASSED` only when scope, bases, checks, inspectable changes complete and no findings remain.
 4. **Audit 5 Dimensions:**
    - **Plan Fidelity:** Missing steps, wrong error codes, or unauthorized scope creep.
    - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion against changes; uncovered or failed AC -> HIGH finding.
@@ -120,7 +120,7 @@ Perform a high-signal code review of current changes against the selected plan a
      - No committable change in any repo -> do not ask; end.
    - `Finish review` chosen without transition (plan not `DONE` after step 5: MEDIUM+ findings remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review where status already `DONE`) -> do not ask; end.
    - Brief rollup already applied in step 5; never set brief DONE here.
-   - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map / reviewed paths.
+   - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths.
    - Plan artifact included only when `git -C <repo> ls-files --error-unmatch -- <plan-path>` exits 0.
    - `Commit` -> per affected repo with non-empty in-scope list; skip empty-list repo entirely (never `git commit --` without paths).
    - Run `git -C <repo> add -- <in-scope paths>` (untracked; staged, unstaged, untracked plan-scope files; plan artifact only when tracked).

@@ -11,13 +11,19 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 
 ## Hard Gates
 - NEVER modify application source code.
-- NEVER overwrite existing user content in `.axis/context.md`, `.axis/GLOSSARY.md`, `docs/adr/README.md`, or `AGENTS.md`, except for the exact AGENTS diff explicitly approved under Workflow steps 3 and 8; preserve all other bytes.
-- NEVER deep-read all source files; scan only manifests, configs, README, and top-level directory structure.
-- Treat a directory as a Git repository when it contains a `.git` file or directory; this includes linked worktrees.
-- Keep existing AXIS data where it is. Create missing files only; never move, merge, or delete an existing setup.
+- NEVER overwrite existing user content in `.axis/context.md`, `.axis/GLOSSARY.md`, `docs/adr/README.md`, or `AGENTS.md`; preserve all other bytes.
+  - Exception: the exact AGENTS diff explicitly approved under Workflow steps 3 and 8.
+- NEVER deep-read all source files.
+  - Scan only manifests, configs, README, and top-level directory structure.
+- Treat a directory as a Git repository when it contains a `.git` file or directory.
+  - Includes linked worktrees.
+- Keep existing AXIS data where it is.
+  - Create missing files only; never move, merge, or delete an existing setup.
 - Do not create a workspace-root locator file.
-- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
-- DELEGATE token-heavy repository exploration to a subagent if supported; request only a concise summary of stack, manifests, directories, and relevant constraints.
+- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
+  - Fall back to plain text only if no such tool exists.
+- DELEGATE token-heavy repository exploration to a subagent if supported.
+  - Request only a concise summary of stack, manifests, directories, and relevant constraints.
 
 ## Workflow
 1. **Scan Workspace:** Treat the current directory as workspace root. Detect a root Git repository and each immediate child Git repository (`.git` file or directory). Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).
@@ -28,18 +34,61 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - On `Stop here`, stop init and create nothing.
    - If no strict-ancestor match exists, continue the existing step 2 flow below unmodified.
    - Existing check: check the workspace root and each immediate child Git repository for existing `.axis/context.md`.
-   - If exactly one exists, reuse it. If multiple exist, ask via the native question tool with one option per exact context path, mark the workspace-root path `(Recommended)` when present (otherwise the first listed path), and wait for selection. Leave every other setup untouched.
-   - If none exists and any direct child Git repository exists, treat the workspace as multi-repo even when the workspace root is also a Git repository. Ask once via the native question tool: *"Where should AXIS live for this workspace?"* If the workspace root is a Git repository, options are `Workspace root (Recommended)` and one option for each direct child Git repository. If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`, and the options are that child, one option for each remaining direct child Git repository, and `Workspace root (outside version control — .axis/ and docs/adr/ stay unversioned from this folder)`. Wait for explicit selection; do not offer arbitrary paths or combine repositories.
-    - If there are no direct child Git repositories, keep the single-repository default: use the workspace root. If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
+   - If exactly one exists, reuse it.
+   - If multiple exist, ask via the native question tool with one option per exact context path, mark the workspace-root path `(Recommended)` when present (otherwise the first listed path), and wait for selection.
+   - Multiple existing contexts -> leave every other setup untouched.
+   - If none exists and any direct child Git repository exists, treat the workspace as multi-repo even when the workspace root is also a Git repository.
+     - Ask once via the native question tool: *"Where should AXIS live for this workspace?"*
+     - If the workspace root is a Git repository, options are `Workspace root (Recommended)` and one option for each direct child Git repository.
+     - If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
+       - Options: that child, one option for each remaining direct child Git repository, and `Workspace root (outside version control — .axis/ and docs/adr/ stay unversioned from this folder)`.
+     - Wait for explicit selection; do not offer arbitrary paths or combine repositories.
+    - If there are no direct child Git repositories, keep the single-repository default: use the workspace root.
+    - If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
     - For every choice, wait for explicit user selection. Never move or merge existing files.
-3. **Validate AGENTS Markers Before Writing:** Identify all AGENTS targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child. Read every existing target; a missing file is also valid. If an existing target cannot be read or its markers cannot be reliably validated, report its exact path and error and stop before any write; do not treat it as missing or invent marker contents. Do this before creating or editing context, workdir, ADR, or AGENTS files. Zero exact AXIS markers is valid and the block is appended in step 8 only if the user approves the exact proposed diff. Exactly one `<!-- AXIS:START -->` followed by exactly one `<!-- AXIS:END -->` is valid. Any orphan, reversed, or duplicate marker is malformed. If any target is malformed, stop normal setup; show the complete proposed repair diff for all affected AGENTS files and ask for explicit approval via the native question tool (`Approve exact repair (Recommended)`, `Cancel initialization`). If denied or unanswered, stop without changing files. If approved, change only the shown AGENTS files and exactly as approved; preserve all other bytes, then validate markers in every target again. Resume setup only when every target is valid. On filesystem error, stop and report the error and any partial approved repair; do not claim transactional rollback.
-4. **Create Context:** At the selected location, create `.axis/context.md` only if missing. Keep it strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints, an empty `## ADR Index` section, and `Work Dir:`. For a new root setup use `.axis/work`; for a new child setup use `<child-path>/.axis/work`, relative to workspace root. Leave an existing context unchanged, including any existing `Work Dir:` value.
-5. **Create Glossary:** Create `<axis_root>/.axis/GLOSSARY.md` only if missing. Seed it with 5-10 core domain terms visible in the selected repository (omit generic tech terms). Format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`. Always include `- **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*`.
+3. **Validate AGENTS Markers Before Writing:** Identify all AGENTS targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
+   - Read every existing target; a missing file is also valid.
+   - Do this before creating or editing context, workdir, ADR, or AGENTS files.
+   - Existing target cannot be read or its markers cannot be reliably validated -> report its exact path and error and stop before any write; do not treat it as missing or invent marker contents.
+   - Zero exact AXIS markers is valid and the block is appended in step 8 only if the user approves the exact proposed diff.
+   - Exactly one `<!-- AXIS:START -->` followed by exactly one `<!-- AXIS:END -->` is valid.
+   - Any orphan, reversed, or duplicate marker is malformed.
+   - Any target malformed -> stop normal setup; show the complete proposed repair diff for all affected AGENTS files and ask for explicit approval via the native question tool (`Approve exact repair (Recommended)`, `Cancel initialization`).
+     - Denied or unanswered -> stop without changing files.
+     - Approved -> change only the shown AGENTS files and exactly as approved; preserve all other bytes, then validate markers in every target again.
+     - Resume setup only when every target is valid.
+   - On filesystem error, stop and report the error and any partial approved repair; do not claim transactional rollback.
+4. **Create Context:** At the selected location, create `.axis/context.md` only if missing.
+   - Keep it strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints, an empty `## ADR Index` section, and `Work Dir:`.
+   - For a new root setup use `.axis/work`; for a new child setup use `<child-path>/.axis/work`, relative to workspace root.
+   - Leave an existing context unchanged, including any existing `Work Dir:` value.
+5. **Create Glossary:** Create `<axis_root>/.axis/GLOSSARY.md` only if missing.
+   - Seed it with 5-10 core domain terms visible in the selected repository (omit generic tech terms).
+   - Format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`.
+   - Always include `- **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*`.
 6. **Create Status Script:** Write `<axis_root>/.axis/axis.mjs` from the Templates section below only if missing; an existing file is preserved untouched.
 7. **Create ADR Guide:** Create `<axis_root>/docs/adr/README.md` only if missing, using the ADR template below.
-8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from workspace root. If absent, use `<axis_root>/.axis/work`. Create the resolved directory. For a new single-repository root setup, record `.axis/work`. In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository; a non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
-9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff. Show the complete diff for every target — create `<axis_root>/AGENTS.md` if missing, or update its AXIS block; when a child repository is selected, also workspace-root `AGENTS.md` if missing or its block needs updating — then ask via the native question tool: `Approve AGENTS.md writes (Recommended)`, `Skip AGENTS.md writes`. If approved, apply exactly as shown: replace only the content between valid AXIS markers; if markers are absent, append a complete marked block; keep every byte outside the block unchanged; repeating the operation must not add another block; make AXIS paths relative to that AGENTS.md file. If denied or unanswered, write no AGENTS file, continue to step 9, and report each target as `SKIPPED`. If a malformed-marker repair was already approved in step 3, the diff shown here covers only the remaining block write.
-10. **Report & Handoff:** Print a 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with its path. Ask via the native question tool: *"AXIS is initialized. Continue with `ax-grill` in this chat?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`). On the continue option, load skill `ax-grill` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Stop here`, end.
+8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from workspace root.
+   - If absent, use `<axis_root>/.axis/work`.
+   - Create the resolved directory.
+   - For a new single-repository root setup, record `.axis/work`.
+   - In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository.
+   - A non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
+9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.
+   - Show the complete diff for every target — create `<axis_root>/AGENTS.md` if missing, or update its AXIS block; when a child repository is selected, also workspace-root `AGENTS.md` if missing or its block needs updating.
+   - Then ask via the native question tool: `Approve AGENTS.md writes (Recommended)`, `Skip AGENTS.md writes`.
+   - If approved, apply exactly as shown:
+     - Replace only the content between valid AXIS markers.
+     - If markers are absent, append a complete marked block.
+     - Keep every byte outside the block unchanged.
+     - Repeating the operation must not add another block.
+     - Make AXIS paths relative to that AGENTS.md file.
+   - If denied or unanswered, write no AGENTS file, continue to step 9, and report each target as `SKIPPED`.
+   - If a malformed-marker repair was already approved in step 3, the diff shown here covers only the remaining block write.
+10. **Report & Handoff:** Print a 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with its path.
+   - Ask via the native question tool: *"AXIS is initialized. Continue with `ax-grill` in this chat?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`).
+   - On the continue option, load skill `ax-grill` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
+   - On `Stop here`, end.
 
 ## Templates
 

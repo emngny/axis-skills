@@ -592,6 +592,41 @@ test('ax-review SKILL.md has no oversized lines or paragraphs', () => {
   assert.deepEqual(findOversizedParagraphs(review), []);
 });
 
+test('ax-init SKILL.md has no oversized lines or paragraphs', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(init), []);
+  assert.deepEqual(findOversizedParagraphs(init), []);
+});
+
+test('ax-resolve SKILL.md has no oversized lines or paragraphs', () => {
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(resolve), []);
+  assert.deepEqual(findOversizedParagraphs(resolve), []);
+});
+
+test('ax-grill SKILL.md has no oversized lines or paragraphs', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(grill), []);
+  assert.deepEqual(findOversizedParagraphs(grill), []);
+});
+
+test('_shared/locate.md has no oversized lines or paragraphs', () => {
+  const shared = fs.readFileSync(path.join(SKILLS_DIR, '_shared', 'locate.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(shared), []);
+  assert.deepEqual(findOversizedParagraphs(shared), []);
+});
+
+test('skill guard coverage matches skillDirectories plus _shared', () => {
+  const guardedSkills = ['ax-init', 'ax-resolve', 'ax-grill', 'ax-plan', 'ax-code', 'ax-review'];
+  assert.deepEqual(guardedSkills.sort(), skillDirectories().sort());
+  const guardedFiles = [
+    ...guardedSkills.map((name) => path.join(SKILLS_DIR, name, 'SKILL.md')),
+    path.join(SKILLS_DIR, '_shared', 'locate.md'),
+  ];
+  assert.equal(guardedFiles.length, skillDirectories().length + 1);
+  for (const file of guardedFiles) assert.ok(fs.existsSync(file), `guard target missing: ${file}`);
+});
+
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   const shared = fs.readFileSync(path.join(SKILLS_DIR, '_shared', 'locate.md'), 'utf8');
   assert.ok(shared.includes('## ADR Index'), '_shared/locate.md: ADR Index rule missing');
