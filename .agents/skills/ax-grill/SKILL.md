@@ -25,15 +25,17 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock").
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it; instruct the subagent to return only a concise summary (file paths, symbols, findings).
-- NEVER write an Acceptance Criteria item over 25 words. One assertion per item; split compound items.
+- One assertion per Acceptance Criteria item; split compound items.
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
 - NEVER delete a condition, exception, or negation to shorten an item. Split instead; each rule appears exactly once. Quoted exact text inside backticks or quotes is exempt from word caps.
 
 ## Workflow
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
-2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
+2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request. Size triage: if work meets S criteria (<=1 target file, <=3 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
    - Work questions in rounds over a decision tree. The frontier is every open decision whose prerequisites are settled. Ask the whole frontier in one round, with no per-round question limit. A question whose answer depends on another open question belongs to a later round, never the current one.
+   - Confirmed S: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 with Implementation Steps; do not run the full zero-open-points loop.
+   - Confirmed S exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round. Word each question so yes accepts the recommended answer.
    - This frontier rule governs every ax-grill question (interrogation, glossary, ADR, destination/selection). Facts are found by the agent, never asked; decisions are the user's.
@@ -41,7 +43,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 5. **ADR Check:** If a decision meets ALL 3 criteria in `<axis_root>/docs/adr/README.md` (hard to reverse, surprising, real trade-off), ask via the native question tool: *"Record this decision as an ADR now?"* (Options: `Record ADR now (Recommended)`, `Note in brief only`, `Skip`).
     - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none). Create `<axis_root>/docs/adr/NNNN-<short-title>.md` using the README template (`# NNNN: <Title>`, `Status:`, `Context:`, `Decision:`, `Consequences:`). Never rewrite other README content. Record the path under `ADR Needed` as `Recorded: <path>`. Append one index line (path — title [keywords]) to the ## ADR Index section of <axis_root>/.axis/context.md (create the section if absent).
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
-6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (when resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line; preserve the `**Plan:**` line exactly when present, omit it otherwise) (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"* (Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`). On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Revise brief`, return to step 3; on `Stop here`, end. Use actual resolved `<work_dir>` path in the handoff.
+6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED` (when resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line; preserve the `**Plan:**` line exactly when present, omit it otherwise) (a brief is LOCKED until `/ax-plan` writes its plan), then ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"* (Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`). On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command. On `Revise brief`, return to step 3; on `Stop here`, end. Confirmed S -> step 6 options `Continue with ax-code in this chat (Recommended)`, `Revise brief`, `Stop here` instead of ax-plan options. Use actual resolved `<work_dir>` path in the handoff.
 
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
@@ -59,6 +61,8 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 | :--- | :--- | :--- |
 | <condition> | <resolved decision> | <exception or leave empty> |
 ## Acceptance Criteria
-- [ ] <one observable, testable condition, <=25 words>
+- [ ] <one observable, testable condition>
+## Implementation Steps
+- <exact target file + change step; S briefs only>
 ## ADR Needed
 - <short title & 1-line trade-off, or "None">

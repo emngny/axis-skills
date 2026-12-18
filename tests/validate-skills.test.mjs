@@ -181,6 +181,18 @@ test('ax-code records baseline and caps fix attempts', () => {
   assert.ok(testsAt >= 0 && stepAt > testsAt, 'ax-plan template: Write Unit Tests must precede Step Name');
 });
 
+test('ax-grill triages S work and word caps are gone', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('S short path (Recommended)'), 'ax-grill: S triage missing');
+  assert.ok(grill.includes('## Implementation Steps'), 'ax-grill: S brief section missing');
+  assert.ok(!grill.includes('25 words'), 'ax-grill: word cap remains');
+  assert.ok(!plan.includes('<=40 words'), 'ax-plan: context word cap remains');
+  assert.ok(!plan.includes('each <=25 words'), 'ax-plan: change word cap remains');
+  assert.ok(code.includes('S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan'), 'ax-code: S gate phrase missing');
+});
+
 test('no forbidden identifiers', () => {
   const skillFiles = filesRecursively(SKILLS_DIR);
   const filesToScan = [
@@ -443,9 +455,9 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('do not ask; end'));
   assert.ok(code.includes('Before any selection, list every'));
   assert.ok(resolve.includes('`READY_FOR_REVIEW` → `/ax-review`'));
-  assert.ok(plan.includes('NEVER write a `Change:` item over 25 words'));
-  assert.ok(plan.includes('over 40 words'));
-  assert.ok(grill.includes('NEVER write an Acceptance Criteria item over 25 words'));
+  assert.ok(plan.includes('Split `Change:` items into numbered sub-items'));
+  assert.ok(plan.includes('over 2 sentences'));
+  assert.ok(grill.includes('One assertion per Acceptance Criteria item'));
   assert.ok(grill.includes('| Condition | Decision | Exception |'));
   assert.ok(plan.includes('Write each outcome on its own line'));
   assert.ok(grill.includes('Write each outcome on its own line'));

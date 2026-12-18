@@ -27,10 +27,10 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` that a 
 - Every plan MUST include a dedicated unit test file in `File Map` and an explicit step in `Atomic Steps` to write unit tests (unless explicitly waived in the selected brief).
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`. Fall back to plain text only if no such tool exists.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it; instruct the subagent to return only a concise summary (file paths, symbols, findings).
-- NEVER write a `Change:` item over 25 words. Split into numbered sub-items (a)(b)(c), each <=25 words.
+- Split `Change:` items into numbered sub-items (a)(b)(c) when compound.
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
 - NEVER delete a condition, exception, or negation to shorten a step. Split instead; each rule appears exactly once.
-- NEVER write `**Context:**` over 40 words total (still <=2 sentences). Quoted exact text inside backticks is exempt from word caps.
+- NEVER write `**Context:**` over 2 sentences.
 
 ## Workflow
 1. **Load Context & Gate:** Apply `Locate AXIS` and `Artifact Identity`. Read the selected brief by its exact resolved path and selected AXIS context, glossary, and relevant ADR files.
@@ -44,7 +44,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` that a 
 **Status:** DRAFT
 **Brief:** <selected brief filename>
 **Depends-On:** <prerequisite plan filename — one line per prerequisite; omit when none>
-**Context:** <2 sentences, <=40 words total: why this change exists and what is explicitly out of scope>
+**Context:** <2 sentences: why this change exists and what is explicitly out of scope>
 
 ## Repository Review Bases
 List every affected Git repository once. Use repository-root paths relative to the workspace root. Identify a known base as `Branch: refs/heads/<name>`, `Branch: refs/remotes/<remote>/<name>`, or `Commit: <full commit object ID>`; if unknown, write `Unknown—ask at review`.
@@ -70,7 +70,7 @@ List every affected Git repository once. Use repository-root paths relative to t
    - **Cases:** <happy path, boundary cases, exact error assertions>
 2. **<Step Name>** (`path/to/file`)
    - **Target:** <exact symbol/section>
-   - **Change:** <split into (a)(b)(c) sub-items, each <=25 words; one condition -> outcome per line; unambiguous logic, inputs, outputs, side effects>
+   - **Change:** <split into (a)(b)(c) sub-items; one condition -> outcome per line; unambiguous logic, inputs, outputs, side effects>
 
 ## Verification
 - Baseline: <PASS passed/total | FAIL test names>
