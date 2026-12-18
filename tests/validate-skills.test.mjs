@@ -432,7 +432,12 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('report that `/ax-code` is still required'));
-  assert.ok(review.includes('Commit & Push (Recommended)'));
+  assert.ok(review.includes('Commit (Recommended)'));
+  assert.ok(!review.includes('Commit & Push (Recommended)'));
+  assert.ok(review.includes('Brief Acceptance Criteria:** audit every brief Acceptance Criterion'));
+  assert.ok(review.includes('Host without a subagent tool -> inspect inline yourself'));
+  assert.ok(resolve.includes('Host without a subagent tool -> audit inline yourself'));
+  assert.ok(review.includes('`<work_dir>/archive/`'));
   assert.ok(review.includes('Do nothing'));
   assert.ok(review.includes('only when tracked'));
   assert.ok(review.includes('do not ask; end'));
