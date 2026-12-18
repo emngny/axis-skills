@@ -108,6 +108,78 @@ function runGit(args) {
   return result;
 }
 
+function findOversizedLines(content) {
+  const lines = content.split(/\r?\n/);
+  const oversized = [];
+  let inFence = false;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    if (trimmed.startsWith('|')) continue;
+    if (line.length > 300) oversized.push({ line: index + 1, length: line.length });
+  }
+  return oversized;
+}
+
+function findOversizedParagraphs(content) {
+  const lines = content.split(/\r?\n/);
+  const oversized = [];
+  let current = [];
+  let startLine = 0;
+  let inFence = false;
+  const flush = () => {
+    if (!current.length) return;
+    const length = current.join('\n').length;
+    if (length > 800) oversized.push({ startLine, length });
+    current = [];
+  };
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    const trimmed = line.trim();
+    if (trimmed.startsWith('```')) {
+      flush();
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('|')) {
+      flush();
+      continue;
+    }
+    if (/^\s*(-|\d+[.)])\s/.test(line)) {
+      flush();
+      current = [line];
+      startLine = index + 1;
+      continue;
+    }
+    if (!current.length) startLine = index + 1;
+    current.push(line);
+  }
+  flush();
+  return oversized;
+}
+
+test('findOversizedLines flags only long non-table non-fence lines', () => {
+  const plain = ['short', 'a'.repeat(301)].join('\n');
+  assert.deepEqual(findOversizedLines(plain), [{ line: 2, length: 301 }]);
+  assert.deepEqual(findOversizedLines('|' + 'a'.repeat(300)), []);
+  assert.deepEqual(findOversizedLines(['```', 'a'.repeat(301), '```'].join('\n')), []);
+});
+
+test('findOversizedParagraphs flags only long non-table non-fence blocks', () => {
+  const plain = ['a'.repeat(401), 'b'.repeat(401)].join('\n');
+  assert.deepEqual(findOversizedParagraphs(plain), [{ startLine: 1, length: 803 }]);
+  const listItems = ['- ' + 'a'.repeat(500), '- ' + 'b'.repeat(500)].join('\n');
+  assert.deepEqual(findOversizedParagraphs(listItems), []);
+  const fenced = ['```', 'a'.repeat(801), '```'].join('\n');
+  assert.deepEqual(findOversizedParagraphs(fenced), []);
+});
+
 function guideTextElementTexts(content, tag) {
   return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
     .map(([, inner]) => inner.replace(/<[^>]*>/g, '').trim());
@@ -500,6 +572,12 @@ test('guides use dated artifact names', () => {
     assert.ok(decoded.includes('01-YYYY-MM-DD-<topic>-brief.md'), `${path.basename(guide)}: dated brief pattern missing`);
     assert.ok(decoded.includes('02-YYYY-MM-DD-<topic>-plan.md'), `${path.basename(guide)}: dated plan pattern missing`);
   }
+});
+
+test('ax-plan SKILL.md has no oversized lines or paragraphs', () => {
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.deepEqual(findOversizedLines(plan), []);
+  assert.deepEqual(findOversizedParagraphs(plan), []);
 });
 
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
