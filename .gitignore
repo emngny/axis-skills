@@ -38,6 +38,9 @@
 !/.agents/skills/ax-review/
 /.agents/skills/ax-review/*
 !/.agents/skills/ax-review/SKILL.md
+!/.agents/skills/_shared/
+/.agents/skills/_shared/*
+!/.agents/skills/_shared/locate.md
 !/docs/
 /docs/*
 !/docs/adr/

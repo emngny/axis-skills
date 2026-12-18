@@ -91,7 +91,7 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
 function skillDirectories() {
   assert.ok(fs.existsSync(SKILLS_DIR), 'skills: missing skill directory');
   return fs.readdirSync(SKILLS_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && entry.name !== '_shared')
     .map((entry) => entry.name);
 }
 
@@ -165,7 +165,7 @@ test('ax-code resumes only a READY-origin implementation', () => {
   const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.match(skill, /A new implementation requires `\*\*Status:\*\* READY`/);
   assert.match(skill, /An explicitly selected resume requires `\*\*Status:\*\* IN_PROGRESS` and `\*\*Implementation started from:\*\* READY`/);
-  assert.match(skill, /verify `\*\*Status:\*\* READY`, then in the same plan edit set `\*\*Status:\*\* IN_PROGRESS` and add `\*\*Implementation started from:\*\* READY`/);
+  assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
 });
 
@@ -415,7 +415,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(plan.includes('sole silent-repair case'));
   assert.ok(plan.includes('do NOT rewrite the plan file'));
   assert.ok(plan.includes('no such crash window exists'));
-  assert.ok(review.includes('set reviewed plan `**Status:**` to `DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`'));
+  assert.ok(review.includes('run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`'));
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
@@ -438,43 +438,37 @@ test('Locate AXIS blocks are identical across skills', () => { const names = ['a
 
 test('Locate AXIS blocks search ancestors and prioritize nearest match', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  const shared = fs.readFileSync(path.join(SKILLS_DIR, '_shared', 'locate.md'), 'utf8');
+  for (const phrase of ['every ancestor to filesystem root', 'nearest-to-current-folder', 'Zero matches']) {
+    assert.ok(shared.includes(phrase), `_shared/locate.md: missing "${phrase}"`);
+  }
   for (const name of names) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     const start = content.indexOf('## Locate AXIS');
     const next = content.indexOf('\n## ', start + 1);
     const block = content.slice(start, next < 0 ? undefined : next);
-    for (const phrase of ['every ancestor to filesystem root', 'nearest-to-current-folder', 'Zero matches']) {
-      assert.ok(block.includes(phrase), `${name}: missing "${phrase}"`);
-    }
+    assert.ok(block.includes('_shared/locate.md'), `${name}: Locate AXIS reference missing`);
   }
 });
 
-test('guides use dated artifact names and one legacy note', () => {
+test('guides use dated artifact names', () => {
   const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
   for (const guide of guides) {
     const content = fs.readFileSync(guide, 'utf8');
     const decoded = content.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
     assert.ok(decoded.includes('01-YYYY-MM-DD-<topic>-brief.md'), `${path.basename(guide)}: dated brief pattern missing`);
     assert.ok(decoded.includes('02-YYYY-MM-DD-<topic>-plan.md'), `${path.basename(guide)}: dated plan pattern missing`);
-    assert.equal((content.match(/01-brief\.md/g) || []).length, 1, `${path.basename(guide)}: legacy brief reference count`);
-    assert.equal((content.match(/02-plan\.md/g) || []).length, 1, `${path.basename(guide)}: legacy plan reference count`);
   }
 });
 
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
-  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
-  for (const name of names) {
-    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    const start = content.indexOf('## Locate AXIS');
-    const next = content.indexOf('\n## ', start + 1);
-    const block = content.slice(start, next < 0 ? undefined : next);
-    assert.ok(block.includes('## ADR Index'), `${name}: ADR Index rule missing`);
-    assert.ok(block.includes('when relevance is uncertain, read it'), `${name}: uncertain relevance rule missing`);
-    assert.ok(block.includes('fall back to reading all ADRs'), `${name}: fallback rule missing`);
-    assert.ok(block.includes('generate it on this call'), `${name}: missing-index generation rule missing`);
-    assert.ok(block.includes('index line count differs'), `${name}: index refresh rule missing`);
-    assert.ok(!block.includes('and `<axis_root>/docs/adr/`.'), `${name}: whole ADR directory read remains`);
-  }
+  const shared = fs.readFileSync(path.join(SKILLS_DIR, '_shared', 'locate.md'), 'utf8');
+  assert.ok(shared.includes('## ADR Index'), '_shared/locate.md: ADR Index rule missing');
+  assert.ok(shared.includes('when relevance is uncertain, read it'), '_shared/locate.md: uncertain relevance rule missing');
+  assert.ok(shared.includes('fall back to reading all ADRs'), '_shared/locate.md: fallback rule missing');
+  assert.ok(shared.includes('generate it on this call'), '_shared/locate.md: missing-index generation rule missing');
+  assert.ok(shared.includes('index line count differs'), '_shared/locate.md: index refresh rule missing');
+  assert.ok(!shared.includes('and `<axis_root>/docs/adr/`.'), '_shared/locate.md: whole ADR directory read remains');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.includes('an empty `## ADR Index` section'), 'ax-init context must include empty ADR Index section');
   assert.ok(init.includes('**ADR index:**'));
@@ -508,7 +502,7 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.includes('**Brief:** <selected brief filename>'), 'ax-plan: filename-only brief placeholder missing');
   assert.ok(plan.includes('**Plan:** <plan filename>'), 'ax-plan: filename-only plan placeholder missing');
   assert.ok(resolve.includes('**Plan:** <plan filename>'), 'ax-resolve: filename-only plan repair missing');
-  assert.ok(resolve.includes('converting any legacy absolute value'), 'ax-resolve: legacy conversion wording missing');
+  assert.ok(!resolve.includes('legacy absolute'), 'ax-resolve: legacy absolute wording remains');
   assert.ok(plan.includes('**Depends-On:** <prerequisite plan filename'), 'ax-plan: Depends-On placeholder missing');
   assert.ok(plan.includes('<brief-topic>-<subtopic>-plan.md'), 'ax-plan: sub-plan naming missing');
   assert.ok(plan.includes('Split as proposed (Recommended)'), 'ax-plan: split proposal missing');
@@ -516,18 +510,13 @@ test('brief and plan links are filename-only', () => {
   assert.ok(review.includes('if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`'), 'ax-review: brief DONE rollup missing');
 });
 
-test('Locate AXIS blocks document basename link recovery', () => {
-  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
-  for (const name of names) {
-    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    const start = content.indexOf('## Locate AXIS');
-    const next = content.indexOf('\n## ', start + 1);
-    const block = content.slice(start, next < 0 ? undefined : next);
-    assert.ok(block.includes('Legacy absolute links resolve by basename'), `${name}: missing basename resolution rule`);
-    assert.ok(block.includes('Multiple basename matches -> stop, never guess'), `${name}: missing multiple-match stop rule`);
-  }
+test('Locate AXIS shared file documents filename-only links without legacy recovery', () => {
+  const shared = fs.readFileSync(path.join(SKILLS_DIR, '_shared', 'locate.md'), 'utf8');
+  assert.ok(shared.includes('## Locate AXIS'), '_shared/locate.md: heading missing');
+  assert.ok(shared.includes('links are filenames only'), '_shared/locate.md: filename-only rule missing');
+  assert.ok(!shared.includes('Legacy absolute'), '_shared/locate.md: legacy recovery remains');
+  assert.ok(!shared.includes('basename'), '_shared/locate.md: basename wording remains');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(code.includes('legacy absolute `**Brief:**` recovers by basename'), 'ax-code: legacy basename recovery wording missing');
   assert.ok(code.includes('not found -> stop, no listing fallback'), 'ax-code: not-found stop wording missing');
 });
 
