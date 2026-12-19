@@ -42,8 +42,9 @@ if (cmd === 'status') {
   fs.writeFileSync(file, next, 'utf8');
   console.log(`axis: ${file} -> ${status}`);
 } else if (cmd === 'archive') {
-  const [file] = args;
-  const usage = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive <plan-or-brief>';
+  const dryRun = args[0] === '--dry-run';
+  const file = dryRun ? args[1] : args[0];
+  const usage = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>';
   if (!file) fail(usage, 2);
   if (!fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
   const givenText = fs.readFileSync(file, 'utf8');
@@ -79,21 +80,31 @@ if (cmd === 'status') {
     for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
   }
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
-  for (const entry of chain) {
-    if (entry.status !== 'DONE') fail(`axis: not DONE: ${entry.path} (${entry.status})`, 2);
+  if (!dryRun) {
+    for (const entry of chain) {
+      if (entry.status !== 'DONE') fail(`axis: not DONE: ${entry.path} (${entry.status})`, 2);
+    }
   }
   const destDir = path.join(workDir, 'archive');
   const collisions = chain
     .map((entry) => path.join(destDir, path.basename(entry.path)))
     .filter((dest) => fs.existsSync(dest));
   if (collisions.length) fail(`axis: archive destination exists: ${collisions.join(', ')}`, 2);
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const entry of chain) {
-    const src = path.join(workDir, path.basename(entry.path));
-    const dest = path.join(destDir, path.basename(entry.path));
-    fs.renameSync(src, dest);
-    console.log(`axis: archived ${src} -> ${dest}`);
+  if (dryRun) {
+    for (const entry of chain) {
+      const src = path.join(workDir, path.basename(entry.path));
+      const dest = path.join(destDir, path.basename(entry.path));
+      console.log(`axis: would archive ${src} -> ${dest}`);
+    }
+  } else {
+    fs.mkdirSync(destDir, { recursive: true });
+    for (const entry of chain) {
+      const src = path.join(workDir, path.basename(entry.path));
+      const dest = path.join(destDir, path.basename(entry.path));
+      fs.renameSync(src, dest);
+      console.log(`axis: archived ${src} -> ${dest}`);
+    }
   }
 } else {
-  fail('axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive <plan-or-brief>', 2);
+  fail('axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>', 2);
 }

@@ -1346,6 +1346,152 @@ test('axis.mjs archive refuses a missing given file', () => {
   });
 });
 
+test('axis.mjs archive --dry-run reports would-archive for DONE plan and brief without moving', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', planName]);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.equal(lines[0], `axis: would archive ${planName} -> ${path.join('archive', planName)}`);
+    assert.equal(lines[1], `axis: would archive ${briefName} -> ${path.join('archive', briefName)}`);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = '# Brief\n\n**Status:** PLANNED\n**Plan:** ' + planName + '\n';
+  const plan = '# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** ' + briefName + '\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', planName]);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', planName)), result.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', briefName)), result.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive --dry-run refuses an existing destination without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const sentinel = '# Existing archived plan\n';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    fs.writeFileSync(path.join(dir, 'archive', planName), sentinel, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', '--dry-run', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), sentinel);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive --dry-run refuses a brief whose listed plan is missing', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const missingPlan = '02-2026-12-19-missing-plan.md';
+  const brief = archiveBrief([missingPlan]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', briefName]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: '), result.stderr);
+    assert.ok(result.stderr.includes(missingPlan), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive --dry-run without a path prints usage', () => {
+  withAxisDir({}, (dir, axis) => {
+    const result = axis(['archive', '--dry-run']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('[--dry-run]'), result.stderr);
+  });
+});
+
+test('axis.mjs archive --dry-run refuses an already archived file', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const plan = '# Plan\n\n**Status:** DONE\n';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, 'archive', planName), plan, 'utf8');
+    const archivedRel = path.join('archive', planName);
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', '--dry-run', archivedRel], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
+    assert.ok(result.stderr.includes(archivedRel), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), plan);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive --dry-run refuses a parent-relative Plan link without creating archive', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planLink = '../outside-plan.md';
+  const brief = archiveBrief([planLink]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', briefName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+  });
+});
+
+test('axis.mjs archive --dry-run refuses a missing given file', () => {
+  withAxisDir({}, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'missing.md']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive --dry-run on a DONE brief reports brief then plan', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', briefName]);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', briefName)), result.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', planName)), result.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
 test('axis.mjs live copy matches canonical file', () => {
   const livePath = path.join(ROOT, '.axis', 'axis.mjs');
   if (!fs.existsSync(livePath)) return;
