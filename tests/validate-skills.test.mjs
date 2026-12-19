@@ -933,6 +933,18 @@ test('axis.mjs inserts marker-ready exactly once', () => {
   assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
 });
 
+test('axis.mjs inserts marker-ready on a CRLF plan file', () => {
+  const marker = '**Implementation started from:** READY';
+  const crlfFixture = '# Fixture\r\n\r\n**Status:** READY\r\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS'), files['plan.md']);
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+  const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': files['plan.md'] });
+  assert.equal(second.result.status, 0, second.result.stderr);
+  assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+});
+
 test('axis.mjs rejects invalid target status', () => {
   const { result } = runAxis(['set-status', 'plan.md', 'BOGUS'], { 'plan.md': statusFixture('READY') });
   assert.equal(result.status, 2);
