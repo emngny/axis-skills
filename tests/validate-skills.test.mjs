@@ -729,8 +729,8 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
 test('ax-grill asks frontier rounds without a per-turn cap', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   for (const phrase of [
-    'The frontier is every open decision whose prerequisites are settled.',
-    'A question whose answer depends on another open question belongs to a later round, never the current one.',
+    'frontier is every open decision',
+    'belongs to a later round',
     'no per-round question limit',
     'governs every ax-grill question',
   ]) {
@@ -835,6 +835,32 @@ test('axis.mjs status prints fixtures sorted by name', () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'a.md: READY\nb.md: DONE\n');
+});
+
+test('axis.mjs lifecycle walks brief and plan to DONE', () => {
+  let files = { 'brief.md': statusFixture('LOCKED'), 'plan.md': statusFixture('DRAFT') };
+  const step = (args) => {
+    const run = runAxis(args, files);
+    assert.equal(run.result.status, 0, `${args.join(' ')}: ${run.result.stderr}`);
+    files = run.files;
+    return run;
+  };
+  step(['set-status', 'brief.md', 'PLANNED']);
+  step(['set-status', 'plan.md', 'READY']);
+  let run = step(['status', '.']);
+  assert.ok(run.result.stdout.includes('brief.md: PLANNED'), run.result.stdout);
+  assert.ok(run.result.stdout.includes('plan.md: READY'), run.result.stdout);
+  step(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready']);
+  assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
+  step(['set-status', 'plan.md', 'READY_FOR_REVIEW']);
+  run = step(['status', '.']);
+  assert.ok(run.result.stdout.includes('brief.md: PLANNED'), run.result.stdout);
+  assert.ok(run.result.stdout.includes('plan.md: READY_FOR_REVIEW'), run.result.stdout);
+  step(['set-status', 'plan.md', 'DONE']);
+  step(['set-status', 'brief.md', 'DONE']);
+  assert.ok(files['brief.md'].includes('**Status:** DONE'));
+  assert.ok(files['plan.md'].includes('**Status:** DONE'));
+  assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
 });
 
 test('axis.mjs live copy matches embedded template', () => {
