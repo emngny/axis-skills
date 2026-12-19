@@ -63,7 +63,9 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 ## Workflow
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
-   - Size triage: if work meets S criteria (<=1 target file, <=3 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
+   - Size triage: if work meets S criteria (<=2 target files, <=4 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
+   - If work exceeds the file/step bounds but zero critical ambiguity remains, also offer `S exception` at triage; user approval makes S valid despite the numbers.
+   - Never offer S or S exception while critical ambiguity remains.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
    - Work questions in rounds over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
