@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 320" width="1160" height="320" role="img" aria-label="AXIS workflow diagram: ax-init, ax-grill, ax-plan, ax-resolve, fresh chat, ax-code, fresh chat, ax-review">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: "Cascadia Mono", Consolas, "SF Mono", Menlo, Monaco, monospace; }
+    </style>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0E0D22"/>
+      <stop offset="100%" stop-color="#14132C"/>
+    </linearGradient>
+    <linearGradient id="tealStroke" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0DB3A3"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#4B4F7A"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#0DB3A3"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+  </defs>
+
+  <!-- Outer card -->
+  <rect x="2" y="2" width="1156" height="316" rx="16" fill="url(#bgGrad)" stroke="#2C2A52" stroke-width="2"/>
+
+  <!-- Header -->
+  <circle cx="34" cy="34" r="5" fill="#0DB3A3"/>
+  <text x="48" y="39" class="mono" font-size="13" font-weight="700" fill="#E8EBF8" letter-spacing="1.2">AXIS WORKFLOW</text>
+  <text x="1126" y="39" text-anchor="end" class="mono" font-size="12" fill="#7D82A8">file-backed artifacts  ·  fresh-chat handoffs</text>
+  <line x1="28" y1="54" x2="1132" y2="54" stroke="#242344" stroke-width="1"/>
+
+  <!-- Subtle S short path arc (ax-grill -> ax-code) -->
+  <path d="M 289 196 L 289 228 Q 289 240 301 240 L 845 240 Q 857 240 857 228 L 857 198"
+        fill="none" stroke="#363961" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow)"/>
+  <rect x="466" y="228" width="214" height="22" rx="11" fill="#171633" stroke="#363961" stroke-width="1"/>
+  <text x="573" y="243" text-anchor="middle" class="mono" font-size="11" fill="#9AA0C8">S short path (≤2 files, ≤4 steps)</text>
+
+  <!-- Step 1: ax-init -->
+  <g transform="translate(28, 86)">
+    <rect width="150" height="106" rx="12" fill="#171633" stroke="#2E2D55" stroke-width="1.5"/>
+    <text x="75" y="26" text-anchor="middle" class="mono" font-size="10" fill="#6F759E">ONE-TIME</text>
+    <text x="75" y="50" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#E8EBF8">ax-init</text>
+    <text x="75" y="70" text-anchor="middle" class="sans" font-size="12" fill="#9AA0C8">repo bootstrap</text>
+    <rect x="28" y="80" width="94" height="18" rx="9" fill="#1E1D42"/>
+    <text x="75" y="93" text-anchor="middle" class="mono" font-size="10" fill="#9AA0C8">.axis/ + axis.mjs</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="182" y1="139" x2="210" y2="139" stroke="#4B4F7A" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 2: ax-grill -->
+  <g transform="translate(214, 86)">
+    <rect width="150" height="106" rx="12" fill="#162134" stroke="#2F5D72" stroke-width="1.5"/>
+    <text x="75" y="26" text-anchor="middle" class="mono" font-size="10" fill="#69A7B5">PHASE 1</text>
+    <text x="75" y="50" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#E8EBF8">ax-grill</text>
+    <text x="75" y="70" text-anchor="middle" class="sans" font-size="12" fill="#A9BCD0">discovery &amp; scope</text>
+    <rect x="33" y="80" width="84" height="18" rx="9" fill="#163A3E"/>
+    <text x="75" y="93" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#34D399">LOCKED brief</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="368" y1="139" x2="396" y2="139" stroke="#4B4F7A" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 3: ax-plan -->
+  <g transform="translate(400, 86)">
+    <rect width="150" height="106" rx="12" fill="#162134" stroke="#2F5D72" stroke-width="1.5"/>
+    <text x="75" y="26" text-anchor="middle" class="mono" font-size="10" fill="#69A7B5">PHASE 2</text>
+    <text x="75" y="50" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#E8EBF8">ax-plan</text>
+    <text x="75" y="70" text-anchor="middle" class="sans" font-size="12" fill="#A9BCD0">zero-context spec</text>
+    <rect x="37" y="80" width="76" height="18" rx="9" fill="#3A2F1B"/>
+    <text x="75" y="93" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FBBF24">DRAFT plan</text>
+  </g>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="554" y1="139" x2="582" y2="139" stroke="#4B4F7A" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Step 4: ax-resolve -->
+  <g transform="translate(586, 86)">
+    <rect width="150" height="106" rx="12" fill="#132B34" stroke="#0DB3A3" stroke-width="1.75"/>
+    <text x="75" y="26" text-anchor="middle" class="mono" font-size="10" fill="#0DB3A3">PHASE 3 · GATE</text>
+    <text x="75" y="50" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#E8EBF8">ax-resolve</text>
+    <text x="75" y="70" text-anchor="middle" class="sans" font-size="12" fill="#B2DBD8">4-gate plan audit</text>
+    <rect x="44" y="80" width="62" height="18" rx="9" fill="#114641"/>
+    <text x="75" y="93" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#34D399">READY</text>
+  </g>
+
+  <!-- Fresh chat divider 1 (between ax-resolve and ax-code) -->
+  <line x1="740" y1="139" x2="778" y2="139" stroke="#0DB3A3" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <line x1="759" y1="74" x2="759" y2="206" stroke="#0DB3A3" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.6"/>
+  <rect x="723" y="62" width="72" height="18" rx="9" fill="#10363A" stroke="#0DB3A3" stroke-width="1"/>
+  <text x="759" y="74" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#34D399">NEW CHAT</text>
+
+  <!-- Step 5: ax-code -->
+  <g transform="translate(782, 86)">
+    <rect width="150" height="106" rx="12" fill="#132B34" stroke="#0DB3A3" stroke-width="1.75"/>
+    <text x="75" y="26" text-anchor="middle" class="mono" font-size="10" fill="#0DB3A3">PHASE 4</text>
+    <text x="75" y="50" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#E8EBF8">ax-code</text>
+    <text x="75" y="70" text-anchor="middle" class="sans" font-size="12" fill="#B2DBD8">implement + tests</text>
+    <rect x="19" y="80" width="112" height="18" rx="9" fill="#123C43"/>
+    <text x="75" y="93" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#0DB3A3">READY_FOR_REVIEW</text>
+  </g>
+
+  <!-- Fresh chat divider 2 (between ax-code and ax-review) -->
+  <line x1="936" y1="139" x2="974" y2="139" stroke="#34D399" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <line x1="955" y1="74" x2="955" y2="206" stroke="#34D399" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.6"/>
+  <rect x="919" y="62" width="72" height="18" rx="9" fill="#10382E" stroke="#34D399" stroke-width="1"/>
+  <text x="955" y="74" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#34D399">NEW CHAT</text>
+
+  <!-- Step 6: ax-review -->
+  <g transform="translate(978, 86)">
+    <rect width="154" height="106" rx="12" fill="#11312A" stroke="url(#tealStroke)" stroke-width="2"/>
+    <text x="77" y="26" text-anchor="middle" class="mono" font-size="10" fill="#34D399">PHASE 5 · AUDIT</text>
+    <text x="77" y="50" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#E8EBF8">ax-review</text>
+    <text x="77" y="70" text-anchor="middle" class="sans" font-size="12" fill="#B2DFD3">diff &amp; base audit</text>
+    <rect x="33" y="80" width="88" height="18" rx="9" fill="#134E3E"/>
+    <text x="77" y="93" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#34D399">DONE · archive</text>
+  </g>
+
+  <!-- Bottom footer strip -->
+  <line x1="28" y1="274" x2="1132" y2="274" stroke="#242344" stroke-width="1"/>
+  <circle cx="36" cy="294" r="3.5" fill="#0DB3A3"/>
+  <text x="48" y="298" class="mono" font-size="11.5" fill="#8C92B8">axis.mjs enforces legal status transitions</text>
+  <text x="1126" y="298" text-anchor="end" class="mono" font-size="11.5" fill="#6F759E">same-chat continuation is always optional</text>
+</svg>

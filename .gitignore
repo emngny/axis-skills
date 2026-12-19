@@ -9,6 +9,7 @@
 /assets/*
 !/assets/axis-logo.png
 !/assets/axis-demo.gif
+!/assets/axis-workflow.svg
 !/.github/
 /.github/*
 !/.github/workflows/

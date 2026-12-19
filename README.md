@@ -10,6 +10,11 @@ AXIS is a focused workflow of six agent skills that take a task from ambiguity t
 
 ## Workflow
 
+<p align="center"><img src="assets/axis-workflow.svg" alt="AXIS workflow diagram" width="100%"></p>
+
+<details>
+<summary>Mermaid source</summary>
+
 ```mermaid
 flowchart LR
   A["ax-init<br/>one-time setup"] --> B["ax-grill<br/>discovery"]
@@ -22,6 +27,8 @@ flowchart LR
   F -.->|same chat| H
   G --> H["ax-review<br/>diff audit"]
 ```
+
+</details>
 
 ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
 
