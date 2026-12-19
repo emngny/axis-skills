@@ -109,10 +109,10 @@ Perform a high-signal code review of current changes against the selected plan a
    - On PASSED, run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
    - After plan DONE, resolve brief via `**Brief:**`, read brief `**Status:**`/`**Plan:**`; if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`, run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE`; else brief unchanged.
    - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only Finish DONE rolls up too.
-   - Archive ordering: check every archive destination absent first (collision -> stop before any status change, statuses unchanged, never overwrite); then apply DONE transitions.
-   - Only after successful DONE+rollup move brief file and every `**Plan:**`-listed plan file to `<work_dir>/archive/` (PASSED DONE and LOW-only Finish DONE alike).
+   - Archive ordering: check every archive destination absent first (collision -> stop before any status change, statuses unchanged, never overwrite); then apply DONE transitions, then run the archive command.
+   - Only after successful DONE+rollup run `node <axis_root>/.axis/axis.mjs archive <selected plan path>`; the command verifies the DONE gates, refuses on any `archive/` collision, and moves the brief and every `**Plan:**`-listed plan.
    - Archived artifacts terminal: enumeration/selection covers `<work_dir>` root only, `archive/` excluded; never offer/select archived brief/plans.
-   - S brief PASSED: prior brief `**Status:** LOCKED` -> run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE` (zero Plan lines case); archive bullet applies to brief alone.
+   - S brief PASSED: prior brief `**Status:** LOCKED` -> run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE` (zero Plan lines case); run `node <axis_root>/.axis/axis.mjs archive <linked brief path>` for the move.
    - Prior `DONE` -> unchanged, output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`
    - Other prior status (`READY`, `IN_PROGRESS`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.` instead.
    - Never set `DONE` on incomplete/failed review.

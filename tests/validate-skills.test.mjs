@@ -655,7 +655,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('Brief Acceptance Criteria:** audit every brief Acceptance Criterion'));
   assert.ok(review.includes('Host without a subagent tool -> inspect inline yourself'));
   assert.ok(resolve.includes('Host without a subagent tool -> audit inline yourself'));
-  assert.ok(review.includes('`<work_dir>/archive/`'));
+  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs archive <selected plan path>'));
   assert.ok(review.includes('Do nothing'));
   assert.ok(review.includes('only when tracked'));
   assert.ok(review.includes('do not ask; end'));
@@ -971,6 +971,201 @@ test('axis.mjs lifecycle walks brief and plan to DONE', () => {
   assert.ok(files['brief.md'].includes('**Status:** DONE'));
   assert.ok(files['plan.md'].includes('**Status:** DONE'));
   assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
+});
+
+function withAxisDir(files, run) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(path.join(dir, name), content, 'utf8');
+    }
+    return run(dir, (args) => spawnSync(process.execPath, [scriptPath, ...args], { cwd: dir, encoding: 'utf8' }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function archiveBrief(planNames) {
+  return '# Brief\n\n**Status:** DONE\n' + planNames.map((name) => `**Plan:** ${name}\n`).join('');
+}
+
+function archivePlan(briefName) {
+  return `# Plan\n\n**Status:** DONE\n**Brief:** ${briefName}\n`;
+}
+
+test('axis.mjs archive moves DONE plan and brief', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', planName)));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', briefName)));
+    assert.ok(!fs.existsSync(path.join(dir, planName)));
+    assert.ok(!fs.existsSync(path.join(dir, briefName)));
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', briefName), 'utf8'), brief);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: archived ') && lines[0].includes(planName), result.stdout);
+    assert.ok(lines[1].startsWith('axis: archived ') && lines[1].includes(briefName), result.stdout);
+  });
+});
+
+test('axis.mjs archive moves brief and every listed plan', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const firstPlan = '02-2026-12-19-demo-plan.md';
+  const secondPlan = '03-2026-12-19-other-plan.md';
+  const brief = archiveBrief([firstPlan, secondPlan]);
+  const first = archivePlan(briefName);
+  const second = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [firstPlan]: first, [secondPlan]: second }, (dir, axis) => {
+    const result = axis(['archive', firstPlan]);
+    assert.equal(result.status, 0, result.stderr);
+    for (const [name, content] of [[briefName, brief], [firstPlan, first], [secondPlan, second]]) {
+      assert.ok(fs.existsSync(path.join(dir, 'archive', name)), name);
+      assert.ok(!fs.existsSync(path.join(dir, name)), name);
+      assert.equal(fs.readFileSync(path.join(dir, 'archive', name), 'utf8'), content, name);
+    }
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 3, result.stdout);
+    for (const [index, name] of [firstPlan, briefName, secondPlan].entries()) {
+      assert.ok(lines[index].startsWith('axis: archived ') && lines[index].includes(name), result.stdout);
+    }
+  });
+});
+
+test('axis.mjs archive moves a DONE brief with no plans alone', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const brief = archiveBrief([]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [briefName]);
+    assert.ok(!fs.existsSync(path.join(dir, briefName)));
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', briefName), 'utf8'), brief);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 1, result.stdout);
+    assert.ok(lines[0].startsWith('axis: archived ') && lines[0].includes(briefName), result.stdout);
+  });
+});
+
+test('axis.mjs archive refuses a plan that is not DONE', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = '# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** ' + briefName + '\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: not DONE: '), result.stderr);
+    assert.ok(result.stderr.includes(planName) && result.stderr.includes('(READY_FOR_REVIEW)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive refuses a brief that is not DONE', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = '# Brief\n\n**Status:** PLANNED\n**Plan:** ' + planName + '\n';
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: not DONE: '), result.stderr);
+    assert.ok(result.stderr.includes(briefName) && result.stderr.includes('(PLANNED)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive refuses an existing destination without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const sentinel = '# Existing archived plan\n';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    fs.writeFileSync(path.join(dir, 'archive', planName), sentinel, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), sentinel);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive collision names only the colliding plan', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const firstPlan = '02-2026-12-19-demo-plan.md';
+  const secondPlan = '03-2026-12-19-other-plan.md';
+  const brief = archiveBrief([firstPlan, secondPlan]);
+  const first = archivePlan(briefName);
+  const second = archivePlan(briefName);
+  const sentinel = '# Existing archived second plan\n';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    fs.writeFileSync(path.join(dir, firstPlan), first, 'utf8');
+    fs.writeFileSync(path.join(dir, secondPlan), second, 'utf8');
+    fs.writeFileSync(path.join(dir, 'archive', secondPlan), sentinel, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', firstPlan], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes(path.join('archive', secondPlan)), result.stderr);
+    assert.ok(!result.stderr.includes(path.join('archive', firstPlan)), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, firstPlan), 'utf8'), first);
+    assert.equal(fs.readFileSync(path.join(dir, secondPlan), 'utf8'), second);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', secondPlan), 'utf8'), sentinel);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [secondPlan]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive refuses a brief whose listed plan is missing', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const missingPlan = '02-2026-12-19-missing-plan.md';
+  const brief = archiveBrief([missingPlan]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: '), result.stderr);
+    assert.ok(result.stderr.includes(missingPlan), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive refuses a missing given file', () => {
+  withAxisDir({}, (dir, axis) => {
+    const result = axis(['archive', 'missing.md']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
 });
 
 test('axis.mjs live copy matches canonical file', () => {

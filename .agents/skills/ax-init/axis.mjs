@@ -38,6 +38,52 @@ if (cmd === 'status') {
   }
   fs.writeFileSync(file, next, 'utf8');
   console.log(`axis: ${file} -> ${status}`);
+} else if (cmd === 'archive') {
+  const [file] = args;
+  const usage = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive <plan-or-brief>';
+  if (!file) fail(usage, 2);
+  if (!fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
+  const givenText = fs.readFileSync(file, 'utf8');
+  const givenMatch = givenText.match(/^\*\*Status:\*\* (\S+)/m);
+  if (!givenMatch) fail(`axis: no Status line: ${file}`, 1);
+  const workDir = path.dirname(file);
+  const chain = [{ path: file, status: givenMatch[1], text: givenText }];
+  const seen = new Set([path.resolve(file)]);
+  const add = (target) => {
+    const resolved = path.resolve(target);
+    if (seen.has(resolved)) return;
+    seen.add(resolved);
+    if (!fs.existsSync(target)) fail(`axis: file not found: ${target}`, 1);
+    const text = fs.readFileSync(target, 'utf8');
+    const match = text.match(/^\*\*Status:\*\* (\S+)/m);
+    if (!match) fail(`axis: no Status line: ${target}`, 1);
+    chain.push({ path: target, status: match[1], text });
+  };
+  const briefMatch = givenText.match(/^\*\*Brief:\*\* (\S+)/m);
+  if (briefMatch) {
+    const briefPath = path.join(workDir, briefMatch[1]);
+    add(briefPath);
+    const briefText = fs.readFileSync(briefPath, 'utf8');
+    for (const match of briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) add(path.join(workDir, match[1]));
+  } else {
+    for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) add(path.join(workDir, match[1]));
+  }
+  if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
+  for (const entry of chain) {
+    if (entry.status !== 'DONE') fail(`axis: not DONE: ${entry.path} (${entry.status})`, 2);
+  }
+  const destDir = path.join(workDir, 'archive');
+  const collisions = chain
+    .map((entry) => path.join(destDir, path.basename(entry.path)))
+    .filter((dest) => fs.existsSync(dest));
+  if (collisions.length) fail(`axis: archive destination exists: ${collisions.join(', ')}`, 2);
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of chain) {
+    const src = path.join(workDir, path.basename(entry.path));
+    const dest = path.join(destDir, path.basename(entry.path));
+    fs.renameSync(src, dest);
+    console.log(`axis: archived ${src} -> ${dest}`);
+  }
 } else {
-  fail('axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready]', 2);
+  fail('axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive <plan-or-brief>', 2);
 }
