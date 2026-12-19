@@ -1151,6 +1151,101 @@ test('axis.mjs archive collision names only the colliding plan', () => {
   }
 });
 
+test('axis.mjs archive refuses a parent-relative Brief link without moving anything', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const outsideName = 'outside-brief.md';
+  const briefLink = '../' + outsideName;
+  const plan = archivePlan(briefLink);
+  const outside = '# Brief\n\n**Status:** DONE\n';
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const dir = path.join(base, 'work');
+    fs.mkdirSync(dir);
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    fs.writeFileSync(path.join(base, outsideName), outside, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + briefLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(base, outsideName), 'utf8'), outside);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive refuses a parent-relative Plan link without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const outsideName = 'outside-plan.md';
+  const planLink = '../' + outsideName;
+  const brief = archiveBrief([planLink]);
+  const outside = archivePlan('01-2026-12-19-outside-brief.md');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const dir = path.join(base, 'work');
+    fs.mkdirSync(dir);
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    fs.writeFileSync(path.join(base, outsideName), outside, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', briefName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(base, outsideName), 'utf8'), outside);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive refuses a bare dotdot Brief link without moving anything', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const plan = archivePlan('..');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const dir = path.join(base, 'work');
+    fs.mkdirSync(dir);
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ..'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('axis.mjs archive refuses a backslash Plan link without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const outsideName = 'outside-plan.md';
+  const planLink = '..\\' + outsideName;
+  const brief = archiveBrief([planLink]);
+  const outside = archivePlan('01-2026-12-19-outside-brief.md');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const dir = path.join(base, 'work');
+    fs.mkdirSync(dir);
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    fs.writeFileSync(path.join(base, outsideName), outside, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', briefName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(base, outsideName), 'utf8'), outside);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('axis.mjs archive refuses a brief whose listed plan is missing', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
   const missingPlan = '02-2026-12-19-missing-plan.md';

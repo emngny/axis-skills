@@ -60,8 +60,8 @@ if (cmd === 'status') {
     chain.push({ path: target, status: match[1], text });
   };
   const addLink = (link) => {
-    if (path.basename(link) !== link || link.includes('/') || link.includes('\\')) {
-      fail(`axis: invalid filename link: ${link}`, 2);
+    if (path.basename(link) !== link || link === '.' || link === '..' || link.includes('/') || link.includes('\\')) {
+      fail(`axis: link must be a plain filename: ${link}`, 2);
     }
     const target = path.join(workDir, link);
     add(target);
