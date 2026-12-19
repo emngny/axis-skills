@@ -79,6 +79,10 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - NEVER set `READY` without that subagent inspection record.
     - If no subagent is available or returns no record -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
   - Host without a subagent tool -> audit inline yourself; inspection record remains mandatory; absent -> RESOLVE INCOMPLETE, keep DRAFT.
+    - Inline audit is adversarial: before READY, the inspection record must contain a devil's-advocate section.
+    - Count toward it only record lines with a file:line target and an outcome (finding or clear); a heading without referenced lines does not count.
+    - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, skipped step, half-specified contract.
+    - Adversarial section missing or short -> RESOLVE INCOMPLETE, keep DRAFT.
 
 ## Workflow
 1. **Load Artifacts & Gates:** Apply `Locate AXIS` and `Artifact Identity`.
@@ -103,6 +107,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
      - Brief `**Status:**` is `DONE` -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the terminal brief.
      - Brief status is any other value -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch.
    - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
+     - Inline audits also require the adversarial section above; absent or short -> RESOLVE INCOMPLETE, keep DRAFT.
    - Script missing or exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.

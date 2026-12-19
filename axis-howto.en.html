@@ -339,6 +339,7 @@
       <div class="rule-card">
         <h3>Subagent Delegation</h3>
         <p>In environments that support it, reading many files, symbol scans, long test logs, and large <code>git diff</code> reviews are delegated to a subagent; only a short summary returns to the main chat.</p>
+        <p>Hosts without a subagent tool run the same audits inline. The inspection record is still mandatory, and inline audits must include a devil's-advocate section: at least two file:line-referenced challenges from different categories (boundary value, error path, test gap, broken assumption, scope leak) recorded before the plan goes READY or the review passes.</p>
       </div>
       <div class="rule-card">
         <h3>Fast Multiple-Choice Flow</h3>

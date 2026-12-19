@@ -655,6 +655,12 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('Brief Acceptance Criteria:** audit every brief Acceptance Criterion'));
   assert.ok(review.includes('Host without a subagent tool -> inspect inline yourself'));
   assert.ok(resolve.includes('Host without a subagent tool -> audit inline yourself'));
+  assert.ok(resolve.includes("devil's-advocate section"));
+  assert.ok(review.includes("devil's-advocate section"));
+  assert.ok(resolve.includes('At least 2 counted challenges'));
+  assert.ok(review.includes('At least 2 counted challenges'));
+  assert.ok(resolve.includes('half-specified contract'));
+  assert.ok(review.includes('fake-green test'));
   assert.ok(review.includes('node <axis_root>/.axis/axis.mjs archive <selected plan path>'));
   assert.ok(review.includes('Do nothing'));
   assert.ok(review.includes('only when tracked'));

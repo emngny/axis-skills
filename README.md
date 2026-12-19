@@ -34,7 +34,7 @@ npx skills update --source emngny/axis-skills -g
 ## Supported environments
 
 - Hosts with subagent tools run the full delegation path in `/ax-resolve` and `/ax-review`.
-- Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory.
+- Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories) before READY or PASSED.
 - Hosts without a native question tool fall back to plain-text questions.
 - Node.js is required for `axis.mjs` status handling and for the test suite; git is required for review bases and diff collection.
 

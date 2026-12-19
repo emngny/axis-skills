@@ -53,6 +53,10 @@ Perform a high-signal code review of current changes against the selected plan a
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent.
 - NEVER declare `PASSED` or set `DONE` without that record; no subagent/record -> `REVIEW INCOMPLETE`.
 - Host without a subagent tool -> inspect inline yourself; inspection record mandatory; absent -> REVIEW INCOMPLETE.
+  - Inline inspection is adversarial: before PASSED or DONE, the inspection record must contain a devil's-advocate section.
+  - Count toward it only record lines with a file:line target and an outcome (finding or clear); a heading without referenced lines does not count.
+  - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, fake-green test, missed change source.
+  - Adversarial section missing or short -> REVIEW INCOMPLETE.
 - ALWAYS ask user via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
 - After `Locate AXIS` apply `Artifact Identity`; no plan -> its prerequisite/selection blocker; never fixed legacy paths instead of resolved.
 - Any `axis.mjs` script missing/exit nonzero -> stop, report exact path/command/exit, edit nothing further.
