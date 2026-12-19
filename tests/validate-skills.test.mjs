@@ -344,6 +344,14 @@ test('docs examples exist and are labeled', () => {
     const content = fs.readFileSync(path.join(ROOT, 'docs', 'examples', name), 'utf8');
     assert.ok(content.includes('EXAMPLE ONLY'), `${name}: example label missing`);
   }
+  const brief = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-brief.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const plan = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-plan.md'), 'utf8').replace(/\r\n?/g, '\n');
+  assert.ok(brief.includes('**Status:** LOCKED\n**Size:** M'), 'example-brief.md: Size field missing or misplaced');
+  assert.ok(plan.includes('**Status:** DRAFT\n**Brief:** example-brief.md'), 'example-plan.md: Status/Brief header drift');
+  assert.ok(plan.includes('**Brief:** example-brief.md\n**Size:** M'), 'example-plan.md: Size field missing or misplaced');
+  assert.ok(plan.includes('- Baseline: PASS 12/12'), 'example-plan.md: Baseline example value missing');
+  assert.ok(!plan.includes('<PASS'), 'example-plan.md: raw Baseline placeholder remains');
+  assert.ok(!plan.includes('passed/total'), 'example-plan.md: raw Baseline placeholder remains');
 });
 
 test('Turkish and English guides exist', () => {

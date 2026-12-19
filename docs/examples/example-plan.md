@@ -2,6 +2,7 @@
 # Plan: Example: add retry to HTTP client
 **Status:** DRAFT
 **Brief:** example-brief.md
+**Size:** M
 **Context:** Transient failures currently fail the request immediately. Out of scope: API changes, non-idempotent retries.
 
 ## Repository Review Bases
@@ -31,7 +32,7 @@
    - **Change:** (a) Loop attempts up to maxAttempts with backoff. (b) Skip retry for POST by default.
 
 ## Verification
-- Baseline: <PASS passed/total | FAIL test names>
+- Baseline: PASS 12/12
 - **Commands:** `node --test tests/validate-skills.test.mjs` (illustrative placeholder)
 - **Done When:**
   - [ ] GET retries transient failures up to 3 times.

@@ -1,6 +1,7 @@
 <!-- EXAMPLE ONLY: illustrative artifact, not a live brief/plan. -->
 # Brief: Example: add retry to HTTP client
 **Status:** LOCKED
+**Size:** M
 ## Goal
 Add bounded retry to the HTTP client so transient failures recover without user action.
 ## Scope
