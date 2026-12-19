@@ -101,7 +101,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - **Correctness:** Logic bugs, race conditions, null/boundary failures.
    - **Security & Perf:** Injection, auth/data leaks, N+1 queries, unnecessary allocations.
    - **Tests & Naming:** Missing edge-case assertions in unit tests; terms violating `GLOSSARY.md`.
-    - **ADR & Constraints:** Violations of `<axis_root>/.axis/context.md` or `<axis_root>/docs/adr/`. Also flag stale `context.md` facts (Stack & Versions, Directory Map, Test/Lint Commands) contradicted by changes as `LOW` `context.md drift`; never edit file.
+   - **ADR & Constraints:** Violations of `<axis_root>/.axis/context.md` or `<axis_root>/docs/adr/`. Also flag stale `context.md` facts (Stack & Versions, Directory Map, Test/Lint Commands) contradicted by changes as `LOW` `context.md drift`; never edit file.
 5. **Report:**
    - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests; `MEDIUM` performance/maintainability/glossary violation; `LOW` minor cleanup.
    - Omit empty tiers. Each finding: `- \`file:line\` — issue + 1-line fix`.

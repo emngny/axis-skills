@@ -43,9 +43,9 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
        - Options: that child, one option for each remaining direct child Git repository, and `Workspace root (outside version control — .axis/ and docs/adr/ stay unversioned from this folder)`.
      - Wait for explicit selection; do not offer arbitrary paths or combine repositories.
-    - If there are no direct child Git repositories, keep the single-repository default: use the workspace root.
-    - If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
-    - For every choice, wait for explicit user selection. Never move or merge existing files.
+   - If there are no direct child Git repositories, keep the single-repository default: use the workspace root.
+   - If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
+   - For every choice, wait for explicit user selection. Never move or merge existing files.
 3. **Validate AGENTS Markers Before Writing:** Identify all AGENTS targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
    - Read every existing target; a missing file is also valid.
    - Do this before creating or editing context, workdir, ADR, or AGENTS files.

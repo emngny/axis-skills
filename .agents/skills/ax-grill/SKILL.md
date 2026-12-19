@@ -58,7 +58,6 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`).
   - Write each outcome on its own line: `condition -> outcome`.
 - NEVER delete a condition, exception, or negation to shorten an item; split instead; each rule appears exactly once.
-  - Quoted exact text inside backticks or quotes is exempt from word caps.
 
 ## Workflow
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
@@ -87,7 +86,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - Glossary describes current language only; history lives in Git and ADRs.
 5. **ADR Check:** If a decision meets ALL 3 criteria in `<axis_root>/docs/adr/README.md` (hard to reverse, surprising, real trade-off), ask via the native question tool: *"Record this decision as an ADR now?"*
    - Options: `Record ADR now (Recommended)`, `Note in brief only`, `Skip`.
-    - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none).
+   - On `Record ADR now`: next number `NNNN` = highest existing `docs/adr/NNNN-*.md` + 1 (`0001` if none).
       - Create `<axis_root>/docs/adr/NNNN-<short-title>.md` using the README template (`# NNNN: <Title>`, `Status:`, `Context:`, `Decision:`, `Consequences:`).
       - Never rewrite other README content.
       - Record the path under `ADR Needed` as `Recorded: <path>`.

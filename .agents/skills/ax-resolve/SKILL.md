@@ -86,7 +86,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 2. **Audit Against 4 Checks:** delegated to a subagent per Hard Gates (never inline):
     - **Zero-Context Test:** Can a developer execute every step without reading the selected brief or guessing inputs, outputs, error codes, or reused helpers?
     - **Scope & Criteria:** Is every Acceptance Criterion in the selected brief covered? Remove any scope creep.
-   - **Codebase Reality:** Spot-check referenced paths/symbols in the codebase. Flag hidden breaking changes, security, or performance risks.
+    - **Codebase Reality:** Spot-check referenced paths/symbols in the codebase. Flag hidden breaking changes, security, or performance risks.
     - **Tests, ADR & Review Scope:** Verify a dedicated unit test step (with setup/edge cases), any flagged ADR in `File Map`, and a `Repository Review Bases` row for every affected repository.
       - Each base must be a fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` branch ref, a full commit object ID, or `Unknown—ask at review`.
       - That explicit unknown is a review-time question, not a planning blocker.
