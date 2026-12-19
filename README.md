@@ -4,7 +4,7 @@
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Skills](https://img.shields.io/badge/skills-6-brightgreen.svg)
 
-AXIS is a workflow of six agent skills that take a task from discovery to reviewed code. Each step writes a file the next step reads, so every phase starts from a clean, explicit artifact instead of a long chat history.
+AXIS is a focused workflow of six agent skills that take a task from ambiguity to reviewed code — without dragging chat history along. Each step writes an explicit file the next step reads, enforces legal status transitions via `axis.mjs`, and recommends fresh chats between heavy phases so agents stay sharp, predictable, and easy to audit.
 
 ## Workflow
 
@@ -65,13 +65,22 @@ npx skills update --source emngny/axis-skills -g
 - **Multi-repo aware** — `/ax-init` detects the root repo and each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
 - **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief explicitly waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
 
-## Known limitations
+## How AXIS compares
 
-- The reviewing subagent often runs the same model as the authoring agent, so the fresh-eyes effect is limited.
-- Tests assert skill text and repository hygiene; they do not prove end-to-end skill behavior on sample repositories.
-- `axis.mjs` covers status transitions only; plan and brief content quality still depends on the executing agent.
-- Legacy artifacts (`01-brief.md`, `02-plan.md`, basename-recovered links) are unsupported since ADR 0015.
-- The S short path applies only to work meeting its tiny criteria; anything larger takes the full flow.
+There are great agent skill packs out there. Here is where AXIS intentionally draws the line:
+
+| Aspect | `axis-skills` | `obra/superpowers` | `mattpocock/skills` |
+| :--- | :--- | :--- | :--- |
+| **Core promise** | Tight, artifact-backed pipeline from discovery to reviewed diff | Broad TDD-centered development methodology | Fast, minimal-ceremony developer skills |
+| **State & transition guard** | **`axis.mjs` state machine** rejects illegal transitions before writing | Prompt-based workflow discipline | Prompt/markdown-based skills |
+| **Pre-code plan audit** | Dedicated **`/ax-resolve`** zero-context audit gate before coding | Plan & subagent review steps inside the flow | Spec & ticket breakdown (`/to-spec`, `/to-tickets`) |
+| **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
+| **Footprint & setup** | **6 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
+| **Token & chat hygiene** | Fresh-chat handoffs + lazy `ADR Index` + inline self-contained skills | Thorough multi-stage flow (heavier on tokens for small tasks) | Lightweight by design |
+| **Small-task escape hatch** | `S short path` (<=2 files, <=4 steps) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
+| **Best fit** | Teams & builders who want strict gates, clean artifacts, and serious Git review | Developers who want a full opinionated TDD ecosystem | Developers who want speed with minimal structure |
+
+*Projects evolve fast — this compares each repo's primary design focus as of December 2026.*
 
 ## License
 

@@ -514,7 +514,7 @@ test('README heading order and npx commands are exact', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const trimmed = readme.split(/\r?\n/).map((line) => line.trim());
   const headings = trimmed.filter((line) => /^#{1,6}\s/.test(line));
-  assert.deepEqual(headings, ['# axis-skills', '## Workflow', '## Install', '## Update', '## Supported environments', '## Skills', '## What we did well', '## Known limitations', '## License'], 'README: heading sequence differs');
+  assert.deepEqual(headings, ['# axis-skills', '## Workflow', '## Install', '## Update', '## Supported environments', '## Skills', '## What we did well', '## How AXIS compares', '## License'], 'README: heading sequence differs');
   for (const command of ['npx skills add emngny/axis-skills', 'npx skills update --source emngny/axis-skills -p', 'npx skills update --source emngny/axis-skills -g']) {
     assert.ok(trimmed.includes(command), `README: missing exact command line: ${command}`);
   }
