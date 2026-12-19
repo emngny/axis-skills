@@ -59,14 +59,21 @@ if (cmd === 'status') {
     if (!match) fail(`axis: no Status line: ${target}`, 1);
     chain.push({ path: target, status: match[1], text });
   };
+  const addLink = (link) => {
+    if (path.basename(link) !== link || link.includes('/') || link.includes('\\')) {
+      fail(`axis: invalid filename link: ${link}`, 2);
+    }
+    const target = path.join(workDir, link);
+    add(target);
+    return target;
+  };
   const briefMatch = givenText.match(/^\*\*Brief:\*\* (\S+)/m);
   if (briefMatch) {
-    const briefPath = path.join(workDir, briefMatch[1]);
-    add(briefPath);
+    const briefPath = addLink(briefMatch[1]);
     const briefText = fs.readFileSync(briefPath, 'utf8');
-    for (const match of briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) add(path.join(workDir, match[1]));
+    for (const match of briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
   } else {
-    for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) add(path.join(workDir, match[1]));
+    for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
   }
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
   for (const entry of chain) {

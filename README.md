@@ -20,7 +20,7 @@ ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
 npx skills add emngny/axis-skills
 ```
 
-Full guide: [https://emngny.github.io/axis-skills/axis-howto.en.html](https://emngny.github.io/axis-skills/axis-howto.en.html)
+Full guide: [EN](https://emngny.github.io/axis-skills/axis-howto.en.html) · [TR](https://emngny.github.io/axis-skills/axis-howto.tr.html)
 
 ## Update
 
@@ -36,7 +36,7 @@ npx skills update --source emngny/axis-skills -g
 - Hosts with subagent tools run the full delegation path in `/ax-resolve` and `/ax-review`.
 - Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories) before READY or PASSED.
 - Hosts without a native question tool fall back to plain-text questions.
-- Node.js is required for `axis.mjs` status handling and for the test suite; git is required for review bases and diff collection.
+- Node.js is required for `axis.mjs` status transitions and archiving, and for the test suite; git is required for review bases and diff collection.
 
 ## Skills
 
@@ -52,7 +52,9 @@ npx skills update --source emngny/axis-skills -g
 ## What we did well
 
 - **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan; explicitly selected `IN_PROGRESS` work can resume with READY provenance (`.agents/skills/ax-code/SKILL.md`).
-- **Fresh chat recommended between phases** — `/ax-resolve` and `/ax-code` offer a new chat (recommended) so the next agent reads only the written files. You can also continue in the same chat; the skill then loads the next skill there (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`). M work (3-5 files, <=8 steps) keeps `ax-plan` and `ax-resolve` in one chat, and `ax-resolve` recommends staying in chat for M plans.
+- **Fresh chat recommended between phases** — `/ax-resolve` and `/ax-code` offer a new chat (recommended) and print a copy-pasteable handoff block (bare command + exact plan path) so the next agent reads only the written files. You can also continue in the same chat; the skill then loads the next skill there (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`). M work (3-5 files, <=8 steps) keeps `ax-plan` and `ax-resolve` in one chat, and `ax-resolve` recommends staying in chat for M plans.
+- **Safe, atomic archiving** — after review marks every plan and brief `DONE`, `axis.mjs archive` verifies the full chain is `DONE` and checks for `archive/` collisions before moving a single file.
+- **Adversarial inline fallback** — when a host lacks subagent tools, inline audits require a devil's-advocate section with at least 2 `file:line`-referenced challenges from different categories before `READY` or `PASSED`.
 - **Multi-repo aware** — `/ax-init` detects the root repo and each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
 - **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief explicitly waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
 
@@ -63,7 +65,7 @@ There are great agent skill packs out there. Here is where AXIS intentionally dr
 | Aspect | `axis-skills` | `obra/superpowers` | `mattpocock/skills` |
 | :--- | :--- | :--- | :--- |
 | **Core promise** | Tight, artifact-backed pipeline from discovery to reviewed diff | Broad TDD-centered development methodology | Fast, minimal-ceremony developer skills |
-| **State & transition guard** | **`axis.mjs` state machine** rejects illegal transitions before writing | Prompt-based workflow discipline | Prompt/markdown-based skills |
+| **State & transition guard** | **`axis.mjs` state machine** (`set-status` + `archive`) rejects illegal transitions & unsafe archives | Prompt-based workflow discipline | Prompt/markdown-based skills |
 | **Pre-code plan audit** | Dedicated **`/ax-resolve`** zero-context audit gate before coding | Plan & subagent review steps inside the flow | Spec & ticket breakdown (`/to-spec`, `/to-tickets`) |
 | **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
 | **Footprint & setup** | **6 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
