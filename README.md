@@ -6,6 +6,8 @@
 
 AXIS is a focused workflow of six agent skills that take a task from ambiguity to reviewed code — without dragging chat history along. Each step writes an explicit file the next step reads, enforces legal status transitions via `axis.mjs`, and recommends fresh chats between heavy phases so agents stay sharp, predictable, and easy to audit.
 
+<p align="center"><img src="assets/axis-demo.gif" alt="AXIS workflow demo" width="840"></p>
+
 ## Workflow
 
 ```mermaid

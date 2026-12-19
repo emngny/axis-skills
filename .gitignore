@@ -8,6 +8,7 @@
 !/assets/
 /assets/*
 !/assets/axis-logo.png
+!/assets/axis-demo.gif
 !/.github/
 /.github/*
 !/.github/workflows/
