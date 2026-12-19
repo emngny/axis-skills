@@ -63,8 +63,9 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
    - Size triage: if work meets S criteria (<=2 target files, <=4 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
-   - If work exceeds the file/step bounds but zero critical ambiguity remains, also offer `S exception` at triage; user approval makes S valid despite the numbers.
-   - Never offer S or S exception while critical ambiguity remains.
+   - If work is 3-5 target files and <=8 implementation steps with zero critical ambiguity after inspection, ask via question tool `M path (Recommended)`, `S exception`, `Full flow` before Interrogate.
+   - If work exceeds the S bounds and is not M-eligible but zero critical ambiguity remains, also offer `S exception` at triage; user approval makes S valid despite the numbers.
+   - Never offer S, M path, or S exception while critical ambiguity remains.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
    - Work questions in rounds over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
@@ -72,6 +73,8 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - A question whose answer depends on another open question belongs to a later round, never the current one.
    - Confirmed S: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 with Implementation Steps; do not run the full zero-open-points loop.
    - Confirmed S exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally.
+   - Confirmed M: interrogate with the full loop until zero open points remain (not the S critical-ambiguity-only shortcut).
+   - M exceeds M bounds (3-5 files or <=8 steps) before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
    - Word each question so yes accepts the recommended answer.
@@ -96,6 +99,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - When resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line.
    - When resuming, preserve the `**Plan:**` line exactly when present, omit it otherwise.
    - A brief is LOCKED until `/ax-plan` writes its plan.
+   - Record `**Size:** S` for confirmed S, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
@@ -106,6 +110,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
 **Status:** LOCKED
+**Size:** <S|M|L — S when S path confirmed, M when M path confirmed, otherwise L>
 **Plan:** <plan filename — include only when resuming a brief that already has one; omit otherwise> — one such line per sub-plan when the brief has multiple plans
 ## Goal
 <1-2 sentences>

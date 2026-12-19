@@ -378,12 +378,20 @@ test('ax-grill triages S work and word caps are gone', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
   assert.ok(grill.includes('S short path (Recommended)'), 'ax-grill: S triage missing');
   assert.ok(grill.includes('## Implementation Steps'), 'ax-grill: S brief section missing');
   assert.ok(!grill.includes('25 words'), 'ax-grill: word cap remains');
   assert.ok(!plan.includes('<=40 words'), 'ax-plan: context word cap remains');
   assert.ok(!plan.includes('each <=25 words'), 'ax-plan: change word cap remains');
   assert.ok(code.includes('S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan'), 'ax-code: S gate phrase missing');
+  assert.ok(grill.includes('M path (Recommended)'), 'ax-grill: M triage missing');
+  assert.ok(grill.includes('**Size:**'), 'ax-grill: Size field missing');
+  assert.ok(plan.includes('**Size:**'), 'ax-plan: Size field missing');
+  const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M'));
+  assert.ok(mLoad && mLoad.includes('without asking'), 'ax-plan: M auto-load condition missing');
+  assert.ok(resolve.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: M option missing');
+  assert.ok(code.includes('M criteria exceeded'), 'ax-code: M exceed bullet missing');
 });
 
 test('no forbidden identifiers', async () => {

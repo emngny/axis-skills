@@ -109,10 +109,13 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Rejected split proposal -> exactly one plan.
    - Accepted split writes every sub-plan file in this run (step 4).
 4. **Write Plan:**
+   - While drafting, if an M brief's steps or files exceed M bounds -> stop, ask `Continue as full flow (Recommended)`, `Stop here` before writing the plan.
    - Check target existence and resolve any collision per `Artifact Identity`.
    - Branch on collision outcome:
      - (a) new plan -> save to exact selected destination(s) using template below (`Status: DRAFT`), one file per accepted sub-plan, filename-only `**Brief:**` metadata in each.
+       - Copy `**Size:**` verbatim from the linked brief into the plan header; missing or unrecognized value -> write `**Size:** L`.
      - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content and any post-crash edits).
+       - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.
    - In both branches, edit selected brief in place (its path equals plan's `**Brief:**` per resume guard above; this is a newly created plan):
      - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under it.
    - Script missing or exit nonzero -> stop, report exact path/command/exit, edit nothing further.
@@ -120,7 +123,8 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.
 5. **Handoff:**
-   - Native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"* (Options: `Continue with ax-resolve in this chat (Recommended)`, `Revise plan`, `Stop here`).
+   - If the plan `**Size:** M`, load skill `ax-resolve` via the `skill` tool and continue in this same chat without asking; never print the handoff question for M work.
+   - Otherwise, native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"* (Options: `Continue with ax-resolve in this chat (Recommended)`, `Revise plan`, `Stop here`).
    - Continue option -> load skill `ax-resolve` via `skill` tool, continue same chat; never ask user to re-run a command.
    - `Revise plan` -> return to drafting.
    - `Stop here` -> end.
@@ -130,6 +134,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 # Plan: <Title>
 **Status:** DRAFT
 **Brief:** <selected brief filename>
+**Size:** <value copied verbatim from the linked brief>
 **Depends-On:** <prerequisite plan filename — one line per prerequisite; omit when none>
 **Context:** <2 sentences: why this change exists and what is explicitly out of scope>
 

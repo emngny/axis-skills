@@ -85,6 +85,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: brief stays LOCKED until ax-review; READY_FOR_REVIEW applies only to plans.
    - S criteria exceeded mid-flight -> stop, ask full-flow vs abort via question tool.
+   - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> stop, ask full-flow vs abort via question tool.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
    - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).
