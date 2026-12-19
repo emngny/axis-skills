@@ -601,6 +601,19 @@ test('guides carry exact update commands', () => {
 });
 
 // shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
+test('guides name ax-init manual-only, axis.mjs archive and tree outputs', () => {
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(en.includes('ax-init: Manual Only'), 'EN guide: missing ax-init manual-only pill');
+  assert.ok(tr.includes('ax-init: Manuel'), 'TR guide: missing ax-init manual-only pill');
+  for (const [name, content] of [['EN', en], ['TR', tr]]) {
+    assert.ok(content.includes('axis.mjs archive'), `${name} guide: missing axis.mjs archive note`);
+    assert.ok(content.includes('ax-init/axis.mjs'), `${name} guide: missing ax-init/axis.mjs tree entry`);
+  }
+  assert.ok(!en.includes('<span class="pill">Manual Trigger</span>'), 'EN guide: old Manual Trigger pill still present');
+  assert.ok(!tr.includes('<span class="pill">Manuel Tetikleme</span>'), 'TR guide: old Manuel Tetikleme pill still present');
+});
+
 test('guide tab targets match panel ids', () => {
   const guides = [
     path.join(ROOT, 'axis-howto.en.html'),
