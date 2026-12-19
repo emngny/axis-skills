@@ -108,6 +108,6 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
    - Ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Start fresh chat & run ax-code (Recommended)`, `Continue with ax-code in this chat`, `Audit again`, `Stop here`).
    - On `Continue with ax-code in this chat`, load skill `ax-code` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
-   - On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, then end.
+   - On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, print the handoff block (bare `/ax-code` on its own line, then `<selected_plan_path>` on the next line), then end.
    - On `Audit again`, return to step 2; on `Stop here`, end.
    - Use actual resolved `<work_dir>` path.
