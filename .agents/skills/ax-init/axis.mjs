@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
-const TRANSITIONS = { LOCKED: ['PLANNED', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'], DONE: ['IN_PROGRESS'] };
+const TRANSITIONS = { LOCKED: ['PLANNED', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 const [cmd, ...args] = process.argv.slice(2);
 
 function fail(message, code) {
@@ -37,7 +37,7 @@ if (cmd === 'status') {
   }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !next.includes('**Implementation started from:** READY')) {
-    next = next.replace(/^(\*\*Status:\*\* \S+)$/m, '$1\n**Implementation started from:** READY');
+    next = next.replace(/^(\*\*Status:\*\* \S+)(\r?)$/m, '$1$2\n**Implementation started from:** READY$2');
   }
   fs.writeFileSync(file, next, 'utf8');
   console.log(`axis: ${file} -> ${status}`);

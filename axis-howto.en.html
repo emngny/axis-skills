@@ -388,13 +388,13 @@
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
-          <span class="flow-chip">/ax-code</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
         </div>
         <div class="scenario-flow">
           <span class="flow-chip">M path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-plan + /ax-resolve (one chat)</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ New Chat (recommended)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
           <span class="reset-badge">↻ New Chat (recommended)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
@@ -408,7 +408,7 @@
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>Tip:</strong> <code>/ax-code</code> starts only from <code>Status: READY</code>; explicitly selected <code>IN_PROGRESS</code> work can resume with READY provenance. Even for quick jobs, running <code>/ax-resolve</code> catches edge cases and unit tests that would otherwise be forgotten. After review passes, <code>axis.mjs archive</code> moves the finished brief and plans into <code>archive/</code>.</p>
+        <p class="scenario-note"><strong>Tip:</strong> <code>/ax-code</code> starts from a <code>Status: READY</code> plan (or an explicitly selected <code>LOCKED</code> S brief); explicitly selected <code>IN_PROGRESS</code> work can resume with READY provenance. Even for quick jobs, running <code>/ax-resolve</code> catches edge cases and unit tests that would otherwise be forgotten. After review passes, <code>axis.mjs archive</code> moves the finished brief and plans into <code>archive/</code>.</p>
       </div>
 
       <div id="sc-handoff" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-handoff" tabindex="0">

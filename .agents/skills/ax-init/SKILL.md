@@ -60,7 +60,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - On filesystem error, stop and report the error and any partial approved repair; do not claim transactional rollback.
 4. **Create Context:** At the selected location, create `.axis/context.md` only if missing.
    - Keep it strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints, an empty `## ADR Index` section, and `Work Dir:`.
-   - For a new root setup use `.axis/work`; for a new child setup use `<child-path>/.axis/work`, relative to workspace root.
+   - For any new setup (root or child), record `Work Dir: .axis/work` (relative to `<axis_root>`).
    - Leave an existing context unchanged, including any existing `Work Dir:` value.
 5. **Create Glossary:** Create `<axis_root>/.axis/GLOSSARY.md` only if missing.
    - Seed it with 5-10 core domain terms visible in the selected repository (omit generic tech terms).
@@ -70,10 +70,9 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - The source is the sibling `axis.mjs` file in the same directory as this SKILL.md.
    - If that sibling file is missing or unreadable, stop at step 6 and report the exact expected sibling path and which earlier steps already wrote files; never invent script content.
 7. **Create ADR Guide:** Create `<axis_root>/docs/adr/README.md` only if missing, using the ADR template below.
-8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from workspace root.
+8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from `<axis_root>`.
    - If absent, use `<axis_root>/.axis/work`.
    - Create the resolved directory.
-   - For a new single-repository root setup, record `.axis/work`.
    - In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository.
    - A non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
 9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.

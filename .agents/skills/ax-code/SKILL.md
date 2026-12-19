@@ -84,6 +84,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - Crashed `IN_PROGRESS` plan returns to `READY` only by manual user edit after user confirms no implementation code written; user removes `**Implementation started from:** READY` line in that edit; this skill never performs reset.
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: brief stays LOCKED until ax-review; READY_FOR_REVIEW applies only to plans.
+   - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
    - S criteria exceeded mid-flight -> stop, ask full-flow vs abort via question tool.
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> stop, ask full-flow vs abort via question tool.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.

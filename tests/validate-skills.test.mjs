@@ -622,6 +622,50 @@ test('guides name ax-init manual-only, axis.mjs archive and tree outputs', () =>
   assert.ok(!tr.includes('<span class="pill">Manuel Tetikleme</span>'), 'TR guide: old Manuel Tetikleme pill still present');
 });
 
+test('guides sc-bug flows match S short path and M stay-in-chat rules', () => {
+  const guides = [
+    ['EN', fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8')],
+    ['TR', fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8')],
+  ];
+  for (const [name, content] of guides) {
+    const start = content.indexOf('<div id="sc-bug"');
+    const end = content.indexOf('<div id="sc-handoff"', start);
+    assert.ok(start >= 0 && end > start, `${name} guide: sc-bug panel not found`);
+    const panel = content.slice(start, end);
+    const flows = [...panel.matchAll(/<div class="scenario-flow">([\s\S]*?)<\/div>/g)].map(([, body]) => body);
+    assert.equal(flows.length, 3, `${name} guide: expected 3 flows in sc-bug`);
+    assert.ok(flows[0].includes('S short path') && flows[0].includes('/ax-code') && flows[0].includes('/ax-review'), `${name} guide: S short path must include /ax-review`);
+    assert.ok(flows[1].includes('M path'), `${name} guide: M path row missing`);
+    const beforeCode = flows[1].slice(0, flows[1].indexOf('/ax-code'));
+    assert.ok(!beforeCode.includes('reset-badge'), `${name} guide: M path must not recommend New Chat before /ax-code`);
+    const afterCode = flows[1].slice(flows[1].indexOf('/ax-code'));
+    assert.ok(afterCode.includes('reset-badge') && afterCode.includes('/ax-review'), `${name} guide: M path must keep New Chat before /ax-review`);
+    const tip = panel.slice(panel.indexOf('<p class="scenario-note">'));
+    assert.ok(tip.includes('LOCKED'), `${name} guide: sc-bug tip must mention LOCKED S briefs`);
+  }
+});
+
+test('ax-init resolves Work Dir relative to axis_root for root and child setups', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('For any new setup (root or child), record `Work Dir: .axis/work` (relative to `<axis_root>`).'), 'ax-init: unified root/child Work Dir rule missing');
+  assert.ok(init.includes('resolve absolute paths as-is and relative paths from `<axis_root>`.'), 'ax-init: axis_root relative resolution missing');
+  assert.ok(!init.includes('<child-path>/.axis/work'), 'ax-init: stale child-path Work Dir remains');
+  assert.ok(!init.includes('relative paths from workspace root'), 'ax-init: stale workspace-root relative resolution remains');
+  assert.ok(!init.includes('For a new single-repository root setup, record `.axis/work`.'), 'ax-init: redundant root-only Work Dir bullet remains');
+});
+
+test('ax-review gates archive on brief DONE rollup', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.'), 'ax-review: non-DONE sibling skip rule missing');
+  assert.ok(review.includes('archive --dry-run <linked brief path>'), 'ax-review: S brief dry-run pre-check missing');
+  assert.ok(review.includes('only when this `DONE` transition completes brief `DONE` rollup'), 'ax-review: rollup gate on dry-run missing');
+});
+
+test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief'), 'ax-code: S-brief chat-only verification reporting rule missing');
+});
+
 test('guide tab targets match panel ids', () => {
   const guides = [
     path.join(ROOT, 'axis-howto.en.html'),
@@ -890,7 +934,6 @@ const AXIS_TRANSITIONS = {
   READY: ['IN_PROGRESS', 'DRAFT'],
   IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'],
   READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'],
-  DONE: ['IN_PROGRESS'],
 };
 
 function statusFixture(status) {
@@ -917,6 +960,7 @@ test('axis.mjs rejects illegal transitions before writing', () => {
     ['READY', 'DONE'],
     ['PLANNED', 'READY'],
     ['IN_PROGRESS', 'DONE'],
+    ['DONE', 'IN_PROGRESS'],
   ]) {
     const fixture = statusFixture(from);
     const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
@@ -942,6 +986,18 @@ test('axis.mjs rejects direct IN_PROGRESS -> DONE', () => {
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.includes('legal targets: READY_FOR_REVIEW, READY, DRAFT'), `stderr: ${result.stderr}`);
   assert.equal(files['plan.md'], fixture);
+});
+
+test('axis.mjs treats DONE as terminal', () => {
+  const fixture = statusFixture('DONE');
+  const rejected = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': fixture });
+  assert.equal(rejected.result.status, 2, rejected.result.stderr);
+  assert.ok(rejected.result.stderr.includes('axis: illegal transition DONE -> IN_PROGRESS for '), `stderr: ${rejected.result.stderr}`);
+  assert.ok(rejected.result.stderr.includes('legal targets: none'), `stderr: ${rejected.result.stderr}`);
+  assert.equal(rejected.files['plan.md'], fixture);
+  const noop = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': fixture });
+  assert.equal(noop.result.status, 0, noop.result.stderr);
+  assert.equal(noop.files['plan.md'], fixture);
 });
 
 test('axis.mjs unknown current status lists no legal targets', () => {
@@ -976,7 +1032,8 @@ test('axis.mjs inserts marker-ready on a CRLF plan file', () => {
   const crlfFixture = '# Fixture\r\n\r\n**Status:** READY\r\n';
   const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS'), files['plan.md']);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
   assert.equal(files['plan.md'].split(marker).length - 1, 1);
   const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': files['plan.md'] });
   assert.equal(second.result.status, 2, second.result.stderr);

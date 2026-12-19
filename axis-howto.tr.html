@@ -388,13 +388,13 @@
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
-          <span class="flow-chip">/ax-code</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
         </div>
         <div class="scenario-flow">
           <span class="flow-chip">M path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-plan + /ax-resolve (aynı sohbet)</span><span class="arrow">→</span>
-          <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
           <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
@@ -408,7 +408,7 @@
           <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-code</code> yalnızca <code>Status: READY</code> ile başlar; açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeni doğrulanarak devam edilebilir. Hızlı işlerde bile <code>/ax-resolve</code> çalıştırmak unutulan edge-case ve unit testleri yakalar. Review geçtikten sonra <code>axis.mjs archive</code>, biten brief ve planları <code>archive/</code> altına taşır.</p>
+        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-code</code> bir <code>Status: READY</code> planla (veya açıkça seçilen <code>LOCKED</code> S brief ile) başlar; açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeni doğrulanarak devam edilebilir. Hızlı işlerde bile <code>/ax-resolve</code> çalıştırmak unutulan edge-case ve unit testleri yakalar. Review geçtikten sonra <code>axis.mjs archive</code>, biten brief ve planları <code>archive/</code> altına taşır.</p>
       </div>
 
       <div id="sc-handoff" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-handoff" tabindex="0">
