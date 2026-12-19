@@ -29,6 +29,7 @@
 !/.agents/skills/ax-init/
 /.agents/skills/ax-init/*
 !/.agents/skills/ax-init/SKILL.md
+!/.agents/skills/ax-init/axis.mjs
 !/.agents/skills/ax-plan/
 /.agents/skills/ax-plan/*
 !/.agents/skills/ax-plan/SKILL.md

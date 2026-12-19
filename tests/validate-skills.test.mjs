@@ -202,22 +202,11 @@ function runGit(args) {
   return result;
 }
 
-function axisScriptText() {
-  const lines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8').split(/\r?\n/);
-  const heading = lines.findIndex((line) => line.trim() === '### `.axis/axis.mjs`');
-  assert.ok(heading >= 0, 'ax-init: embedded axis.mjs heading missing');
-  const start = lines.findIndex((line, index) => index > heading && line.trim() === '```js');
-  assert.ok(start >= 0, 'ax-init: embedded axis.mjs opening fence missing');
-  const end = lines.findIndex((line, index) => index > start && line.trim() === '```');
-  assert.ok(end >= 0, 'ax-init: embedded axis.mjs closing fence missing');
-  return lines.slice(start + 1, end).join('\n');
-}
-
 function runAxis(args, files = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
   try {
     const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, axisScriptText(), 'utf8');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
     for (const [name, content] of Object.entries(files)) {
       fs.writeFileSync(path.join(dir, name), content, 'utf8');
     }
@@ -976,11 +965,34 @@ test('axis.mjs lifecycle walks brief and plan to DONE', () => {
   assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
 });
 
-test('axis.mjs live copy matches embedded template', () => {
+test('axis.mjs live copy matches canonical file', () => {
   const livePath = path.join(ROOT, '.axis', 'axis.mjs');
   if (!fs.existsSync(livePath)) return;
   const normalize = (text) => text.replace(/\r\n?/g, '\n');
   const live = normalize(fs.readFileSync(livePath, 'utf8'));
-  const embedded = normalize(axisScriptText());
-  assert.equal(live, embedded, '.axis/axis.mjs is stale vs ax-init embedded template');
+  const canonical = normalize(fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'));
+  assert.equal(live, canonical, '.axis/axis.mjs is stale vs ax-init/axis.mjs');
+});
+
+test('installed ax-init carries axis.mjs beside SKILL.md', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-init-install-test-'));
+  try {
+    const installed = path.join(dir, 'ax-init');
+    fs.cpSync(path.join(SKILLS_DIR, 'ax-init'), installed, { recursive: true });
+    const installedScript = path.join(installed, 'axis.mjs');
+    const canonical = path.join(SKILLS_DIR, 'ax-init', 'axis.mjs');
+    const normalize = (text) => text.replace(/\r\n?/g, '\n');
+    assert.ok(fs.existsSync(installedScript), 'installed ax-init: axis.mjs missing beside SKILL.md');
+    assert.equal(
+      normalize(fs.readFileSync(installedScript, 'utf8')),
+      normalize(fs.readFileSync(canonical, 'utf8')),
+      'installed axis.mjs differs from canonical file',
+    );
+    const workDir = path.join(dir, 'work');
+    fs.mkdirSync(workDir);
+    const result = spawnSync(process.execPath, [installedScript, 'status', workDir], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, `installed axis.mjs status failed: ${result.stderr}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
