@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
+import { Worker } from 'node:worker_threads';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
@@ -87,6 +88,90 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
     }
   }
   return [...found].map((digest) => digest.slice(0, 8));
+}
+
+function scanWorkerSource() {
+  return [
+    "const { createHash } = require('node:crypto');",
+    "const { parentPort } = require('node:worker_threads');",
+    'const substringSha256 = new Map();',
+    String(sha256OfSubstring),
+    String(forbiddenDigestsInText),
+    "parentPort.on('message', (tasks) => {",
+    '  const prefixes = [];',
+    '  for (const { texts, digests } of tasks) {',
+    '    for (const text of texts) {',
+    '      if (!text) continue;',
+    '      prefixes.push(...forbiddenDigestsInText(text, digests));',
+    '    }',
+    '  }',
+    '  parentPort.postMessage(prefixes);',
+    '});',
+  ].join('\n');
+}
+
+function charBalancedChunks(texts, chunkCount) {
+  const nonEmpty = texts.filter(Boolean);
+  if (!nonEmpty.length) return [];
+  const totalChars = nonEmpty.reduce((total, text) => total + text.length, 0);
+  const targetChars = totalChars / chunkCount;
+  const chunks = [[]];
+  let currentChars = 0;
+  for (const text of nonEmpty) {
+    if (chunks.length < chunkCount && chunks[chunks.length - 1].length > 0 && currentChars >= targetChars) {
+      chunks.push([]);
+      currentChars = 0;
+    }
+    chunks[chunks.length - 1].push(text);
+    currentChars += text.length;
+  }
+  return chunks;
+}
+
+async function forbiddenDigestsInCorpus(texts, digests = FORBIDDEN_DIGESTS) {
+  const workerCount = Math.min(os.cpus().length, 8);
+  const totalChars = texts.reduce((total, text) => total + text.length, 0);
+  if (workerCount < 2 || totalChars < 10000) {
+    const found = new Set();
+    for (const text of texts) {
+      if (!text) continue;
+      for (const prefix of forbiddenDigestsInText(text, digests)) found.add(prefix);
+    }
+    return [...found].sort();
+  }
+  const grouped = new Map();
+  for (const [length, digest] of digests) {
+    if (!grouped.has(length)) grouped.set(length, new Set());
+    grouped.get(length).add(digest);
+  }
+  const tasks = [];
+  for (const length of [...grouped.keys()].sort((a, b) => b - a)) {
+    const chunkCount = length === 9 || length === 10 ? 2 : 1;
+    const lengthDigests = [...grouped.get(length)].map((digest) => [length, digest]);
+    for (const chunk of charBalancedChunks(texts, chunkCount)) {
+      tasks.push({ length, texts: chunk, digests: lengthDigests });
+    }
+  }
+  const assignments = Array.from({ length: workerCount }, () => []);
+  tasks.forEach((task, index) => assignments[index % workerCount].push(task));
+  const active = assignments.filter((assigned) => assigned.length > 0);
+  const source = scanWorkerSource();
+  const workers = [];
+  try {
+    const results = await Promise.all(active.map((assigned) => new Promise((resolve, reject) => {
+      const worker = new Worker(source, { eval: true });
+      workers.push(worker);
+      worker.once('message', resolve);
+      worker.once('error', reject);
+      worker.once('exit', (code) => {
+        if (code !== 0) reject(new Error(`scan worker exited with code ${code}`));
+      });
+      worker.postMessage(assigned.map(({ texts: taskTexts, digests: taskDigests }) => ({ texts: taskTexts, digests: taskDigests })));
+    })));
+    return [...new Set(results.flat())].sort();
+  } finally {
+    await Promise.all(workers.map((worker) => worker.terminate()));
+  }
 }
 
 function skillDirectories() {
@@ -304,7 +389,7 @@ test('ax-grill triages S work and word caps are gone', () => {
   assert.ok(code.includes('S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan'), 'ax-code: S gate phrase missing');
 });
 
-test('no forbidden identifiers', () => {
+test('no forbidden identifiers', async () => {
   const skillFiles = filesRecursively(SKILLS_DIR);
   const filesToScan = [
     ...skillFiles,
@@ -318,25 +403,19 @@ test('no forbidden identifiers', () => {
     path.join(ROOT, 'tests', 'validate-skills.test.mjs'),
     path.join(ROOT, '.github', 'workflows', 'test.yml'),
   ];
-  const hits = [];
+  const texts = [];
 
   for (const filePath of filesToScan) {
-    const content = fs.readFileSync(filePath, 'utf8');
-    const relativePath = path.relative(ROOT, filePath).split(path.sep).join('/');
-    for (const digestPrefix of forbiddenDigestsInText(content)) {
-      hits.push(`${relativePath}: forbidden term (sha256 ${digestPrefix})`);
-    }
+    texts.push(fs.readFileSync(filePath, 'utf8'));
   }
   // Tracked filenames are scanned; untracked and ignored contents (.axis/, AGENTS.md) are not scanned.
   const lsFiles = runGit(['-C', ROOT, 'ls-files']);
   assert.equal(lsFiles.status, 0, 'git ls-files failed with exit ' + lsFiles.status);
   for (const name of lsFiles.stdout.split('\n').filter(Boolean)) {
-    for (const digestPrefix of forbiddenDigestsInText(name)) {
-      hits.push(`${name}: forbidden term in filename (sha256 ${digestPrefix})`);
-    }
+    texts.push(name);
   }
 
-  assert.equal(hits.length, 0, hits.join('\n'));
+  assert.deepEqual(await forbiddenDigestsInCorpus(texts), []);
 });
 
 test('forbidden scan detects a planted digest', () => {
@@ -386,6 +465,16 @@ test('forbidden scan detects a planted digest', () => {
   assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
   assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake z q z q line', [[3, planted]]), []);
+});
+
+test('forbidden scan parallel corpus matches synchronous scan', async () => {
+  const digests = [[3, sha256OfSubstring('zzz')], [3, sha256OfSubstring('qqq')]];
+  const filler = 'padding words only '.repeat(700);
+  const texts = ['fake zzz line', 'fake zz<strong>z</strong> line', 'fake zz z line', 'fake qq q line', 'clean line', filler];
+  const expected = [...new Set(texts.flatMap((text) => forbiddenDigestsInText(text, digests)))].sort();
+  assert.deepEqual(await forbiddenDigestsInCorpus(texts, digests), expected);
+  assert.deepEqual(await forbiddenDigestsInCorpus([], digests), []);
+  assert.deepEqual(await forbiddenDigestsInCorpus([texts[0]], digests), forbiddenDigestsInText(texts[0], digests));
 });
 
 test('gitignore re-ignores stray files in opened folders', () => {
