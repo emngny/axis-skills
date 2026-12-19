@@ -365,6 +365,8 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(skill.includes('for S work run no set-status command (brief stays LOCKED)'), 'ax-code: S fix-loop no-status pin missing');
   assert.ok(review.includes('For an S brief: run no set-status command'), 'ax-review: S fix-loop no-status pin missing');
   assert.ok(review.includes('S brief verification passes -> re-run review from step 2'), 'ax-review: S re-review pin missing');
+  assert.ok(review.includes('For pre-loop DONE: run no set-status command'), 'ax-review: pre-loop DONE no-status pin missing');
+  assert.ok(review.includes('Pre-loop DONE -> set-status nothing'), 'ax-review: pre-loop DONE fix-loop pin missing');
 });
 
 test('ax-code records baseline and caps fix attempts', () => {
@@ -865,7 +867,7 @@ const AXIS_TRANSITIONS = {
   PLANNED: ['DONE'],
   DRAFT: ['READY'],
   READY: ['IN_PROGRESS', 'DRAFT'],
-  IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DONE', 'DRAFT'],
+  IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'],
   READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'],
   DONE: ['IN_PROGRESS'],
 };
@@ -893,6 +895,7 @@ test('axis.mjs rejects illegal transitions before writing', () => {
     ['LOCKED', 'IN_PROGRESS'],
     ['READY', 'DONE'],
     ['PLANNED', 'READY'],
+    ['IN_PROGRESS', 'DONE'],
   ]) {
     const fixture = statusFixture(from);
     const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
@@ -910,6 +913,14 @@ test('axis.mjs illegal transition names legal targets', () => {
   const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': statusFixture('DRAFT') });
   assert.equal(result.status, 2);
   assert.ok(result.stderr.includes('legal targets: READY'), `stderr: ${result.stderr}`);
+});
+
+test('axis.mjs rejects direct IN_PROGRESS -> DONE', () => {
+  const fixture = statusFixture('IN_PROGRESS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('legal targets: READY_FOR_REVIEW, READY, DRAFT'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
 });
 
 test('axis.mjs unknown current status lists no legal targets', () => {
@@ -934,7 +945,8 @@ test('axis.mjs inserts marker-ready exactly once', () => {
   assert.equal(first.result.status, 0, first.result.stderr);
   assert.equal(first.files['plan.md'].split(marker).length - 1, 1);
   const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': first.files['plan.md'] });
-  assert.equal(second.result.status, 0, second.result.stderr);
+  assert.equal(second.result.status, 2, second.result.stderr);
+  assert.ok(second.result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${second.result.stderr}`);
   assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
 });
 
@@ -946,8 +958,35 @@ test('axis.mjs inserts marker-ready on a CRLF plan file', () => {
   assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS'), files['plan.md']);
   assert.equal(files['plan.md'].split(marker).length - 1, 1);
   const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': files['plan.md'] });
-  assert.equal(second.result.status, 0, second.result.stderr);
+  assert.equal(second.result.status, 2, second.result.stderr);
+  assert.ok(second.result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${second.result.stderr}`);
   assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+});
+
+test('axis.mjs rejects --marker-ready on READY -> READY', () => {
+  const fixture = statusFixture('READY');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+  assert.ok(!files['plan.md'].includes('Implementation started from'));
+});
+
+test('axis.mjs rejects --marker-ready on IN_PROGRESS -> READY_FOR_REVIEW', () => {
+  const fixture = statusFixture('IN_PROGRESS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY_FOR_REVIEW', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
+  assert.ok(!files['plan.md'].includes('Implementation started from'));
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS'), files['plan.md']);
+});
+
+test('axis.mjs rejects --marker-ready on markerless IN_PROGRESS same-status', () => {
+  const fixture = statusFixture('IN_PROGRESS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
 });
 
 test('axis.mjs rejects invalid target status', () => {

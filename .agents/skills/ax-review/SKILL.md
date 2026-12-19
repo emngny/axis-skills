@@ -127,15 +127,17 @@ Perform a high-signal code review of current changes against the selected plan a
    - Complete review -> ask via native question tool: *"Review complete. Next step?"*
    - Offer exactly `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review`; exactly one `(Recommended)`: CRITICAL/HIGH -> first; else any MEDIUM (incl. LOW) -> second; else LOW-only/clean -> `Finish review`.
    - Either fix option -> fix covered findings this session.
-   - For plan work: Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
+   - For plan work (except pre-loop DONE): Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
+   - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies); record nothing.
    - For an S brief: run no set-status command (brief stays LOCKED, no marker applies); record nothing.
    - Apply fixes; re-run every plan verification command.
    - S brief verification passes -> re-run review from step 2 same run/selected brief, reusing stored `review_scope` without re-asking the scope question; step 5 S PASSED branch applies.
    - All pass + pre-loop `READY_FOR_REVIEW` or `IN_PROGRESS` w/ marker -> `set-status` READY_FOR_REVIEW on plan.
    - Pre-loop `READY` -> `set-status` READY on plan; report that `/ax-code` is still required; loop never sets DONE.
-   - Pre-loop `DONE` -> `set-status` DONE on plan.
+   - Pre-loop DONE -> set-status nothing (plan stayed DONE throughout); skip re-review; report fixes applied, verification result, not re-reviewed, restored status unchanged DONE.
    - Other pre-loop status -> `set-status` recorded value on plan; missing -> leave `IN_PROGRESS`, report.
-   - For plan work: Verification fails -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
+   - For plan work (except pre-loop DONE): Verification fails -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
+   - Pre-loop DONE verification fails -> plan stays DONE, report failure, no re-review for DONE decision.
    - S brief verification fails -> brief stays LOCKED, report failure, no re-review for DONE decision.
    - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
    - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.

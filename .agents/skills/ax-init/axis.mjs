@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
-const TRANSITIONS = { LOCKED: ['PLANNED', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DONE', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'], DONE: ['IN_PROGRESS'] };
+const TRANSITIONS = { LOCKED: ['PLANNED', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'], DONE: ['IN_PROGRESS'] };
 const [cmd, ...args] = process.argv.slice(2);
 
 function fail(message, code) {
@@ -31,6 +31,9 @@ if (cmd === 'status') {
   const legal = TRANSITIONS[current[1]];
   if (status !== current[1] && !(legal && legal.includes(status))) {
     fail(`axis: illegal transition ${current[1]} -> ${status} for ${file}; legal targets: ${legal ? legal.join(', ') : 'none'}`, 2);
+  }
+  if (flags.includes('--marker-ready') && !(current[1] === 'READY' && status === 'IN_PROGRESS')) {
+    fail('axis: --marker-ready requires READY -> IN_PROGRESS', 2);
   }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !next.includes('**Implementation started from:** READY')) {
