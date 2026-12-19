@@ -356,10 +356,15 @@ test('Turkish and English guides exist', () => {
 
 test('ax-code resumes only a READY-origin implementation', () => {
   const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.match(skill, /A new implementation requires `\*\*Status:\*\* READY`/);
   assert.match(skill, /An explicitly selected resume requires `\*\*Status:\*\* IN_PROGRESS` and `\*\*Implementation started from:\*\* READY`/);
   assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
+  assert.ok(skill.includes('for S work print the selected brief path instead'), 'ax-code: S brief path handoff pin missing');
+  assert.ok(skill.includes('for S work run no set-status command (brief stays LOCKED)'), 'ax-code: S fix-loop no-status pin missing');
+  assert.ok(review.includes('For an S brief: run no set-status command'), 'ax-review: S fix-loop no-status pin missing');
+  assert.ok(review.includes('S brief verification passes -> re-run review from step 2'), 'ax-review: S re-review pin missing');
 });
 
 test('ax-code records baseline and caps fix attempts', () => {

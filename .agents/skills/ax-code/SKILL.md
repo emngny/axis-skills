@@ -96,8 +96,8 @@ Implement the selected plan exactly as specified, including unit tests and any p
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
    - Native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
    - Continue with ax-review in this chat -> load skill `ax-review` via `skill` tool, continue same chat; never ask user to re-run command.
-   - Start fresh chat & run ax-review -> tell user open new chat and run `ax-review` there, print the handoff block (bare `/ax-review` on its own line, then the reviewed plan's selected path on the next line), then end.
-   - Fix something first -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
-   - Then apply fix, re-run every verification command from step 3; all pass -> set `READY_FOR_REVIEW`, repeat handoff question from start.
-   - Loop may repeat any times with full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`.
+   - Start fresh chat & run ax-review -> tell user open new chat and run `ax-review` there, print the handoff block (bare `/ax-review` on its own line, then the reviewed plan's selected path on the next line; for S work print the selected brief path instead), then end.
+   - Fix something first -> for S work run no set-status command (brief stays LOCKED); for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
+   - Then apply fix, re-run every verification command from step 3; all pass -> for plan work set `READY_FOR_REVIEW`, for S work set nothing (brief stays LOCKED), repeat handoff question from start.
+   - Loop may repeat any times with full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`, S brief stays `LOCKED`.
    - Stop here -> end.

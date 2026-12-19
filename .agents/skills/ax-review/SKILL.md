@@ -127,22 +127,25 @@ Perform a high-signal code review of current changes against the selected plan a
    - Complete review -> ask via native question tool: *"Review complete. Next step?"*
    - Offer exactly `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review`; exactly one `(Recommended)`: CRITICAL/HIGH -> first; else any MEDIUM (incl. LOW) -> second; else LOW-only/clean -> `Finish review`.
    - Either fix option -> fix covered findings this session.
-   - Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
+   - For plan work: Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
+   - For an S brief: run no set-status command (brief stays LOCKED, no marker applies); record nothing.
    - Apply fixes; re-run every plan verification command.
+   - S brief verification passes -> re-run review from step 2 same run/selected brief, reusing stored `review_scope` without re-asking the scope question; step 5 S PASSED branch applies.
    - All pass + pre-loop `READY_FOR_REVIEW` or `IN_PROGRESS` w/ marker -> `set-status` READY_FOR_REVIEW on plan.
    - Pre-loop `READY` -> `set-status` READY on plan; report that `/ax-code` is still required; loop never sets DONE.
    - Pre-loop `DONE` -> `set-status` DONE on plan.
    - Other pre-loop status -> `set-status` recorded value on plan; missing -> leave `IN_PROGRESS`, report.
-   - Verification fails -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
+   - For plan work: Verification fails -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
+   - S brief verification fails -> brief stays LOCKED, report failure, no re-review for DONE decision.
    - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
    - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
    - Findings remain -> ask handoff again, then STOP.
-   - `Finish review` chosen + plan transitioned to `DONE` this review (prior `READY_FOR_REVIEW` AND resulting `DONE` after step 5: PASSED DONE or LOW-only Finish DONE):
+   - `Finish review` chosen + plan transitioned to `DONE` this review (prior `READY_FOR_REVIEW` AND resulting `DONE` after step 5: PASSED DONE or LOW-only Finish DONE; or S brief transitioned `LOCKED` -> `DONE` this review via the S PASSED branch):
      - Affected repo has committable in-scope changes -> ask via native question tool *"Plan is DONE. Commit changes?"* with exactly `Commit (Recommended)`, `Commit & Push`, `Do nothing`.
      - No committable change in any repo -> do not ask; end.
    - `Finish review` chosen without transition (plan not `DONE` after step 5: MEDIUM+ findings remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review where status already `DONE`) -> do not ask; end.
    - Brief rollup already applied in step 5; never set brief DONE here.
-   - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths.
+   - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths (S brief: brief Implementation Steps targets).
    - Plan artifact included only when `git -C <repo> ls-files --error-unmatch -- <plan-path>` exits 0.
    - `Commit` -> per affected repo with non-empty in-scope list; skip empty-list repo entirely (never `git commit --` without paths).
    - Run `git -C <repo> add -- <in-scope paths>` (untracked; staged, unstaged, untracked plan-scope files; plan artifact only when tracked).
