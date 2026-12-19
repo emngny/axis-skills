@@ -504,10 +504,10 @@ test('LICENSE is MIT', () => {
   assert.equal(license.split(/\r?\n/, 1)[0], 'MIT License');
 });
 
-test('README has Mermaid workflow block', () => {
+test('README references visual workflow SVG and file exists', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  const count = readme.split('```mermaid').length - 1;
-  assert.equal(count, 1, 'README: expected exactly one ```mermaid block');
+  assert.ok(readme.includes('assets/axis-workflow.svg'), 'README: missing reference to assets/axis-workflow.svg');
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'axis-workflow.svg')), 'assets/axis-workflow.svg: missing');
 });
 
 test('README heading order and npx commands are exact', () => {
