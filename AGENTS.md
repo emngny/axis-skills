@@ -12,7 +12,7 @@
 - `.gitignore` is an allowlist (`/*` plus negations): unlisted files stay untracked. `AGENTS.md` is tracked via `!/AGENTS.md` negation; `.axis/` is currently ignored; `docs/adr/*.md` is tracked via explicit negations. Add explicit `!` entries before expecting Git to track other new files.
 - Tests enforce exactly six skill dirs (`ax-code`, `ax-grill`, `ax-init`, `ax-plan`, `ax-resolve`, `ax-review`); adding a dir under `.agents/skills` fails.
 - Skill frontmatter: `---` first line, closes within 10 lines, `name` equals dir, non-empty `description`; `disable-model-invocation: true` only on `ax-init`.
-- Tests pin README heading order, one Mermaid block, exact `npx skills` install/update lines, MIT `LICENSE` first line, and EN/TR guide parity (both guides carry update commands; no "all skills"/"tüm skill'ler" claims).
+- Tests pin README heading order, exact `npx skills` install/update lines, MIT `LICENSE` first line, and EN/TR guide parity (both guides carry update commands; no "all skills"/"tüm skill'ler" claims).
 - Test scans skill files, `.gitignore`, `README.md`, `LICENSE`, both HTML guides, `docs/adr/*.md`, and itself for forbidden identifiers (digest-only, not enumerable). Keep personal/employer identifiers and local paths out of those files. `AGENTS.md` and `.axis/` not scanned; `docs/adr/*.md` scanned.
 - Some phrases in `ax-plan`, `ax-code`, `ax-review` SKILL.md asserted verbatim by tests; re-run tests after editing skills.
 - Keep the AXIS START/END markers intact and unique (never re-quote their literal HTML form); AXIS edits go only between them.
