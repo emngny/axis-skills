@@ -119,6 +119,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
+const TRANSITIONS = { LOCKED: ['PLANNED', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DONE', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'], DONE: ['IN_PROGRESS'] };
 const [cmd, ...args] = process.argv.slice(2);
 
 function fail(message, code) {
@@ -141,7 +142,12 @@ if (cmd === 'status') {
   if (!ALLOWED.has(status)) fail(`axis: invalid status: ${status}`, 2);
   if (!file || !fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
   const text = fs.readFileSync(file, 'utf8');
-  if (!/^\*\*Status:\*\* \S+/m.test(text)) fail(`axis: no Status line: ${file}`, 1);
+  const current = text.match(/^\*\*Status:\*\* (\S+)/m);
+  if (!current) fail(`axis: no Status line: ${file}`, 1);
+  const legal = TRANSITIONS[current[1]];
+  if (status !== current[1] && !(legal && legal.includes(status))) {
+    fail(`axis: illegal transition ${current[1]} -> ${status} for ${file}; legal targets: ${legal ? legal.join(', ') : 'none'}`, 2);
+  }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !next.includes('**Implementation started from:** READY')) {
     next = next.replace(/^(\*\*Status:\*\* \S+)$/m, '$1\n**Implementation started from:** READY');

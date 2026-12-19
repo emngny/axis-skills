@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,6 +107,33 @@ function runGit(args) {
   const result = spawnSync('git', args, { encoding: 'utf8' });
   assert.notEqual(result.status, null, 'git not found in PATH: cannot run git ' + args.join(' ') + ' (spawn error: ' + (result.error ? result.error.code : 'unknown') + ')');
   return result;
+}
+
+function axisScriptText() {
+  const lines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8').split(/\r?\n/);
+  const heading = lines.findIndex((line) => line.trim() === '### `.axis/axis.mjs`');
+  assert.ok(heading >= 0, 'ax-init: embedded axis.mjs heading missing');
+  const start = lines.findIndex((line, index) => index > heading && line.trim() === '```js');
+  assert.ok(start >= 0, 'ax-init: embedded axis.mjs opening fence missing');
+  const end = lines.findIndex((line, index) => index > start && line.trim() === '```');
+  assert.ok(end >= 0, 'ax-init: embedded axis.mjs closing fence missing');
+  return lines.slice(start + 1, end).join('\n');
+}
+
+function runAxis(args, files = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, axisScriptText(), 'utf8');
+    for (const [name, content] of Object.entries(files)) {
+      fs.writeFileSync(path.join(dir, name), content, 'utf8');
+    }
+    const result = spawnSync(process.execPath, [scriptPath, ...args], { cwd: dir, encoding: 'utf8' });
+    const after = Object.fromEntries(Object.keys(files).map((name) => [name, fs.readFileSync(path.join(dir, name), 'utf8')]));
+    return { result, files: after };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function findOversizedLines(content) {
@@ -709,4 +737,111 @@ test('ax-grill asks frontier rounds without a per-turn cap', () => {
     assert.ok(grill.includes(phrase), `ax-grill: missing "${phrase}"`);
   }
   assert.ok(!grill.includes('3-4 high-impact questions'), 'ax-grill: per-turn cap still present');
+});
+
+const AXIS_TRANSITIONS = {
+  LOCKED: ['PLANNED', 'DONE'],
+  PLANNED: ['DONE'],
+  DRAFT: ['READY'],
+  READY: ['IN_PROGRESS', 'DRAFT'],
+  IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DONE', 'DRAFT'],
+  READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'],
+  DONE: ['IN_PROGRESS'],
+};
+
+function statusFixture(status) {
+  return `# Fixture\n\n**Status:** ${status}\n`;
+}
+
+test('axis.mjs allows every contract transition', () => {
+  for (const [from, targets] of Object.entries(AXIS_TRANSITIONS)) {
+    for (const to of targets) {
+      const fixture = statusFixture(from);
+      const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
+      assert.equal(result.status, 0, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
+      assert.equal(result.stdout, `axis: plan.md -> ${to}\n`, `${from} -> ${to}: stdout`);
+      assert.ok(files['plan.md'].includes(`**Status:** ${to}`), `${from} -> ${to}: status line not updated`);
+    }
+  }
+});
+
+test('axis.mjs rejects illegal transitions before writing', () => {
+  for (const [from, to] of [
+    ['DRAFT', 'DONE'],
+    ['DONE', 'DRAFT'],
+    ['LOCKED', 'IN_PROGRESS'],
+    ['READY', 'DONE'],
+    ['PLANNED', 'READY'],
+  ]) {
+    const fixture = statusFixture(from);
+    const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
+    assert.equal(result.status, 2, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
+    assert.ok(
+      result.stderr.startsWith(`axis: illegal transition ${from} -> ${to} for `),
+      `${from} -> ${to}: stderr ${JSON.stringify(result.stderr)}`,
+    );
+    assert.ok(result.stderr.includes('; legal targets: '), `${from} -> ${to}: missing legal targets`);
+    assert.equal(files['plan.md'], fixture, `${from} -> ${to}: fixture changed`);
+  }
+});
+
+test('axis.mjs illegal transition names legal targets', () => {
+  const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': statusFixture('DRAFT') });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('legal targets: READY'), `stderr: ${result.stderr}`);
+});
+
+test('axis.mjs unknown current status lists no legal targets', () => {
+  const fixture = statusFixture('BOGUS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('axis: illegal transition BOGUS -> READY for '), `stderr: ${result.stderr}`);
+  assert.ok(result.stderr.includes('legal targets: none'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+
+test('axis.mjs same-status set is a no-op', () => {
+  const fixture = statusFixture('READY');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files['plan.md'], fixture);
+});
+
+test('axis.mjs inserts marker-ready exactly once', () => {
+  const marker = '**Implementation started from:** READY';
+  const first = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': statusFixture('READY') });
+  assert.equal(first.result.status, 0, first.result.stderr);
+  assert.equal(first.files['plan.md'].split(marker).length - 1, 1);
+  const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': first.files['plan.md'] });
+  assert.equal(second.result.status, 0, second.result.stderr);
+  assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+});
+
+test('axis.mjs rejects invalid target status', () => {
+  const { result } = runAxis(['set-status', 'plan.md', 'BOGUS'], { 'plan.md': statusFixture('READY') });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('axis: invalid status: BOGUS'), `stderr: ${result.stderr}`);
+});
+
+test('axis.mjs rejects missing file', () => {
+  const { result } = runAxis(['set-status', 'missing.md', 'DONE']);
+  assert.equal(result.status, 1);
+});
+
+test('axis.mjs status prints fixtures sorted by name', () => {
+  const { result } = runAxis(['status', '.'], {
+    'b.md': statusFixture('DONE'),
+    'a.md': statusFixture('READY'),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'a.md: READY\nb.md: DONE\n');
+});
+
+test('axis.mjs live copy matches embedded template', () => {
+  const livePath = path.join(ROOT, '.axis', 'axis.mjs');
+  if (!fs.existsSync(livePath)) return;
+  const normalize = (text) => text.replace(/\r\n?/g, '\n');
+  const live = normalize(fs.readFileSync(livePath, 'utf8'));
+  const embedded = normalize(axisScriptText());
+  assert.equal(live, embedded, '.axis/axis.mjs is stale vs ax-init embedded template');
 });
