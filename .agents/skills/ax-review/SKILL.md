@@ -48,6 +48,7 @@ Perform a high-signal code review of current changes against the selected plan a
 - NEVER comment on formatting, whitespace, lintable style.
 - NEVER modify code during review unless user explicitly chooses handoff fixes.
 - ALWAYS DELEGATE step 3 inspection — review itself, every change source in every affected repo — to subagent regardless of size; NEVER inspect inline as substitute, NEVER waive step 3.
+- Exception: S-brief fix-loop re-reviews (Step 6) run inline by the main agent; the devil's-advocate record rules below apply unchanged.
 - Subagent returns only concrete `file:line` findings + per-repo/source inspection record (result; failed check: exact command, exit status, error).
 - Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH.
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent.
@@ -92,7 +93,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Failed required Git command (ref/object verify, `merge-base`, committed comparison) -> repo incomplete; record repo/cmd/exit/error; never treat failed output as empty comparison.
    - Continue other repos/sources; no Git command optional; optional only when explicitly labeled optional with expected result.
    - Never claim `PASSED` while any affected repo/required check incomplete.
-3. **Inspect Every Change Source Separately** in every affected repo, delegated to subagent per Hard Gates (never inline):
+3. **Inspect Every Change Source Separately** in every affected repo, delegated to subagent per Hard Gates (never inline, except S-brief fix-loop re-reviews per the Hard Gates exception):
    - Committed: verified base-to-`HEAD` comparison above. Staged: `git diff --cached`. Unstaged tracked: `git diff`.
    - Untracked non-ignored: `git ls-files --others --exclude-standard`; read each listed file directly; entry directory/unreadable -> record repo/entry/error; repo incomplete; continue remaining entries/repos; entry not inspected; never stage/change Git state.
    - Every listed collection command required; nonzero exit = failed check, not empty source; record repo/cmd/exit/error; repo incomplete; continue other repos/sources; keep sources separate.
@@ -134,7 +135,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies); record nothing.
    - For an S brief: run no set-status command (brief stays LOCKED, no marker applies); record nothing.
    - Apply fixes; re-run every plan verification command.
-   - S brief verification passes -> re-run review from step 2 same run/selected brief, reusing stored `review_scope` without re-asking the scope question; step 5 S PASSED branch applies.
+   - S brief verification passes -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory) same run/selected brief, reusing stored `review_scope` without re-asking the scope question; step 5 S PASSED branch applies.
    - All pass + pre-loop `READY_FOR_REVIEW` or `IN_PROGRESS` w/ marker -> `set-status` READY_FOR_REVIEW on plan.
    - Pre-loop `READY` -> `set-status` READY on plan; report that `/ax-code` is still required; loop never sets DONE.
    - Pre-loop DONE -> set-status nothing (plan stayed DONE throughout); skip re-review; report fixes applied, verification result, not re-reviewed, restored status unchanged DONE.

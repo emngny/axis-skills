@@ -373,6 +373,9 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(skill.includes('for S work run no set-status command (brief stays LOCKED)'), 'ax-code: S fix-loop no-status pin missing');
   assert.ok(review.includes('For an S brief: run no set-status command'), 'ax-review: S fix-loop no-status pin missing');
   assert.ok(review.includes('S brief verification passes -> re-run review from step 2'), 'ax-review: S re-review pin missing');
+  assert.ok(review.includes('Exception: S-brief fix-loop re-reviews'), 'ax-review: S re-review delegation exception pin missing');
+  assert.ok(review.includes('inline by the main agent (no subagent; devil\'s-advocate record mandatory)'), 'ax-review: S re-review inline pin missing');
+  assert.ok(review.includes('(never inline, except S-brief fix-loop re-reviews per the Hard Gates exception)'), 'ax-review: Step 3 header exception pin missing');
   assert.ok(review.includes('For pre-loop DONE: run no set-status command'), 'ax-review: pre-loop DONE no-status pin missing');
   assert.ok(review.includes('Pre-loop DONE -> set-status nothing'), 'ax-review: pre-loop DONE fix-loop pin missing');
 });
