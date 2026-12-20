@@ -122,6 +122,8 @@ Perform a high-signal code review of current changes against the selected plan a
    - Other prior status (`READY`, `IN_PROGRESS`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.` instead.
    - Never set `DONE` on incomplete/failed review.
    - Review complete + only `LOW` + user chooses `Finish review` in step 6 -> `set-status` DONE on plan only if prior `READY_FOR_REVIEW`; else status unchanged, result-line rules above apply; report keeps LOW findings; `MEDIUM`+ never DONE.
+     - Under those same conditions (S exception to the else clause above), S brief prior `LOCKED` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE`.
+     - Then `archive <linked brief path>`; output `PASSED: Ready to ship.`
    - Scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, never `PASSED`; ask via native question tool to confirm repo scope or exact base.
 6. **Handoff:**
    - Stale context facts flagged -> ask via native question tool with exact proposed context.md diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
@@ -143,7 +145,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
    - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
    - Findings remain -> ask handoff again, then STOP.
-   - `Finish review` chosen + plan transitioned to `DONE` this review (prior `READY_FOR_REVIEW` AND resulting `DONE` after step 5: PASSED DONE or LOW-only Finish DONE; or S brief transitioned `LOCKED` -> `DONE` this review via the S PASSED branch):
+   - `Finish review` chosen + plan transitioned to `DONE` this review (prior `READY_FOR_REVIEW` AND resulting `DONE` after step 5: PASSED DONE or LOW-only Finish DONE; or S brief transitioned `LOCKED` -> `DONE` this review via the S PASSED branch or LOW-only Finish):
      - Affected repo has committable in-scope changes -> ask via native question tool *"Plan is DONE. Commit changes?"* with exactly `Commit (Recommended)`, `Commit & Push`, `Do nothing`.
      - No committable change in any repo -> do not ask; end.
    - `Finish review` chosen without transition (plan not `DONE` after step 5: MEDIUM+ findings remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review where status already `DONE`) -> do not ask; end.
