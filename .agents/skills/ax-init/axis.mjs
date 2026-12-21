@@ -58,11 +58,15 @@ if (cmd === 'status') {
   if (!givenMatch) fail(`axis: no Status line: ${file}`, 1);
   const workDir = path.dirname(file);
   const chain = [{ path: file, status: givenMatch[1], text: givenText }];
-  const seen = new Set([path.resolve(file)]);
+  const dedupeKey = (p) => {
+    const r = path.resolve(p);
+    return process.platform === 'win32' ? r.toLowerCase() : r;
+  };
+  const seen = new Set([dedupeKey(file)]);
   const add = (target) => {
-    const resolved = path.resolve(target);
-    if (seen.has(resolved)) return;
-    seen.add(resolved);
+    const key = dedupeKey(target);
+    if (seen.has(key)) return;
+    seen.add(key);
     if (!fs.existsSync(target)) fail(`axis: file not found: ${target}`, 1);
     const text = fs.readFileSync(target, 'utf8');
     const match = text.match(/^\*\*Status:\*\* (\S+)/m);
@@ -81,7 +85,11 @@ if (cmd === 'status') {
   if (briefMatch) {
     const briefPath = addLink(briefMatch[1]);
     const briefText = fs.readFileSync(briefPath, 'utf8');
-    for (const match of briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
+    const listed = [...briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)].map((m) => m[1]);
+    const givenName = process.platform === 'win32' ? path.basename(file).toLowerCase() : path.basename(file);
+    const listedNames = process.platform === 'win32' ? listed.map((l) => l.toLowerCase()) : listed;
+    if (!listedNames.includes(givenName)) fail(`axis: brief ${briefMatch[1]} does not list plan ${path.basename(file)}`, 2);
+    for (const link of listed) addLink(link);
   } else {
     for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
   }

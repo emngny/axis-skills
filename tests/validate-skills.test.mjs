@@ -1284,6 +1284,27 @@ test('axis.mjs archive moves DONE plan and brief', () => {
   });
 });
 
+test('axis.mjs archive -dry-run accepts case-variant plan name on Windows', () => {
+  if (process.platform !== 'win32') return;
+  const briefName = 'b.md';
+  const planName = 'stray.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'STRAY.md']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('would archive'), result.stdout);
+    const real = axis(['archive', 'STRAY.md']);
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', planName)));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', briefName)));
+    assert.ok(!fs.existsSync(path.join(dir, planName)));
+    assert.ok(!fs.existsSync(path.join(dir, briefName)));
+    const lines = real.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, real.stdout);
+  });
+});
+
 test('axis.mjs archive moves brief and every listed plan', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
   const firstPlan = '02-2026-12-19-demo-plan.md';
@@ -1563,6 +1584,96 @@ test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain with
     assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', briefName)), result.stdout);
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive refuses a given plan the brief does not list', () => {
+  const brief = archiveBrief(['other.md']);
+  const other = archivePlan('b.md');
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'other.md': other, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', 'stray.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('does not list'), result.stderr);
+    assert.ok(!result.stdout.includes('archived'), result.stdout);
+    assert.ok(!result.stdout.includes('would archive'), result.stdout);
+    for (const [name, content] of [['b.md', brief], ['other.md', other], ['stray.md', stray]]) {
+      assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), content, name);
+    }
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive --dry-run refuses a given plan the brief does not list', () => {
+  const brief = archiveBrief(['other.md']);
+  const other = archivePlan('b.md');
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'other.md': other, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'stray.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('does not list'), result.stderr);
+    assert.ok(!result.stdout.includes('would archive'), result.stdout);
+    for (const [name, content] of [['b.md', brief], ['other.md', other], ['stray.md', stray]]) {
+      assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), content, name);
+    }
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive accepts a given plan the brief lists', () => {
+  const brief = archiveBrief(['stray.md']);
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'stray.md': stray }, (dir, axis) => {
+    const dry = axis(['archive', '--dry-run', 'stray.md']);
+    assert.equal(dry.status, 0, dry.stderr);
+    const lines = dry.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, dry.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', 'stray.md')), dry.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', 'b.md')), dry.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, 'stray.md'), 'utf8'), stray);
+    assert.equal(fs.readFileSync(path.join(dir, 'b.md'), 'utf8'), brief);
+    const result = axis(['archive', 'stray.md']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', 'stray.md'), 'utf8'), stray);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', 'b.md'), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'stray.md')));
+    assert.ok(!fs.existsSync(path.join(dir, 'b.md')));
+  });
+});
+
+test('axis.mjs archive --dry-run of a brief archives its listed plans', () => {
+  const brief = archiveBrief(['other.md']);
+  const other = archivePlan('b.md');
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'other.md': other, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'b.md']);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', 'b.md')), result.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', 'other.md')), result.stdout);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+
+test('axis.mjs archive refuses a plan whose brief lists no plans', () => {
+  const brief = '# Brief\n\n**Status:** DONE\n';
+  const stray = archivePlan('z.md');
+  withAxisDir({ 'z.md': brief, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', 'stray.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('does not list'), result.stderr);
+    assert.ok(!result.stdout.includes('archived') && !result.stdout.includes('would archive'), result.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, 'z.md'), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'stray.md'), 'utf8'), stray);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    const dry = axis(['archive', '--dry-run', 'stray.md']);
+    assert.equal(dry.status, 2, dry.stderr);
+    assert.ok(dry.stderr.includes('does not list'), dry.stderr);
+    assert.ok(!dry.stdout.includes('archived') && !dry.stdout.includes('would archive'), dry.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, 'z.md'), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'stray.md'), 'utf8'), stray);
     assert.ok(!fs.existsSync(path.join(dir, 'archive')));
   });
 });
