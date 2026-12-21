@@ -203,19 +203,11 @@ function runGit(args) {
 }
 
 function runAxis(args, files = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    for (const [name, content] of Object.entries(files)) {
-      fs.writeFileSync(path.join(dir, name), content, 'utf8');
-    }
-    const result = spawnSync(process.execPath, [scriptPath, ...args], { cwd: dir, encoding: 'utf8' });
+  return withAxisDir(files, (dir, axis) => {
+    const result = axis(args);
     const after = Object.fromEntries(Object.keys(files).map((name) => [name, fs.readFileSync(path.join(dir, name), 'utf8')]));
     return { result, files: after };
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 }
 
 function findOversizedLines(content) {
@@ -1241,17 +1233,21 @@ test('axis.mjs lifecycle walks brief and plan to DONE', () => {
   assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
 });
 
-function withAxisDir(files, run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+function withAxisDir(files, run, opts = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
   try {
-    const scriptPath = path.join(dir, 'axis.mjs');
+    const scriptPath = path.join(root, 'axis.mjs');
     fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
     for (const [name, content] of Object.entries(files)) {
-      fs.writeFileSync(path.join(dir, name), content, 'utf8');
+      const target = path.join(root, name);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content, 'utf8');
     }
-    return run(dir, (args) => spawnSync(process.execPath, [scriptPath, ...args], { cwd: dir, encoding: 'utf8' }));
+    const cwd = opts.cwdSubdir ? path.join(root, opts.cwdSubdir) : root;
+    fs.mkdirSync(cwd, { recursive: true });
+    return run(cwd, (args) => spawnSync(process.execPath, [scriptPath, ...args], { cwd, encoding: 'utf8' }));
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true });
   }
 }
 
@@ -1381,15 +1377,8 @@ test('axis.mjs archive refuses an existing destination without moving anything',
   const brief = archiveBrief([planName]);
   const plan = archivePlan(briefName);
   const sentinel = '# Existing archived plan\n';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.mkdirSync(path.join(dir, 'archive'));
-    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
-    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
-    fs.writeFileSync(path.join(dir, 'archive', planName), sentinel, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [briefName]: brief, [planName]: plan, [path.join('archive', planName)]: sentinel }, (dir, axis) => {
+    const result = axis(['archive', planName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
     assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
@@ -1397,9 +1386,7 @@ test('axis.mjs archive refuses an existing destination without moving anything',
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
     assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), sentinel);
     assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test('axis.mjs archive collision names only the colliding plan', () => {
@@ -1410,16 +1397,8 @@ test('axis.mjs archive collision names only the colliding plan', () => {
   const first = archivePlan(briefName);
   const second = archivePlan(briefName);
   const sentinel = '# Existing archived second plan\n';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.mkdirSync(path.join(dir, 'archive'));
-    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
-    fs.writeFileSync(path.join(dir, firstPlan), first, 'utf8');
-    fs.writeFileSync(path.join(dir, secondPlan), second, 'utf8');
-    fs.writeFileSync(path.join(dir, 'archive', secondPlan), sentinel, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', firstPlan], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [briefName]: brief, [firstPlan]: first, [secondPlan]: second, [path.join('archive', secondPlan)]: sentinel }, (dir, axis) => {
+    const result = axis(['archive', firstPlan]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
     assert.ok(result.stderr.includes(path.join('archive', secondPlan)), result.stderr);
@@ -1429,9 +1408,7 @@ test('axis.mjs archive collision names only the colliding plan', () => {
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
     assert.equal(fs.readFileSync(path.join(dir, 'archive', secondPlan), 'utf8'), sentinel);
     assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [secondPlan]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test('axis.mjs archive refuses a parent-relative Brief link without moving anything', () => {
@@ -1440,23 +1417,14 @@ test('axis.mjs archive refuses a parent-relative Brief link without moving anyth
   const briefLink = '../' + outsideName;
   const plan = archivePlan(briefLink);
   const outside = '# Brief\n\n**Status:** DONE\n';
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const dir = path.join(base, 'work');
-    fs.mkdirSync(dir);
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
-    fs.writeFileSync(path.join(base, outsideName), outside, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [path.join('work', planName)]: plan, [outsideName]: outside }, (dir, axis) => {
+    const result = axis(['archive', planName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + briefLink), result.stderr);
     assert.ok(!fs.existsSync(path.join(dir, 'archive')));
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
-    assert.equal(fs.readFileSync(path.join(base, outsideName), 'utf8'), outside);
-  } finally {
-    fs.rmSync(base, { recursive: true, force: true });
-  }
+    assert.equal(fs.readFileSync(path.join(path.dirname(dir), outsideName), 'utf8'), outside);
+  }, { cwdSubdir: 'work' });
 });
 
 test('axis.mjs archive refuses a parent-relative Plan link without moving anything', () => {
@@ -1465,43 +1433,26 @@ test('axis.mjs archive refuses a parent-relative Plan link without moving anythi
   const planLink = '../' + outsideName;
   const brief = archiveBrief([planLink]);
   const outside = archivePlan('01-2026-12-19-outside-brief.md');
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const dir = path.join(base, 'work');
-    fs.mkdirSync(dir);
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
-    fs.writeFileSync(path.join(base, outsideName), outside, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', briefName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [path.join('work', briefName)]: brief, [outsideName]: outside }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
     assert.ok(!fs.existsSync(path.join(dir, 'archive')));
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
-    assert.equal(fs.readFileSync(path.join(base, outsideName), 'utf8'), outside);
-  } finally {
-    fs.rmSync(base, { recursive: true, force: true });
-  }
+    assert.equal(fs.readFileSync(path.join(path.dirname(dir), outsideName), 'utf8'), outside);
+  }, { cwdSubdir: 'work' });
 });
 
 test('axis.mjs archive refuses a bare dotdot Brief link without moving anything', () => {
   const planName = '02-2026-12-19-demo-plan.md';
   const plan = archivePlan('..');
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const dir = path.join(base, 'work');
-    fs.mkdirSync(dir);
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [path.join('work', planName)]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ..'), result.stderr);
     assert.ok(!fs.existsSync(path.join(dir, 'archive')));
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
-  } finally {
-    fs.rmSync(base, { recursive: true, force: true });
-  }
+  }, { cwdSubdir: 'work' });
 });
 
 test('axis.mjs archive refuses a backslash Plan link without moving anything', () => {
@@ -1510,23 +1461,14 @@ test('axis.mjs archive refuses a backslash Plan link without moving anything', (
   const planLink = '..\\' + outsideName;
   const brief = archiveBrief([planLink]);
   const outside = archivePlan('01-2026-12-19-outside-brief.md');
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const dir = path.join(base, 'work');
-    fs.mkdirSync(dir);
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
-    fs.writeFileSync(path.join(base, outsideName), outside, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', briefName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [path.join('work', briefName)]: brief, [outsideName]: outside }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
     assert.ok(!fs.existsSync(path.join(dir, 'archive')));
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
-    assert.equal(fs.readFileSync(path.join(base, outsideName), 'utf8'), outside);
-  } finally {
-    fs.rmSync(base, { recursive: true, force: true });
-  }
+    assert.equal(fs.readFileSync(path.join(path.dirname(dir), outsideName), 'utf8'), outside);
+  }, { cwdSubdir: 'work' });
 });
 
 test('axis.mjs archive refuses a brief whose listed plan is missing', () => {
@@ -1684,15 +1626,8 @@ test('axis.mjs archive --dry-run refuses an existing destination without moving 
   const brief = archiveBrief([planName]);
   const plan = archivePlan(briefName);
   const sentinel = '# Existing archived plan\n';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.mkdirSync(path.join(dir, 'archive'));
-    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
-    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
-    fs.writeFileSync(path.join(dir, 'archive', planName), sentinel, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', '--dry-run', planName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ [briefName]: brief, [planName]: plan, [path.join('archive', planName)]: sentinel }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', planName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
     assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
@@ -1700,9 +1635,7 @@ test('axis.mjs archive --dry-run refuses an existing destination without moving 
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
     assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), sentinel);
     assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test('axis.mjs archive --dry-run refuses a brief whose listed plan is missing', () => {
@@ -1730,22 +1663,15 @@ test('axis.mjs archive --dry-run without a path prints usage', () => {
 test('axis.mjs archive --dry-run refuses an already archived file', () => {
   const planName = '02-2026-12-19-demo-plan.md';
   const plan = '# Plan\n\n**Status:** DONE\n';
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.mkdirSync(path.join(dir, 'archive'));
-    fs.writeFileSync(path.join(dir, 'archive', planName), plan, 'utf8');
+  withAxisDir({ [path.join('archive', planName)]: plan }, (dir, axis) => {
     const archivedRel = path.join('archive', planName);
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', '--dry-run', archivedRel], { cwd: dir, encoding: 'utf8' });
+    const result = axis(['archive', '--dry-run', archivedRel]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
     assert.ok(result.stderr.includes(archivedRel), result.stderr);
     assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), plan);
     assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test('axis.mjs archive --dry-run refuses a parent-relative Plan link without creating archive', () => {
@@ -1842,22 +1768,14 @@ test('axis.mjs archive rolls back nothing when archive cannot be created', () =>
   const briefName = 'b.md';
   const brief = archiveBrief([planName]);
   const plan = archivePlan(briefName);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
-  try {
-    const scriptPath = path.join(dir, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
-    fs.writeFileSync(path.join(dir, 'archive'), 'not a directory\n', 'utf8');
-    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
-    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
-    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+  withAxisDir({ archive: 'not a directory\n', [planName]: plan, [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', planName]);
     assert.equal(result.status, 1, result.stderr);
     assert.ok(result.stderr.includes('archive failed'), result.stderr);
     assert.ok(result.stderr.includes('rolled back 0 file(s)'), result.stderr);
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test('axis.mjs live copy matches canonical file', () => {
