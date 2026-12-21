@@ -1297,6 +1297,19 @@ test('axis.mjs archive moves DONE plan and brief', () => {
   });
 });
 
+test('axis.mjs archive accepts self-referencing plan brief', () => {
+  const name = 'p.md';
+  const plan = '# Plan\n\n**Status:** DONE\n**Brief:** p.md\n**Plan:** p.md\n';
+  withAxisDir({ [name]: plan }, (dir, axis) => {
+    const result = axis(['archive', name]);
+    assert.equal(result.status, 0, result.stderr);
+    const archived = result.stdout.split(/\r?\n/).filter((line) => line.includes('axis: archived'));
+    assert.equal(archived.length, 1, result.stdout);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', name)));
+    assert.ok(!fs.existsSync(path.join(dir, name)));
+  });
+});
+
 test('axis.mjs archive -dry-run accepts case-variant plan name on Windows', () => {
   if (process.platform !== 'win32') return;
   const briefName = 'b.md';

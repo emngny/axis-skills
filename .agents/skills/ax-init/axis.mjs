@@ -59,23 +59,22 @@ if (cmd === 'status') {
   const seen = new Set([dedupeKey(file)]);
   const add = (target) => {
     const key = dedupeKey(target);
-    if (seen.has(key)) return;
+    if (seen.has(key)) return chain.find((e) => dedupeKey(e.path) === key).text;
     seen.add(key);
     const { text, status } = readStatus(target);
     chain.push({ path: target, status, text });
+    return text;
   };
   const addLink = (link) => {
     if (path.basename(link) !== link || link === '.' || link === '..' || link.includes('/') || link.includes('\\')) {
       fail(`axis: link must be a plain filename: ${link}`, 2);
     }
     const target = path.join(workDir, link);
-    add(target);
-    return target;
+    return add(target);
   };
   const briefMatch = givenText.match(/^\*\*Brief:\*\* (\S+)/m);
   if (briefMatch) {
-    const briefPath = addLink(briefMatch[1]);
-    const briefText = fs.readFileSync(briefPath, 'utf8');
+    const briefText = addLink(briefMatch[1]);
     const listed = [...briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)].map((m) => m[1]);
     if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefMatch[1]} does not list plan ${path.basename(file)}`, 2);
     for (const link of listed) addLink(link);
