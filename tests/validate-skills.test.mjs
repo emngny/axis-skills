@@ -1091,6 +1091,50 @@ test('axis.mjs marker-ready inserts CRLF separator when CRLF status line is last
   assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
 });
 
+test('axis.mjs marker-ready ignores standalone marker line before Status line', () => {
+  const fixture = '# P\n\n**Implementation started from:** READY\n\n**Status:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].match(/^\*\*Status:\*\* IN_PROGRESS[^\n]*\n\*\*Implementation started from:\*\* READY$/gm).length, 1);
+});
+
+test('axis.mjs marker-ready inserts adjacent marker when only blank-separated marker exists', () => {
+  const fixture = '# P\n\n**Status:** READY\n\n**Implementation started from:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = files['plan.md'].split('\n');
+  const statusIndex = lines.findIndex((l) => l.startsWith('**Status:**'));
+  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['plan.md']));
+  assert.equal(lines[statusIndex + 2], '');
+  assert.equal(lines[statusIndex + 3], '**Implementation started from:** READY');
+});
+
+test('axis.mjs marker-ready accepts adjacent marker with trailing tab and does not duplicate', () => {
+  const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY\t\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
+});
+
+test('axis.mjs marker-ready inserts exact marker before adjacent annotated marker', () => {
+  const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY (manual)\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = files['plan.md'].split('\n');
+  const statusIndex = lines.findIndex((l) => l.startsWith('**Status:**'));
+  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
+  assert.ok(files['plan.md'].includes('**Implementation started from:** READY (manual)'), JSON.stringify(files['plan.md']));
+});
+
+test('axis.mjs marker-ready accepts adjacent CR-only marker and does not duplicate', () => {
+  const fixture = '# P\r\r**Status:** READY\r**Implementation started from:** READY\r';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
+});
+
 test('axis.mjs rejects --marker-ready on READY -> READY', () => {
   const fixture = statusFixture('READY');
   const { result, files } = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready'], { 'plan.md': fixture });

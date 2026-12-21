@@ -10,6 +10,7 @@ function fail(message, code) {
   console.error(message);
   process.exit(code);
 }
+function hasProvenanceMarker(text) { const lines = text.split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\* \S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
 
 if (cmd === 'status') {
   const dir = args[0];
@@ -36,11 +37,11 @@ if (cmd === 'status') {
     fail('axis: --marker-ready requires READY -> IN_PROGRESS', 2);
   }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
-  if (flags.includes('--marker-ready') && !/^\*\*Implementation started from:\*\* READY[ \t]*\r?$/m.test(next)) {
+  if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     const crlf = next.includes('\r\n');
     next = next.replace(/^(\*\*Status:\*\* \S+[^\r\n]*)(\r?)$/m, (_, line, eol) => `${line}${eol}${eol ? '\n' : (crlf ? '\r\n' : '\n')}**Implementation started from:** READY${eol}`);
   }
-  if (flags.includes('--marker-ready') && !/^\*\*Implementation started from:\*\* READY[ \t]*\r?$/m.test(next)) {
+  if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     fail('axis: --marker-ready marker was not inserted', 2);
   }
   fs.writeFileSync(file, next, 'utf8');
