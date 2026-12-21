@@ -1047,6 +1047,50 @@ test('axis.mjs inserts marker-ready on a CRLF plan file', () => {
   assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
 });
 
+test('axis.mjs marker-ready preserves LF trailing text and inserts marker once', () => {
+  const marker = '**Implementation started from:** READY';
+  const fixture = '# P\n\n**Status:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+
+test('axis.mjs marker-ready preserves CRLF trailing text without bare LF', () => {
+  const marker = '**Implementation started from:** READY';
+  const crlfFixture = '# Fixture\r\n\r\n**Status:** READY (approved)\r\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS (approved)\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+
+test('axis.mjs marker-ready inserts standalone marker when body quotes marker phrase', () => {
+  const fixture = '# P\n\nBody quotes **Implementation started from:** READY mid-sentence.\n\n**Status:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
+});
+
+test('axis.mjs marker-ready accepts pre-existing marker line with trailing space and does not duplicate', () => {
+  const marker = '**Implementation started from:** READY';
+  const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+
+test('axis.mjs marker-ready inserts CRLF separator when CRLF status line is last line without terminator', () => {
+  const fixture = '# Fixture\r\n\r\n**Status:** READY';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY'), JSON.stringify(files['plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
+});
+
 test('axis.mjs rejects --marker-ready on READY -> READY', () => {
   const fixture = statusFixture('READY');
   const { result, files } = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready'], { 'plan.md': fixture });

@@ -36,8 +36,12 @@ if (cmd === 'status') {
     fail('axis: --marker-ready requires READY -> IN_PROGRESS', 2);
   }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
-  if (flags.includes('--marker-ready') && !next.includes('**Implementation started from:** READY')) {
-    next = next.replace(/^(\*\*Status:\*\* \S+)(\r?)$/m, '$1$2\n**Implementation started from:** READY$2');
+  if (flags.includes('--marker-ready') && !/^\*\*Implementation started from:\*\* READY[ \t]*\r?$/m.test(next)) {
+    const crlf = next.includes('\r\n');
+    next = next.replace(/^(\*\*Status:\*\* \S+[^\r\n]*)(\r?)$/m, (_, line, eol) => `${line}${eol}${eol ? '\n' : (crlf ? '\r\n' : '\n')}**Implementation started from:** READY${eol}`);
+  }
+  if (flags.includes('--marker-ready') && !/^\*\*Implementation started from:\*\* READY[ \t]*\r?$/m.test(next)) {
+    fail('axis: --marker-ready marker was not inserted', 2);
   }
   fs.writeFileSync(file, next, 'utf8');
   console.log(`axis: ${file} -> ${status}`);
