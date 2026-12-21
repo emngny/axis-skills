@@ -88,26 +88,23 @@ if (cmd === 'status') {
     }
   }
   const destDir = path.join(workDir, 'archive');
+  for (const entry of chain) entry.dest = path.join(destDir, path.basename(entry.path));
   const collisions = chain
-    .map((entry) => path.join(destDir, path.basename(entry.path)))
+    .map((entry) => entry.dest)
     .filter((dest) => fs.existsSync(dest));
   if (collisions.length) fail(`axis: archive destination exists: ${collisions.join(', ')}`, 2);
   if (dryRun) {
     for (const entry of chain) {
-      const src = path.join(workDir, path.basename(entry.path));
-      const dest = path.join(destDir, path.basename(entry.path));
-      console.log(`axis: would archive ${src} -> ${dest}`);
+      console.log(`axis: would archive ${entry.path} -> ${entry.dest}`);
     }
   } else {
     const moved = [];
     try {
       fs.mkdirSync(destDir, { recursive: true });
       for (const entry of chain) {
-        const src = path.join(workDir, path.basename(entry.path));
-        const dest = path.join(destDir, path.basename(entry.path));
-        fs.renameSync(src, dest);
-        moved.push([src, dest]);
-        console.log(`axis: archived ${src} -> ${dest}`);
+        fs.renameSync(entry.path, entry.dest);
+        moved.push([entry.path, entry.dest]);
+        console.log(`axis: archived ${entry.path} -> ${entry.dest}`);
       }
     } catch (err) {
       const left = [];
