@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1786,6 +1786,78 @@ test('axis.mjs archive --dry-run on a DONE brief reports brief then plan', () =>
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
     assert.ok(!fs.existsSync(path.join(dir, 'archive')));
   });
+});
+
+test('axis.mjs archive rolls back moved files when a later rename fails', async () => {
+  if (process.platform !== 'win32') return;
+  const planName = 'plan.md';
+  const briefName = 'b.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  let child;
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    const lockPath = path.join(dir, 'lock.ps1');
+    fs.writeFileSync(lockPath, [
+      'param([string]$Target, [string]$Ready)',
+      "$s = [System.IO.FileStream]::new($Target, 'Open', 'Read', 'Read')",
+      "Set-Content -Path $Ready -Value 'ready'",
+      'Start-Sleep -Seconds 60',
+      '$s.Close()',
+    ].join('\n'), 'utf8');
+    const ready = path.join(dir, 'ready.txt');
+    child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', lockPath, path.join(dir, briefName), ready], { stdio: 'ignore' });
+    for (let i = 0; i < 100 && !fs.existsSync(ready); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(fs.existsSync(ready), 'helper did not signal ready in time');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('archive failed'), result.stderr);
+    assert.ok(result.stderr.includes('rolled back 1 file(s)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), []);
+  } finally {
+    if (child) {
+      child.kill();
+      await new Promise((r) => { if (child.exitCode !== null) r(); else child.once('exit', r); });
+    }
+    let removed = false;
+    for (let i = 0; i < 5 && !removed; i++) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+        removed = !fs.existsSync(dir);
+      } catch {}
+      if (!removed && i < 4) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(removed || !fs.existsSync(dir), `temp dir still present: ${dir}`);
+  }
+});
+
+test('axis.mjs archive rolls back nothing when archive cannot be created', () => {
+  const planName = 'plan.md';
+  const briefName = 'b.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'archive'), 'not a directory\n', 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('archive failed'), result.stderr);
+    assert.ok(result.stderr.includes('rolled back 0 file(s)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('axis.mjs live copy matches canonical file', () => {

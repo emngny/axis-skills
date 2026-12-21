@@ -111,12 +111,27 @@ if (cmd === 'status') {
       console.log(`axis: would archive ${src} -> ${dest}`);
     }
   } else {
-    fs.mkdirSync(destDir, { recursive: true });
-    for (const entry of chain) {
-      const src = path.join(workDir, path.basename(entry.path));
-      const dest = path.join(destDir, path.basename(entry.path));
-      fs.renameSync(src, dest);
-      console.log(`axis: archived ${src} -> ${dest}`);
+    const moved = [];
+    try {
+      fs.mkdirSync(destDir, { recursive: true });
+      for (const entry of chain) {
+        const src = path.join(workDir, path.basename(entry.path));
+        const dest = path.join(destDir, path.basename(entry.path));
+        fs.renameSync(src, dest);
+        moved.push([src, dest]);
+        console.log(`axis: archived ${src} -> ${dest}`);
+      }
+    } catch (err) {
+      const left = [];
+      for (const [src, dest] of [...moved].reverse()) {
+        try {
+          fs.renameSync(dest, src);
+        } catch {
+          left.push(dest);
+        }
+      }
+      if (left.length) fail(`axis: archive failed (${err.message}); rolled back ${moved.length - left.length} file(s); left in archive: ${left.join(', ')}`, 1);
+      else fail(`axis: archive failed (${err.message}); rolled back ${moved.length} file(s)`, 1);
     }
   }
 } else {
