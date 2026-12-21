@@ -1564,6 +1564,18 @@ test('axis.mjs archive refuses a given plan the brief does not list', () => {
   });
 });
 
+test('axis.mjs archive refuses given plan listed with non-plain entry', () => {
+  const briefName = 'b.md';
+  const brief = archiveBrief(['./plan.md']);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, 'plan.md': plan }, (dir, axis) => {
+    const result = axis(['archive', 'plan.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: link must be a plain filename:'), result.stderr);
+    assert.ok(!result.stdout.includes('archived'), result.stdout);
+  });
+});
+
 test('axis.mjs archive --dry-run refuses a given plan the brief does not list', () => {
   const brief = archiveBrief(['other.md']);
   const other = archivePlan('b.md');

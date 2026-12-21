@@ -77,9 +77,7 @@ if (cmd === 'status') {
     const briefPath = addLink(briefMatch[1]);
     const briefText = fs.readFileSync(briefPath, 'utf8');
     const listed = [...briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)].map((m) => m[1]);
-    const givenName = process.platform === 'win32' ? path.basename(file).toLowerCase() : path.basename(file);
-    const listedNames = process.platform === 'win32' ? listed.map((l) => l.toLowerCase()) : listed;
-    if (!listedNames.includes(givenName)) fail(`axis: brief ${briefMatch[1]} does not list plan ${path.basename(file)}`, 2);
+    if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefMatch[1]} does not list plan ${path.basename(file)}`, 2);
     for (const link of listed) addLink(link);
   } else {
     for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
