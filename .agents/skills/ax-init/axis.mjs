@@ -11,6 +11,7 @@ function fail(message, code) {
   process.exit(code);
 }
 function hasProvenanceMarker(text) { const lines = text.split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\* \S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>';
 
 if (cmd === 'status') {
   const dir = args[0];
@@ -24,6 +25,7 @@ if (cmd === 'status') {
   }
 } else if (cmd === 'set-status') {
   const [file, status, ...flags] = args;
+  if (flags.some((f) => f !== '--marker-ready')) fail(USAGE, 2);
   if (!ALLOWED.has(status)) fail(`axis: invalid status: ${status}`, 2);
   if (!file || !fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
   const text = fs.readFileSync(file, 'utf8');
@@ -49,8 +51,7 @@ if (cmd === 'status') {
 } else if (cmd === 'archive') {
   const dryRun = args[0] === '--dry-run';
   const file = dryRun ? args[1] : args[0];
-  const usage = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>';
-  if (!file) fail(usage, 2);
+  if (!file) fail(USAGE, 2);
   if (!fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
   const givenText = fs.readFileSync(file, 'utf8');
   const givenMatch = givenText.match(/^\*\*Status:\*\* (\S+)/m);
@@ -111,5 +112,5 @@ if (cmd === 'status') {
     }
   }
 } else {
-  fail('axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>', 2);
+  fail(USAGE, 2);
 }

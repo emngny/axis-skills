@@ -1135,6 +1135,40 @@ test('axis.mjs marker-ready accepts adjacent CR-only marker and does not duplica
   assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
 });
 
+test('axis.mjs rejects unknown --marker_ready flag with usage and leaves file unchanged', () => {
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker_ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+
+test('axis.mjs rejects unknown flag beside --marker-ready with usage and leaves file unchanged', () => {
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready', '--bogus'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+
+test('axis.mjs accepts duplicate --marker-ready flag with exactly one adjacent marker', () => {
+  const marker = '**Implementation started from:** READY';
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+
+test('axis.mjs rejects unknown flag before invalid status with usage', () => {
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'BOGUS', '--bogus'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
+  assert.ok(!result.stderr.includes('axis: invalid status'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+
 test('axis.mjs rejects --marker-ready on READY -> READY', () => {
   const fixture = statusFixture('READY');
   const { result, files } = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready'], { 'plan.md': fixture });
