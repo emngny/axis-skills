@@ -1196,6 +1196,13 @@ test('axis.mjs rejects invalid target status', () => {
 test('axis.mjs rejects missing file', () => {
   const { result } = runAxis(['set-status', 'missing.md', 'DONE']);
   assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+});
+
+test('axis.mjs rejects set-status on Status-less file', () => {
+  const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': '# P\n\nNo status here.\n' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(result.stderr.includes('axis: no Status line:'), `stderr: ${result.stderr}`);
 });
 
 test('axis.mjs status prints fixtures sorted by name', () => {
@@ -1205,6 +1212,16 @@ test('axis.mjs status prints fixtures sorted by name', () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'a.md: READY\nb.md: DONE\n');
+});
+
+test('axis.mjs status skips files without Status line', () => {
+  const { result } = runAxis(['status', '.'], {
+    'a.md': statusFixture('DONE'),
+    'b.md': '# B\n\nNo status here.\n',
+    'c.md': statusFixture('READY'),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'a.md: DONE\nc.md: READY\n');
 });
 
 test('axis.mjs lifecycle walks brief and plan to DONE', () => {

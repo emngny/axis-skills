@@ -12,6 +12,7 @@ function fail(message, code) {
 }
 function hasProvenanceMarker(text) { const lines = text.split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\* \S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>';
+function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.match(/^\*\*Status:\*\* (\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? match[1] : null }; }
 
 if (cmd === 'status') {
   const dir = args[0];
@@ -19,23 +20,19 @@ if (cmd === 'status') {
     fail(`axis: work dir not found: ${dir}`, 1);
   }
   for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.md')).sort()) {
-    const text = fs.readFileSync(path.join(dir, name), 'utf8');
-    const match = text.match(/^\*\*Status:\*\* (\S+)/m);
-    if (match) console.log(`${name}: ${match[1]}`);
+    const { status } = readStatus(path.join(dir, name), false);
+    if (status) console.log(`${name}: ${status}`);
   }
 } else if (cmd === 'set-status') {
   const [file, status, ...flags] = args;
   if (flags.some((f) => f !== '--marker-ready')) fail(USAGE, 2);
   if (!ALLOWED.has(status)) fail(`axis: invalid status: ${status}`, 2);
-  if (!file || !fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
-  const text = fs.readFileSync(file, 'utf8');
-  const current = text.match(/^\*\*Status:\*\* (\S+)/m);
-  if (!current) fail(`axis: no Status line: ${file}`, 1);
-  const legal = TRANSITIONS[current[1]];
-  if (status !== current[1] && !(legal && legal.includes(status))) {
-    fail(`axis: illegal transition ${current[1]} -> ${status} for ${file}; legal targets: ${legal ? legal.join(', ') : 'none'}`, 2);
+  const { text, status: currentStatus } = readStatus(file);
+  const legal = TRANSITIONS[currentStatus];
+  if (status !== currentStatus && !(legal && legal.includes(status))) {
+    fail(`axis: illegal transition ${currentStatus} -> ${status} for ${file}; legal targets: ${legal ? legal.join(', ') : 'none'}`, 2);
   }
-  if (flags.includes('--marker-ready') && !(current[1] === 'READY' && status === 'IN_PROGRESS')) {
+  if (flags.includes('--marker-ready') && !(currentStatus === 'READY' && status === 'IN_PROGRESS')) {
     fail('axis: --marker-ready requires READY -> IN_PROGRESS', 2);
   }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
@@ -52,12 +49,9 @@ if (cmd === 'status') {
   const dryRun = args[0] === '--dry-run';
   const file = dryRun ? args[1] : args[0];
   if (!file) fail(USAGE, 2);
-  if (!fs.existsSync(file)) fail(`axis: file not found: ${file}`, 1);
-  const givenText = fs.readFileSync(file, 'utf8');
-  const givenMatch = givenText.match(/^\*\*Status:\*\* (\S+)/m);
-  if (!givenMatch) fail(`axis: no Status line: ${file}`, 1);
+  const { text: givenText, status: givenStatus } = readStatus(file);
   const workDir = path.dirname(file);
-  const chain = [{ path: file, status: givenMatch[1], text: givenText }];
+  const chain = [{ path: file, status: givenStatus, text: givenText }];
   const dedupeKey = (p) => {
     const r = path.resolve(p);
     return process.platform === 'win32' ? r.toLowerCase() : r;
@@ -67,11 +61,8 @@ if (cmd === 'status') {
     const key = dedupeKey(target);
     if (seen.has(key)) return;
     seen.add(key);
-    if (!fs.existsSync(target)) fail(`axis: file not found: ${target}`, 1);
-    const text = fs.readFileSync(target, 'utf8');
-    const match = text.match(/^\*\*Status:\*\* (\S+)/m);
-    if (!match) fail(`axis: no Status line: ${target}`, 1);
-    chain.push({ path: target, status: match[1], text });
+    const { text, status } = readStatus(target);
+    chain.push({ path: target, status, text });
   };
   const addLink = (link) => {
     if (path.basename(link) !== link || link === '.' || link === '..' || link.includes('/') || link.includes('\\')) {
