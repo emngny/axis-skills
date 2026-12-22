@@ -2112,3 +2112,32 @@ test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
   assert.ok(handoff.includes('Depends-On` order'), 'ax-plan: split handoff must list Depends-On order');
   assert.ok(handoff.includes('<first_sub_plan_path>'), 'ax-plan: split handoff must target <first_sub_plan_path>');
 });
+
+test('axis.mjs accepts flexible whitespace and single backticks on Status line', () => {
+  const { result: st, files: stFiles } = runAxis(['status', '.'], {
+    'a.md': '**Status:**  READY\n',
+    'b.md': '**Status:**\tDRAFT\n',
+    'c.md': '**Status:** `READY`\n',
+  });
+  assert.equal(st.status, 0, st.stderr);
+  assert.equal(st.stdout.trim(), 'a.md: READY\nb.md: DRAFT\nc.md: READY');
+  assert.equal(stFiles['c.md'], '**Status:** `READY`\n');
+
+  for (const line of ['**Status:**  READY\n', '**Status:**\tREADY\n', '**Status:** `READY`\n']) {
+    const { result, files } = runAxis(['set-status', 'p.md', 'IN_PROGRESS', '--marker-ready'], { 'p.md': line });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(files['p.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+  }
+
+  const { result: bad } = runAxis(['set-status', 'p.md', 'IN_PROGRESS'], { 'p.md': '**Status:** `READY\n' });
+  assert.equal(bad.status, 2);
+  assert.ok(bad.stderr.includes('illegal transition `READY -> IN_PROGRESS'));
+
+  const { result: arch } = runAxis(['archive', '--dry-run', 'b.md'], {
+    'b.md': '**Status:**  `DONE`\n**Plan:** p.md\n',
+    'p.md': '**Status:**\t`DONE`\n**Brief:** b.md\n',
+  });
+  assert.equal(arch.status, 0, arch.stderr);
+  assert.ok(arch.stdout.includes('would archive b.md'));
+  assert.ok(arch.stdout.includes('would archive p.md'));
+});
