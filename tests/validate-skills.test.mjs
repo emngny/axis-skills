@@ -1886,3 +1886,18 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(!/\bVERSION\b/.test(script), 'ax-init/axis.mjs: must not define VERSION constant');
   assert.ok(!script.includes('--version'), 'ax-init/axis.mjs: must not add --version flag');
 });
+
+test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside plans', () => {
+  const filterPhrase = 'Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines)';
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes(filterPhrase), 'ax-code: eligible LOCKED S-brief filter missing');
+  assert.ok(code.includes('same candidate pool as READY plans'), 'ax-code: combined pool wording missing');
+  assert.ok(code.includes('Zero READY plans or eligible LOCKED S briefs'), 'ax-code: zero-candidate wording missing');
+  assert.ok(code.includes('S brief selected (explicitly or auto-discovered eligible LOCKED S brief) -> proceed to S execution below.'), 'ax-code: Hard Gate S-brief wording missing');
+  assert.ok(code.includes('S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.'), 'ax-code: explicit-selection sentence must stay intact');
+
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes(filterPhrase), 'ax-review: eligible LOCKED S-brief filter missing');
+  assert.ok(review.includes('same candidate pool as READY_FOR_REVIEW plans'), 'ax-review: combined pool wording missing');
+  assert.ok(review.includes('Zero reviewable plans or eligible LOCKED S briefs'), 'ax-review: zero-candidate wording missing');
+});

@@ -34,12 +34,13 @@ Perform a high-signal code review of current changes against the selected plan a
 - Resolve selected plan only when explicitly selected for this job and inside resolved `<work_dir>`.
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`); offer only `**Status:** READY_FOR_REVIEW` (`READY`/`IN_PROGRESS`/`DONE` skipped unless explicitly selected).
+- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY_FOR_REVIEW plans.
 - Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
 - Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
 - Question canceled -> stop: no candidate, not absent, modify no files.
-- Zero reviewable plans but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
+- Zero reviewable plans or eligible LOCKED S briefs, but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
 - Selecting non-reviewable plan -> same mapping, stop, no review.
-- Zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
+- Zero reviewable plans or eligible LOCKED S briefs and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
 - Explicit LOCKED S brief with Implementation Steps reviewable; invalid selection -> stop, report exact path.
 - Selected plan path used for all scope/handoff; linked brief read in full for step 4 Acceptance Criteria audit (plan primary scope).
 - Never rename/delete artifacts.

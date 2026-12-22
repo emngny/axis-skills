@@ -35,17 +35,18 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
 - Offered only when linked brief `**Status:** PLANNED`, one `**Plan:**` line resolves filename-only to plan identity, and plan `**Status:** READY`; `IN_PROGRESS` offered only when explicitly selected to resume; `READY_FOR_REVIEW`/`DONE` never offered.
+- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY plans.
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
-- READY candidates also exist -> print this listing first, then READY selection proceeds under rules below; never silently skip markerless plans.
+- READY plans or eligible LOCKED S briefs also exist -> print this listing first, then combined-pool selection proceeds under rules below; never silently skip markerless plans.
 - Auto-select one candidate; multiple -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
 - Question canceled -> stop: no candidate selected, do not treat candidates absent, modify no files.
-- Zero READY candidates + any `IN_PROGRESS` plan lacking `**Implementation started from:** READY` -> list every exact path, stop for manual recovery before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
-- Zero READY candidates + exactly one `IN_PROGRESS` plan with `**Implementation started from:** READY` in `<work_dir>` -> print plain text: `Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.`
+- Zero READY plans or eligible LOCKED S briefs + any `IN_PROGRESS` plan lacking `**Implementation started from:** READY` -> list every exact path, stop for manual recovery before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
+- Zero READY plans or eligible LOCKED S briefs + exactly one `IN_PROGRESS` plan with `**Implementation started from:** READY` in `<work_dir>` -> print plain text: `Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.`
 - Two or more such plans -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
 - Do not change status in either case.
-- No plan candidates -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
+- Zero READY plans or eligible LOCKED S briefs and no plan candidates -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
 - S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.
 - Resolve plan brief from `**Brief:**` metadata: filename-only inside `<work_dir>` root; resolved path must exist inside `<work_dir>`, matching date and sibling topic (equal or `<brief-topic>-` prefix) when both dated.
 - Brief file not found -> stop, no listing fallback.
@@ -55,7 +56,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
 ## Hard Gates
 - Apply `Artifact Identity`, then check gates in order:
   - Matched brief missing -> stop, direct user to `/ax-grill`.
-  - S brief explicitly selected (gate phrase in Artifact Identity) -> proceed to S execution below.
+  - S brief selected (explicitly or auto-discovered eligible LOCKED S brief) -> proceed to S execution below.
   - No plan exists -> stop, direct user to `/ax-plan`.
   - A new implementation requires `**Status:** READY`.
   - An explicitly selected resume requires `**Status:** IN_PROGRESS` and `**Implementation started from:** READY`.
