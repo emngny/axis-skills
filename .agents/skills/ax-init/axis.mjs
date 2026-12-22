@@ -73,6 +73,7 @@ if (cmd === 'status') {
     chain.push({ path: target, status, text });
     return text;
   };
+  const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
   const addLink = (link) => {
     if (path.basename(link) !== link || link === '.' || link === '..' || link.includes('/') || link.includes('\\')) {
       fail(`axis: link must be a plain filename: ${link}`, 2);
@@ -82,12 +83,13 @@ if (cmd === 'status') {
   };
   const briefMatch = givenText.match(/^\*\*Brief:\*\* (\S+)/m);
   if (briefMatch) {
-    const briefText = addLink(briefMatch[1]);
-    const listed = [...briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)].map((m) => m[1]);
-    if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefMatch[1]} does not list plan ${path.basename(file)}`, 2);
+    const briefName = stripBackticks(briefMatch[1]);
+    const briefText = addLink(briefName);
+    const listed = [...briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)].map((m) => stripBackticks(m[1]));
+    if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefName} does not list plan ${path.basename(file)}`, 2);
     for (const link of listed) addLink(link);
   } else {
-    for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(match[1]);
+    for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(stripBackticks(match[1]));
   }
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
   if (!dryRun) {

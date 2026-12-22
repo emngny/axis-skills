@@ -1980,3 +1980,55 @@ test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent m
   assert.ok(code.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`'));
   assert.ok(code.includes('set-status <plan path> READY --clear-marker'));
 });
+
+test('axis.mjs archive unwraps single matching backtick pair while keeping guards', () => {
+  withAxisDir({
+    'b.md': '**Status:** DONE\n**Plan:** `p.md`\n',
+    'p.md': '**Status:** DONE\n**Brief:** `b.md`\n',
+  }, (dir, axis) => {
+    const dry = axis(['archive', '--dry-run', 'p.md']);
+    assert.equal(dry.status, 0, dry.stderr);
+    const res = axis(['archive', 'p.md']);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'b.md')));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'p.md')));
+  });
+
+  withAxisDir({
+    'b.md': '**Status:** DONE\n**Plan:** `p.md`\n',
+    'p.md': '**Status:** DONE\n**Brief:** `b.md`\n',
+  }, (dir, axis) => {
+    const res = axis(['archive', 'b.md']);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'b.md')));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'p.md')));
+  });
+
+  const doubleBt = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** p.md\n',
+    'p.md': '**Status:** DONE\n**Brief:** ``b.md``\n',
+  });
+  assert.equal(doubleBt.result.status, 1);
+  assert.ok(doubleBt.result.stderr.includes('file not found:'), doubleBt.result.stderr);
+
+  const emptyBt = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** p.md\n',
+    'p.md': '**Status:** DONE\n**Brief:** ``\n',
+  });
+  assert.equal(emptyBt.result.status, 1);
+  assert.ok(emptyBt.result.stderr.includes('file not found:'), emptyBt.result.stderr);
+
+  const traversal = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** p.md\n**Plan:** `../evil.md`\n',
+    'p.md': '**Status:** DONE\n**Brief:** `b.md`\n',
+  });
+  assert.equal(traversal.result.status, 2);
+  assert.ok(traversal.result.stderr.includes('link must be a plain filename: ../evil.md'), traversal.result.stderr);
+
+  const unmatched = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** `p.md\n',
+    'p.md': '**Status:** DONE\n**Brief:** b.md\n',
+  });
+  assert.equal(unmatched.result.status, 2);
+  assert.ok(unmatched.result.stderr.includes('does not list plan p.md'), unmatched.result.stderr);
+});
