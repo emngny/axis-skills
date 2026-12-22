@@ -2063,3 +2063,12 @@ test('planned ADRs append one index line to context ADR Index via ax-code', () =
   const locate = locateSection('ax-code').join('\n');
   assert.ok(locate.includes('`ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it'));
 });
+
+test('all workflow handoffs default to continuing in the same chat', () => {
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(!resolve.includes('Start fresh chat & run ax-code (Recommended)'), 'ax-resolve: fresh chat must not be Recommended');
+  assert.ok(!code.includes('Start fresh chat & run ax-review (Recommended)'), 'ax-code: fresh chat must not be Recommended');
+  assert.ok(resolve.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: same-chat option must be Recommended');
+  assert.ok(code.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: same-chat option must be Recommended');
+});
