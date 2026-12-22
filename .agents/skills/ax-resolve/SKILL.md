@@ -89,6 +89,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
       - Each base must be a fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` branch ref, a full commit object ID, or `Unknown—ask at review`.
       - That explicit unknown is a review-time question, not a planning blocker.
 3. **Resolve Directly:** Patch objective gaps directly into the selected plan path.
+   - If patching an `M` plan (`**Size:** M`) exceeds M bounds (5 files or 8 steps) -> print a 1-line note, update `**Size:** L` in the plan, and use the `L` handoff; do not stop or ask.
 4. **Escalate Trade-offs Only:** For gaps requiring product/architecture decisions, ask at most 3 critical decision questions per round via the native question tool.
    - Repeat rounds while critical decisions remain; patch each answered decision into the selected plan without assumptions.
    - If the user stops or leaves questions unanswered, preserve answered decisions and add an explicit list of unresolved critical issues to that plan.

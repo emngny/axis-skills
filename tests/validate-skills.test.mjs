@@ -2054,9 +2054,11 @@ test('ax-review supports explicit waive for MEDIUM findings while blocking CRITI
 test('M-bounds escalation notifies and switches to L without hard-stopping', () => {
   const grillLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('M exceeds M bounds')) || '';
   const planLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('exceed M bounds')) || '';
+  const resolveLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('exceeds M bounds')) || '';
   const codeLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('M criteria exceeded')) || '';
   assert.ok(grillLine.includes('print a 1-line note and switch to `L`') && grillLine.includes('; do not stop or ask.') && !grillLine.includes('Continue as full flow'));
   assert.ok(planLine.includes('print a 1-line note and write `**Size:** L`') && planLine.includes('; do not stop or ask.') && !planLine.includes('Continue as full flow'));
+  assert.ok(resolveLine.includes('print a 1-line note, update `**Size:** L`') && resolveLine.includes('`L` handoff') && resolveLine.includes('; do not stop or ask.'));
   assert.ok(codeLine.includes('M criteria exceeded mid-flight') && codeLine.includes('continue under `L` handoff; do not stop or ask.') && !codeLine.includes('ask full-flow'));
 });
 
