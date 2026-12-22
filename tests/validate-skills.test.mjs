@@ -1554,6 +1554,45 @@ test('axis.mjs archive --dry-run reports would-archive for DONE plan and brief w
   });
 });
 
+test('axis.mjs archive accepts extra spaces and tabs after Brief/Plan links', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const cases = [
+    {
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:**  ' + planName + '\n',
+        [planName]: '# Plan\n\n**Status:** DONE\n**Brief:**  ' + briefName + '\n',
+      },
+      given: planName,
+    },
+    {
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:**\t' + planName + '\n',
+        [planName]: archivePlan(briefName),
+      },
+      given: briefName,
+    },
+    {
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:**  ' + planName + '\n',
+        [planName]: archivePlan(briefName),
+      },
+      given: briefName,
+    },
+  ];
+  for (const { files, given } of cases) {
+    withAxisDir(files, (dir, axis) => {
+      const result = axis(['archive', given]);
+      assert.equal(result.status, 0, result.stderr);
+      for (const name of [briefName, planName]) {
+        assert.ok(fs.existsSync(path.join(dir, 'archive', name)), name);
+        assert.ok(!fs.existsSync(path.join(dir, name)), name);
+        assert.equal(fs.readFileSync(path.join(dir, 'archive', name), 'utf8'), files[name], name);
+      }
+    });
+  }
+});
+
 test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
   const planName = '02-2026-12-19-demo-plan.md';

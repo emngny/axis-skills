@@ -82,15 +82,15 @@ if (cmd === 'status') {
     const target = path.join(workDir, link);
     return add(target);
   };
-  const briefMatch = givenText.match(/^\*\*Brief:\*\* (\S+)/m);
+  const briefMatch = givenText.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
   if (briefMatch) {
     const briefName = stripBackticks(briefMatch[1]);
     const briefText = addLink(briefName);
-    const listed = [...briefText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)].map((m) => stripBackticks(m[1]));
+    const listed = [...briefText.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
     if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefName} does not list plan ${path.basename(file)}`, 2);
     for (const link of listed) addLink(link);
   } else {
-    for (const match of givenText.matchAll(/^\*\*Plan:\*\* (\S+)/gm)) addLink(stripBackticks(match[1]));
+    for (const match of givenText.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)) addLink(stripBackticks(match[1]));
   }
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
   if (!dryRun) {
