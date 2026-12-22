@@ -73,11 +73,11 @@ Perform a high-signal code review of current changes against the selected plan a
    - Repo missing, ambiguous path mapping, or no repo rows -> incomplete; ask user confirm scope.
 2. **Choose and Verify Base Per Repository:**
    - Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.
-   - Dirty in-scope path -> ask via native question tool: Review working-tree changes only (Recommended) / Review committed changes since base.
+   - Dirty in-scope path -> ask via native question tool: Full review (committed + working tree) (Recommended) / Review working-tree changes only (excludes committed changes).
    - No dirty -> branch-base flow below unchanged.
    - Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking.
    - Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS.
-   - review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison); inspect staged, unstaged, untracked whole tree per step 3; committed excluded; skipped checks complete, never REVIEW INCOMPLETE.
+   - review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison); inspect staged, unstaged, untracked per step 3; committed excluded (note in report); skipped checks complete, never REVIEW INCOMPLETE.
    - review_scope = committed: branch-base flow unchanged, incl. ADR 0004 derivation.
    - Git runs in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status.
    - Use repo plan entry; branches only fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`.
@@ -163,7 +163,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Git failure (hook reject, non-fast-forward) -> keep `DONE`, report per repo `commit=<short-sha|none> push=<ok|skipped|failed: reason>`; continue remaining repos.
    - `Do nothing` -> end without commit/push.
    - Incomplete review -> ask via native question tool for missing scope/base or required Git-check correction/retry.
-   - Offer: `Provide missing scope/base or correct and rerun failed Git checks (Recommended)`, `Review working-tree changes only and keep status incomplete`, `Stop here`.
-   - Working-tree-only chosen -> inspect staged, unstaged, untracked; report findings; keep plan status unchanged (never DONE); STOP.
+   - Offer: `Provide missing scope/base or correct and rerun failed Git checks (Recommended)`, `Inspect working tree without setting DONE (keep status incomplete)`, `Stop here`.
+   - Incomplete working-tree inspection chosen -> inspect staged, unstaged, untracked; report findings; keep plan status unchanged (never DONE); STOP.
    - Other incomplete option -> STOP instead of offering complete-review options.
    - Review stays incomplete until all previously failed required checks succeed and all in-scope change sources inspected.
