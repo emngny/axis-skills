@@ -1,7 +1,6 @@
 ---
 name: ax-init
 description: Initialize AXIS in a repository or multi-repo workspace. Use when user asks to set up AXIS, bootstrap the workflow, or add .axis context.
-disable-model-invocation: true
 ---
 
 # Skill: ax-init (Repository Bootstrap)
@@ -13,6 +12,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 - NEVER modify application source code.
 - NEVER overwrite existing user content in `.axis/context.md`, `.axis/GLOSSARY.md`, `docs/adr/README.md`, or `AGENTS.md`; preserve all other bytes.
   - Exception: the exact AGENTS diff explicitly approved under Workflow steps 3 and 9.
+  - Exception: approved `<axis_root>/docs/adr/README.md` update under Workflow step 7.
 - NEVER deep-read all source files.
   - Scan only manifests, configs, README, and top-level directory structure.
 - Treat a directory as a Git repository when it contains a `.git` file or directory.
@@ -20,6 +20,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 - Keep existing AXIS data where it is.
   - Create missing files only; never move, merge, or delete an existing setup.
   - Exception: approved `<axis_root>/.axis/axis.mjs` update under Workflow step 6.
+  - Exception: approved `<axis_root>/docs/adr/README.md` update under Workflow step 7.
 - Do not create a workspace-root locator file.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
   - Fall back to plain text only if no such tool exists.
@@ -75,7 +76,13 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - `Show diff` -> print unified diff, re-ask `Update axis.mjs (Recommended)` / `Keep existing`.
    - `Update axis.mjs` -> write sibling verbatim, report `UPDATED` (write error -> stop, report path/error).
    - `Keep existing` or unanswered -> leave untouched, report `SKIPPED`, continue setup.
-7. **Create ADR Guide:** Create `<axis_root>/docs/adr/README.md` only if missing, using the ADR template below.
+7. **Create ADR Guide:** Sync `<axis_root>/docs/adr/README.md` with the ADR template below.
+   - Missing target -> create from the template below, report `CREATED`.
+   - Existing target -> compare after normalizing `\r\n` -> `\n`; match -> no prompt, report `SKIPPED`.
+   - Differ -> short summary + options `Update ADR README (Recommended)`, `Show diff`, `Keep existing`.
+   - `Show diff` -> print unified diff, re-ask `Update ADR README (Recommended)` / `Keep existing`.
+   - `Update ADR README` -> write template verbatim, report `UPDATED` (write error -> stop, report path/error).
+   - `Keep existing` or unanswered -> leave untouched, report `SKIPPED`, continue setup.
 8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from `<axis_root>`.
    - If absent, use `<axis_root>/.axis/work`.
    - Create the resolved directory.

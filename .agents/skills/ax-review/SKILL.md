@@ -7,7 +7,7 @@ description: Review repository changes against their execution plan and brief cr
 
 ## Locate AXIS
 - Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir) of current folder; deduplicate by path.
-- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait. Zero matches -> stop, direct to `/ax-init`.
+- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait. Zero matches -> load `ax-init` via the `skill` tool and initialize.
 - Treat selected location as `<axis_root>`; read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
 
 - ADRs: use `## ADR Index` in `context.md` (1 line/ADR: repo-relative path — title [keywords]); read in full only matching ADRs (when relevance is uncertain, read it).
@@ -55,7 +55,7 @@ Perform a high-signal code review of current changes against the selected plan a
 - Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
   - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
   - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
-- Any `axis.mjs` script missing/exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+- `axis.mjs` missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.

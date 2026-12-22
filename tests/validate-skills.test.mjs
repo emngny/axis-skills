@@ -549,11 +549,10 @@ function hasFrontmatterFlag(lines) {
   return lines.slice(0, closingIndex + 1).includes('disable-model-invocation: true');
 }
 
-test('disable-model-invocation is set only on ax-init', () => {
+test('no skill sets disable-model-invocation', () => {
   for (const name of EXPECTED_SKILLS) {
     const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
-    const flagged = hasFrontmatterFlag(lines);
-    assert.equal(flagged, name === 'ax-init', `${name}: disable-model-invocation mismatch`);
+    assert.equal(hasFrontmatterFlag(lines), false, `${name}: disable-model-invocation must not be set`);
   }
   assert.equal(hasFrontmatterFlag(['---', ...Array(11).fill('key: v'), 'disable-model-invocation: true', '---', 'body']), true);
   assert.equal(hasFrontmatterFlag(['---', 'name: x', '---', ...Array(9).fill('body'), 'disable-model-invocation: true']), false);
@@ -604,11 +603,13 @@ test('guides carry exact update commands', () => {
 });
 
 // shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
-test('guides name ax-init manual-only, axis.mjs archive and tree outputs', () => {
+test('guides name ax-init auto/manual, axis.mjs archive and tree outputs', () => {
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  assert.ok(en.includes('ax-init: Manual Only'), 'EN guide: missing ax-init manual-only pill');
-  assert.ok(tr.includes('ax-init: Manuel'), 'TR guide: missing ax-init manual-only pill');
+  assert.ok(en.includes('ax-init: Auto &amp; Manual'), 'EN guide: missing ax-init auto/manual pill');
+  assert.ok(tr.includes('ax-init: Otomatik &amp; Manuel'), 'TR guide: missing ax-init auto/manual pill');
+  assert.ok(!en.includes('ax-init: Manual Only'), 'EN guide: old ax-init: Manual Only pill still present');
+  assert.ok(!tr.includes('ax-init: Manuel'), 'TR guide: old ax-init: Manuel pill still present');
   for (const [name, content] of [['EN', en], ['TR', tr]]) {
     assert.ok(content.includes('axis.mjs archive'), `${name} guide: missing axis.mjs archive note`);
     assert.ok(content.includes('ax-init/axis.mjs'), `${name} guide: missing ax-init/axis.mjs tree entry`);
@@ -2140,4 +2141,17 @@ test('axis.mjs accepts flexible whitespace and single backticks on Status line',
   assert.equal(arch.status, 0, arch.stderr);
   assert.ok(arch.stdout.includes('would archive b.md'));
   assert.ok(arch.stdout.includes('would archive p.md'));
+});
+
+test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init syncs ADR README', () => {
+  const locate = locateSection('ax-grill').join('\n');
+  assert.ok(locate.includes('load `ax-init` via the `skill` tool and initialize'), 'Locate AXIS: missing auto ax-init rule');
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('load `ax-init` via the `skill` tool to create it'), `${name}: missing auto ax-init on missing axis.mjs`);
+    assert.ok(content.includes('Exit nonzero -> stop, report exact path/command/exit'), `${name}: missing nonzero exit stop`);
+  }
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('Update ADR README (Recommended)'), 'ax-init: missing ADR README sync prompt');
+  assert.ok(init.includes('approved `<axis_root>/docs/adr/README.md` update'), 'ax-init: missing ADR README Hard Gate exception');
 });

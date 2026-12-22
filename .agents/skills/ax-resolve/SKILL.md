@@ -7,7 +7,7 @@ description: Audit a draft plan, resolve gaps, and mark it READY. Use when user 
 
 ## Locate AXIS
 - Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir) of current folder; deduplicate by path.
-- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait. Zero matches -> stop, direct to `/ax-init`.
+- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait. Zero matches -> load `ax-init` via the `skill` tool and initialize.
 - Treat selected location as `<axis_root>`; read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
 
 - ADRs: use `## ADR Index` in `context.md` (1 line/ADR: repo-relative path — title [keywords]); read in full only matching ADRs (when relevance is uncertain, read it).
@@ -104,7 +104,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
      - Inline audits also require the adversarial section above; absent or short -> RESOLVE INCOMPLETE, keep DRAFT.
    - Then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY`.
-   - Script missing or exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+   - Script missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
    - If the plan `**Size:** M`, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Continue with ax-code in this chat (Recommended)`, `Start fresh chat & run ax-code`, `Audit again`, `Stop here`).

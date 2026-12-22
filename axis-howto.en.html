@@ -282,7 +282,7 @@
       <div class="pill-row">
         <span class="pill">Global: ~/.agents/skills/</span>
         <span class="pill">Multi-Repo Compatible</span>
-        <span class="pill">ax-init: Manual Only</span>
+        <span class="pill">ax-init: Auto &amp; Manual</span>
       </div>
     </header>
 
@@ -329,8 +329,8 @@
     <h2><span class="num">02</span> The 4 Golden Rules</h2>
     <div class="rules-grid">
       <div class="rule-card">
-        <h3>Explicit Invocation</h3>
-        <p><code>/ax-init</code> is marked <code>disable-model-invocation: true</code>. The other skills carry no such flag.</p>
+        <h3>Auto &amp; Manual Invocation</h3>
+        <p>None of the six skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing.</p>
       </div>
       <div class="rule-card">
         <h3>Context Reset</h3>
