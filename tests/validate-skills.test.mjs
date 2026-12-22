@@ -950,6 +950,12 @@ function statusFixture(status) {
   return `# Fixture\n\n**Status:** ${status}\n`;
 }
 
+function quotedStatusFixture(bodyEol = '\n') {
+  const preamble = '# Fixture\n\n**Status:** READY\n\n';
+  const body = ['## Notes', '', '**Status:** DONE', ''].join(bodyEol);
+  return { body, text: preamble + body };
+}
+
 test('axis.mjs allows every contract transition', () => {
   for (const [from, targets] of Object.entries(AXIS_TRANSITIONS)) {
     for (const to of targets) {
@@ -1215,6 +1221,30 @@ test('axis.mjs rejects set-status on Status-less file', () => {
   const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': '# P\n\nNo status here.\n' });
   assert.equal(result.status, 1, result.stderr);
   assert.ok(result.stderr.includes('axis: no Status line:'), `stderr: ${result.stderr}`);
+});
+
+test('axis.mjs status reports preamble Status over quoted body Status', () => {
+  const { text } = quotedStatusFixture();
+  const { result } = runAxis(['status', '.'], { 'plan.md': text });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'plan.md: READY\n');
+});
+
+test('axis.mjs set-status changes only preamble Status and preserves quoted body', () => {
+  const { body, text } = quotedStatusFixture('\r\n');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': text });
+  assert.equal(result.status, 0, result.stderr);
+  const expected = '# Fixture\n\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n\n' + body;
+  assert.equal(files['plan.md'], expected);
+  assert.equal(files['plan.md'].slice(files['plan.md'].indexOf('## Notes')), body);
+});
+
+test('axis.mjs illegal transition ignores quoted body Status', () => {
+  const { text } = quotedStatusFixture();
+  const { result, files } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': text });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.startsWith('axis: illegal transition READY -> DONE for '), result.stderr);
+  assert.equal(files['plan.md'], text);
 });
 
 test('axis.mjs status prints fixtures sorted by name', () => {

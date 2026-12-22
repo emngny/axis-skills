@@ -11,9 +11,10 @@ function fail(message, code) {
   process.exit(code);
 }
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
-function hasProvenanceMarker(text) { const lines = text.split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
+function preambleEnd(text) { const m = /^## /m.exec(text); return m ? m.index : text.length; }
+function hasProvenanceMarker(text) { const lines = text.slice(0, preambleEnd(text)).split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief>';
-function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.match(/^\*\*Status:\*\*[ \t]+(\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? stripBackticks(match[1]) : null }; }
+function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.slice(0, preambleEnd(text)).match(/^\*\*Status:\*\*[ \t]+(\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? stripBackticks(match[1]) : null }; }
 
 if (cmd === 'status') {
   const dir = args[0];
@@ -40,7 +41,8 @@ if (cmd === 'status') {
   if (flags.includes('--clear-marker') && !(currentStatus === 'IN_PROGRESS' && (status === 'READY' || status === 'DRAFT'))) {
     fail('axis: --clear-marker requires IN_PROGRESS -> READY or DRAFT', 2);
   }
-  let next = text.replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
+  const end = preambleEnd(text);
+  let next = text.slice(0, end).replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     const crlf = next.includes('\r\n');
     next = next.replace(/^(\*\*Status:\*\*[ \t]+\S+[^\r\n]*)(\r?)$/m, (_, line, eol) => `${line}${eol}${eol ? '\n' : (crlf ? '\r\n' : '\n')}**Implementation started from:** READY${eol}`);
@@ -52,7 +54,7 @@ if (cmd === 'status') {
     next = next.replace(/^(\*\*Status:\*\*[ \t]+\S+[^\r\n\u2028\u2029]*)(\r\n|[\r\n\u2028\u2029])\*\*Implementation started from:\*\* READY[ \t]*(\r\n|[\r\n\u2028\u2029])?/m, (_, statusLine, sep1, sep2) => (sep2 ? `${statusLine}${sep1}` : statusLine));
     if (hasProvenanceMarker(next)) fail('axis: --clear-marker marker was not cleared', 2);
   }
-  fs.writeFileSync(file, next, 'utf8');
+  fs.writeFileSync(file, next + text.slice(end), 'utf8');
   console.log(`axis: ${file} -> ${status}`);
 } else if (cmd === 'archive') {
   const dryRun = args[0] === '--dry-run';
