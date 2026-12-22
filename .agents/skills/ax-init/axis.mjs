@@ -20,7 +20,7 @@ if (cmd === 'status') {
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     fail(`axis: work dir not found: ${dir}`, 1);
   }
-  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.md')).sort()) {
+  for (const name of fs.readdirSync(dir).filter((n) => { if (!n.endsWith('.md')) return false; try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; } }).sort()) {
     const { status } = readStatus(path.join(dir, name), false);
     if (status) console.log(`${name}: ${status}`);
   }

@@ -1236,6 +1236,41 @@ test('axis.mjs status skips files without Status line', () => {
   assert.equal(result.stdout, 'a.md: DONE\nc.md: READY\n');
 });
 
+test('axis.mjs status skips directory named like a markdown file', () => {
+  withAxisDir({ 'a.md': statusFixture('DONE') }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, 'notes.md'));
+    const result = axis(['status', '.']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('a.md: DONE'), result.stdout);
+    assert.ok(!result.stdout.includes('notes.md'), result.stdout);
+    assert.equal(result.stderr, '');
+    const checkSkipped = (name) => {
+      const run = axis(['status', '.']);
+      assert.equal(run.status, 0, run.stderr);
+      assert.ok(run.stdout.includes('a.md: DONE'), run.stdout);
+      assert.ok(!run.stdout.includes(name), run.stdout);
+      assert.equal(run.stderr, '');
+    };
+    try {
+      fs.symlinkSync(path.join(dir, 'missing-target.md'), path.join(dir, 'broken.md'), 'file');
+    } catch { /* symlink creation unsupported on this host */ }
+    if (fs.lstatSync(path.join(dir, 'broken.md'), { throwIfNoEntry: false })) checkSkipped('broken.md');
+    try {
+      fs.symlinkSync(path.join(dir, 'notes.md'), path.join(dir, 'dirlink.md'), 'junction');
+    } catch { /* symlink creation unsupported on this host */ }
+    if (fs.lstatSync(path.join(dir, 'dirlink.md'), { throwIfNoEntry: false })) checkSkipped('dirlink.md');
+    try {
+      fs.symlinkSync(path.join(dir, 'a.md'), path.join(dir, 'link.md'), 'file');
+    } catch { /* symlink creation unsupported on this host */ }
+    if (fs.lstatSync(path.join(dir, 'link.md'), { throwIfNoEntry: false })) {
+      const run = axis(['status', '.']);
+      assert.equal(run.status, 0, run.stderr);
+      assert.ok(run.stdout.includes('link.md: DONE'), run.stdout);
+      assert.equal(run.stderr, '');
+    }
+  });
+});
+
 test('axis.mjs lifecycle walks brief and plan to DONE', () => {
   let files = { 'brief.md': statusFixture('LOCKED'), 'plan.md': statusFixture('DRAFT') };
   const step = (args) => {
