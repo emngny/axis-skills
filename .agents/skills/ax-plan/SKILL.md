@@ -109,7 +109,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Rejected split proposal -> exactly one plan.
    - Accepted split writes every sub-plan file in this run (step 4).
 4. **Write Plan:**
-   - While drafting, if an M brief's steps or files exceed M bounds -> stop, ask `Continue as full flow (Recommended)`, `Stop here` before writing the plan.
+   - While drafting, if an M brief's steps or files exceed M bounds -> print a 1-line note and write `**Size:** L` (full-flow handoff); do not stop or ask.
    - Check target existence and resolve any collision per `Artifact Identity`.
    - Branch on collision outcome:
      - (a) new plan -> save to exact selected destination(s) using template below (`Status: DRAFT`), one file per accepted sub-plan, filename-only `**Brief:**` metadata in each.

@@ -91,7 +91,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - S completion: brief stays LOCKED until ax-review; READY_FOR_REVIEW applies only to plans.
    - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
    - S criteria exceeded mid-flight -> stop, ask full-flow vs abort via question tool.
-   - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> stop, ask full-flow vs abort via question tool.
+   - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
    - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).
