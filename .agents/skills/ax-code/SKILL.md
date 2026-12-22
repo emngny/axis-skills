@@ -19,7 +19,7 @@ description: Implement a READY plan or confirmed S brief with tests and verifica
   - If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting.
   - If the index is malformed or a listed file is missing, fall back to reading all ADRs.
   - Compute this index in memory for selection only; never write `.axis/context.md` here.
-  - Only `ax-init` creates the section, and only `ax-grill` appends to it when recording an ADR (creating the section if absent), never rewriting existing lines.
+  - Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating the section if absent), never rewriting existing lines.
 - Preserve the context's `Work Dir:` value.
   - Resolve absolute paths as-is and relative paths from `<axis_root>`.
   - If absent, use `<axis_root>/.axis/work`.

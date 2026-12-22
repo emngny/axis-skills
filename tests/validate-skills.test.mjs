@@ -2056,3 +2056,10 @@ test('ax-grill clarifies what S exception skips', () => {
   assert.ok(grill.includes('`S exception (skips ax-plan and ax-resolve)`'), 'ax-grill: clarified S exception label missing');
   assert.ok(!grill.includes('`S exception`'), 'ax-grill: bare S exception label remains');
 });
+
+test('planned ADRs append one index line to context ADR Index via ax-code', () => {
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.ok(plan.includes('appending one index line (`path — title [keywords]`) to `## ADR Index` in `<axis_root>/.axis/context.md`'));
+  const locate = locateSection('ax-code').join('\n');
+  assert.ok(locate.includes('`ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it'));
+});

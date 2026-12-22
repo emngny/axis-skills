@@ -19,7 +19,7 @@ description: Turn an approved brief into a self-contained execution plan, splitt
   - If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting.
   - If the index is malformed or a listed file is missing, fall back to reading all ADRs.
   - Compute this index in memory for selection only; never write `.axis/context.md` here.
-  - Only `ax-init` creates the section, and only `ax-grill` appends to it when recording an ADR (creating the section if absent), never rewriting existing lines.
+  - Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating the section if absent), never rewriting existing lines.
 - Preserve the context's `Work Dir:` value.
   - Resolve absolute paths as-is and relative paths from `<axis_root>`.
   - If absent, use `<axis_root>/.axis/work`.
@@ -101,7 +101,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Repository scope unclear -> ask user before drafting.
    - Record an established comparison branch as fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` ref, or full commit object ID; write `Unknown—ask at review` when base unknown.
    - Do not invent a base or ask for an unknown base during planning.
-   - Selected brief lists `ADR Needed` marked `Note in brief only` -> include creating `<axis_root>/docs/adr/NNNN-<title>.md` in `File Map`.
+   - Selected brief lists `ADR Needed` marked `Note in brief only` -> include creating `<axis_root>/docs/adr/NNNN-<title>.md` in `File Map` and an `Atomic Steps` entry appending one index line (`path — title [keywords]`) to `## ADR Index` in `<axis_root>/.axis/context.md`.
    - Resolve `<NNNN>` at plan time as highest existing `<axis_root>/docs/adr/NNNN-*.md` number + 1 (`0001` if none).
    - `ADR Needed` marked `Recorded: <path>` -> reference that file only; do not create it.
    - Plan introduces a domain term missing from `GLOSSARY.md` or new ADR-level decision absent from brief -> ask user via native question tool before drafting that step.
