@@ -2105,3 +2105,10 @@ test('ax-resolve step 5 verifies brief link and inspection record before set-sta
   assert.ok(briefCheck < setReady, 'ax-resolve: brief check must precede set-status READY');
   assert.ok(recordCheck < setReady, 'ax-resolve: inspection record check must precede set-status READY');
 });
+
+test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const handoff = plan.slice(plan.indexOf('5. **Handoff:**'));
+  assert.ok(handoff.includes('Depends-On` order'), 'ax-plan: split handoff must list Depends-On order');
+  assert.ok(handoff.includes('<first_sub_plan_path>'), 'ax-plan: split handoff must target <first_sub_plan_path>');
+});

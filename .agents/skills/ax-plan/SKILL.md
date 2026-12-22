@@ -119,6 +119,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 5. **Handoff:**
    - If the plan `**Size:** M`, load skill `ax-resolve` via the `skill` tool and continue in this same chat without asking; never print the handoff question for M work.
    - Otherwise, native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"* (Options: `Continue with ax-resolve in this chat (Recommended)`, `Revise plan`, `Stop here`).
+   - Multiple sub-plans created (accepted split) -> list every created sub-plan path in `Depends-On` order, then ask with `<first_sub_plan_path>` (first plan with no unmet `**Depends-On:**` prerequisite) as the `ax-resolve` target.
    - Continue option -> load skill `ax-resolve` via `skill` tool, continue same chat; never ask user to re-run a command.
    - `Revise plan` -> return to drafting.
    - `Stop here` -> end.
