@@ -1910,7 +1910,7 @@ test('axis.mjs archive rolls back moved files when a later rename fails', async 
     ].join('\n'), 'utf8');
     const ready = path.join(dir, 'ready.txt');
     child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', lockPath, path.join(dir, briefName), ready], { stdio: 'ignore' });
-    for (let i = 0; i < 100 && !fs.existsSync(ready); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 300 && !fs.existsSync(ready); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(fs.existsSync(ready), 'helper did not signal ready in time');
     const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
     assert.equal(result.status, 1, result.stderr);
