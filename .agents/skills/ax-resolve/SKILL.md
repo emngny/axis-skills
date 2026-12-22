@@ -72,6 +72,9 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 - Never use fixed legacy paths in place of resolved artifact paths.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
   - Fall back to plain text only if no such tool exists.
+- Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
+  - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
+  - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
 - ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent, regardless of plan size.
   - NEVER inspect inline as a substitute and NEVER waive step 2.
   - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).

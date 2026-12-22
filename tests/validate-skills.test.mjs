@@ -1851,3 +1851,36 @@ test('installed ax-init carries axis.mjs beside SKILL.md', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('axis.mjs sync checks use normalized comparison and approval-gated updates', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('Exception: approved `<axis_root>/.axis/axis.mjs` update under Workflow step 6.'), 'ax-init: Hard Gate exception missing');
+  assert.ok(!init.includes('an existing file is preserved untouched'), 'ax-init: stale untouched rule remains');
+  assert.ok(init.includes('Sibling missing/unreadable -> stop, report exact expected path and earlier writes; never invent content.'), 'ax-init: missing-sibling stop rule missing');
+  assert.ok(init.includes('copy sibling verbatim'), 'ax-init: verbatim copy rule missing');
+  assert.ok(init.includes('normalizing `\\r\\n` -> `\\n`'), 'ax-init: normalized comparison rule missing');
+  assert.ok(init.includes('`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`'), 'ax-init: three-option approval prompt missing');
+  assert.ok(init.includes('`Show diff` -> print unified diff, re-ask `Update axis.mjs (Recommended)` / `Keep existing`'), 'ax-init: Show diff re-ask missing');
+  assert.ok(init.includes('`Update axis.mjs` -> write sibling verbatim, report `UPDATED` (write error -> stop, report path/error).'), 'ax-init: Update verbatim/write-error rule missing');
+  assert.ok(init.includes('Missing target -> copy sibling verbatim, report `CREATED`.'), 'ax-init: CREATED status report missing');
+
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const locate = locateSection(name).join('\n');
+    assert.ok(!locate.includes('../ax-init/axis.mjs'), `${name}: sync check must stay outside Locate AXIS`);
+    assert.ok(content.includes('Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs`'), `${name}: once-per-run sync check missing`);
+    assert.ok(content.includes('normalizing `\\r\\n` -> `\\n`'), `${name}: normalized comparison missing`);
+    assert.ok(content.includes('skip silently if sibling missing/unreadable; match -> no prompt, no write'), `${name}: missing-sibling/match rule missing`);
+    assert.ok(content.includes('`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`'), `${name}: three-option prompt missing`);
+    assert.ok(content.includes('`Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`'), `${name}: Show diff re-ask missing`);
+    assert.ok(content.includes('`Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error)'), `${name}: Update verbatim/write-error rule missing`);
+    assert.ok(content.includes('`Keep existing`/unanswered -> leave untouched and continue using existing local copy'), `${name}: Keep existing fallback missing`);
+  }
+
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(!grill.includes('axis.mjs'), 'ax-grill: must not reference axis.mjs');
+
+  const script = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8');
+  assert.ok(!/\bVERSION\b/.test(script), 'ax-init/axis.mjs: must not define VERSION constant');
+  assert.ok(!script.includes('--version'), 'ax-init/axis.mjs: must not add --version flag');
+});

@@ -60,6 +60,9 @@ Perform a high-signal code review of current changes against the selected plan a
   - Adversarial section missing or short -> REVIEW INCOMPLETE.
 - ALWAYS ask user via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
 - After `Locate AXIS` apply `Artifact Identity`; no plan -> its prerequisite/selection blocker; never fixed legacy paths instead of resolved.
+- Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
+  - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
+  - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
 - Any `axis.mjs` script missing/exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow

@@ -19,6 +19,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
   - Includes linked worktrees.
 - Keep existing AXIS data where it is.
   - Create missing files only; never move, merge, or delete an existing setup.
+  - Exception: approved `<axis_root>/.axis/axis.mjs` update under Workflow step 6.
 - Do not create a workspace-root locator file.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
   - Fall back to plain text only if no such tool exists.
@@ -66,9 +67,14 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - Seed it with 5-10 core domain terms visible in the selected repository (omit generic tech terms).
    - Format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`.
    - Always include `- **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*`.
-6. **Create Status Script:** Write `<axis_root>/.axis/axis.mjs` from the `axis.mjs` file beside this SKILL.md, read verbatim, only if missing; an existing file is preserved untouched.
-   - The source is the sibling `axis.mjs` file in the same directory as this SKILL.md.
-   - If that sibling file is missing or unreadable, stop at step 6 and report the exact expected sibling path and which earlier steps already wrote files; never invent script content.
+6. **Create Status Script:** Sync `<axis_root>/.axis/axis.mjs` with sibling `axis.mjs` beside this SKILL.md.
+   - Sibling missing/unreadable -> stop, report exact expected path and earlier writes; never invent content.
+   - Missing target -> copy sibling verbatim, report `CREATED`.
+   - Existing target -> compare after normalizing `\r\n` -> `\n`; match -> no prompt, report `SKIPPED`.
+   - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`.
+   - `Show diff` -> print unified diff, re-ask `Update axis.mjs (Recommended)` / `Keep existing`.
+   - `Update axis.mjs` -> write sibling verbatim, report `UPDATED` (write error -> stop, report path/error).
+   - `Keep existing` or unanswered -> leave untouched, report `SKIPPED`, continue setup.
 7. **Create ADR Guide:** Create `<axis_root>/docs/adr/README.md` only if missing, using the ADR template below.
 8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from `<axis_root>`.
    - If absent, use `<axis_root>/.axis/work`.
