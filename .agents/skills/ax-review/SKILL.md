@@ -70,7 +70,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking.
    - Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS.
    - review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison); inspect staged, unstaged, untracked per step 3; committed excluded (note in report); skipped checks complete, never REVIEW INCOMPLETE.
-   - review_scope = committed: branch-base flow unchanged, incl. ADR 0004 derivation.
+   - review_scope = committed+working-tree: branch-base flow unchanged, incl. ADR 0004 derivation.
    - Git runs in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status.
    - Use repo plan entry; branches only fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`.
    - **Full branch review:** present `Branch:` row ≠ `Unknown—ask at review` used as-is; skip derivation. `Unknown—ask at review` = absent; derive + offer default branch recommended; ask exact ref only if chain fails.

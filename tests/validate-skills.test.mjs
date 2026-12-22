@@ -909,6 +909,8 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
   assert.ok(review.includes('Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.'));
   assert.ok(review.includes('ask via native question tool: Full review (committed + working tree) (Recommended) / Review working-tree changes only (excludes committed changes).'));
   assert.ok(review.includes('review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison)'));
+  assert.ok(review.includes('review_scope = committed+working-tree:'));
+  assert.ok(!review.includes('review_scope = committed:'));
   assert.ok(review.includes('committed excluded (note in report)'));
   assert.ok(review.includes('Inspect working tree without setting DONE (keep status incomplete)'));
   assert.ok(review.includes('Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking.'));
