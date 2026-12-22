@@ -107,7 +107,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
        - Copy `**Size:**` verbatim from the linked brief into the plan header; missing or unrecognized value -> write `**Size:** L`.
      - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content and any post-crash edits).
        - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.
-   - In both branches, edit selected brief in place (its path equals plan's `**Brief:**` per resume guard above; this is a newly created plan):
+   - In both branches, edit selected brief in place (branch (a): newly created plan's brief; branch (b): matches plan's `**Brief:**` per resume guard above):
      - Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
      - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
      - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
