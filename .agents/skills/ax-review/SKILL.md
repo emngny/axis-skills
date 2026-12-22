@@ -151,7 +151,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Brief rollup already applied in step 5; never set brief DONE here.
    - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths (S brief: brief Implementation Steps targets).
    - Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo: if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` in `in-scope paths`.
-   - For each tracked `<old-path>`, also include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> skip `<archive-path>` and note it in the report).
+   - For each tracked `<old-path>`, also include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> skip `<archive-path>` and note it in the report; also remove `<old-path>` from `in-scope paths` so tracked files are not committed as deleted).
    - `Commit` -> per affected repo with non-empty in-scope list; skip empty-list repo entirely (never `git commit --` without paths).
    - Run `git -C <repo> add -- <in-scope paths>` (staged, unstaged, untracked plan-scope files; archived artifacts only when tracked, plus non-ignored archive destinations).
    - Then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report.

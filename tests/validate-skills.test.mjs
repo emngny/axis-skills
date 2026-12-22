@@ -1920,6 +1920,7 @@ test('ax-review commit step includes tracked archived artifacts and non-ignored 
   assert.ok(review.includes('git -C <repo> ls-files --error-unmatch -- <old-path>'), 'ax-review: tracked old-path check missing');
   assert.ok(review.includes('git -C <repo> check-ignore -q -- <archive-path>'), 'ax-review: ignored archive-path check missing');
   assert.ok(review.includes('ignored -> skip `<archive-path>` and note it in the report'), 'ax-review: ignored archive-path report note missing');
+  assert.ok(review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion when archive ignored missing');
 });
 
 test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent marker only', () => {
@@ -2202,4 +2203,16 @@ test('ax-review guards Commit & Push on default branch', () => {
   assert.ok(review.includes('Keep local commit only (Recommended)'), 'ax-review: keep local commit option missing');
   assert.ok(review.includes('Push to <branch> anyway'), 'ax-review: push override option missing');
   assert.ok(review.includes('push=skipped: default branch'), 'ax-review: skip report missing');
+});
+
+test('workflow friction improvements are documented across skills', () => {
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(plan.includes('new files/interfaces whose types do not yet exist'), 'ax-plan: test-order exception missing');
+  assert.ok(grill.includes('Confirmed M: interrogate critical ambiguity only'), 'ax-grill: M shortcut missing');
+  assert.ok(grill.includes('Skip (Recommended)'), 'ax-grill: glossary Skip (Recommended) missing');
+  assert.ok(code.includes('scoped/targeted baseline command'), 'ax-code: scoped baseline option missing');
+  assert.ok(review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion missing');
 });

@@ -64,14 +64,14 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - A question whose answer depends on another open question belongs to a later round, never the current one.
    - Confirmed S: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 with Implementation Steps; do not run the full zero-open-points loop.
    - Confirmed S exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally.
-   - Confirmed M: interrogate with the full loop until zero open points remain (not the S critical-ambiguity-only shortcut).
+   - Confirmed M: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 (or continue to open points if the user asks).
    - M exceeds M bounds (3-5 files or <=8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
    - Word each question so yes accepts the recommended answer.
    - This frontier rule governs every ax-grill question (interrogation, glossary, ADR, destination/selection).
    - Facts are found by the agent, never asked; decisions are the user's.
-4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and propose the definition to the user via the native question tool (Options: `Save to GLOSSARY (Recommended)`, `Edit definition`, `Skip`).
+4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and propose the definition to the user via the native question tool (Options: `Save to GLOSSARY`, `Edit definition`, `Skip (Recommended)`).
    - Only after approval, read `<axis_root>/.axis/GLOSSARY.md` and curate it:
      - If the concept already exists, update or merge its canonical entry.
      - Never append a duplicate.

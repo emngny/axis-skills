@@ -75,6 +75,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - All prerequisites DONE -> verify `**Status:** READY`, then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS --marker-ready` before any implementation edit.
    - Before any implementation edit, run every Verification command; record as first bullet under plan `## Verification` (before `- **Commands:**`): `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
      - If `## Verification` already has a non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.
+     - In large repos, you may run a scoped/targeted baseline command (record the scope in `- Baseline:`); Step 3 final Verification still runs every command in `## Verification`.
    - Baseline FAIL -> record failing names verbatim; proceed; final pass iff failures subset of baseline failures; fix any new failure.
    - Explicitly selected resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
    - Resume: map each Atomic Step to existing code, record unfinished steps, implement only those, run every `Verification` command; refuse `**Status:** READY_FOR_REVIEW` until every step's code exists and all commands pass.
