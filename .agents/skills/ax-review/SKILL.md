@@ -156,6 +156,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Run `git -C <repo> add -- <in-scope paths>` (staged, unstaged, untracked plan-scope files; archived artifacts only when tracked, plus non-ignored archive destinations).
    - Then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report.
    - `Commit & Push` -> commit above, then push: branch = `git -C <repo> branch --show-current` (empty = detached); remote = `git -C <repo> remote get-url origin`; no `origin` or detached -> skip push, keep commit, report reason; else `git -C <repo> push origin <branch>`.
+   - Default-branch guard: `branch` is `main`, `master`, or matches `origin/HEAD` -> ask `Keep local commit only (Recommended)`, `Push to <branch> anyway`; keep/unanswered -> skip push, keep commit, report `push=skipped: default branch`.
    - Git failure (hook reject, non-fast-forward) -> keep `DONE`, report per repo `commit=<short-sha|none> push=<ok|skipped|failed: reason>`; continue remaining repos.
    - `Do nothing` -> end without commit/push.
    - Incomplete review -> ask via native question tool for missing scope/base or required Git-check correction/retry.

@@ -2194,3 +2194,12 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   assert.equal(draftClear.result.status, 0, draftClear.result.stderr);
   assert.equal(draftClear.files['plan.md'], '**Status:** DRAFT\n');
 });
+
+test('ax-review guards Commit & Push on default branch', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('Default-branch guard:'), 'ax-review: default-branch guard missing');
+  assert.ok(review.includes('`main`, `master`, or matches `origin/HEAD`'), 'ax-review: default-branch check missing');
+  assert.ok(review.includes('Keep local commit only (Recommended)'), 'ax-review: keep local commit option missing');
+  assert.ok(review.includes('Push to <branch> anyway'), 'ax-review: push override option missing');
+  assert.ok(review.includes('push=skipped: default branch'), 'ax-review: skip report missing');
+});
