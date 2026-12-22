@@ -117,7 +117,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes exist, no findings remain.
    - On PASSED, run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
    - After plan DONE, resolve brief via `**Brief:**`, read brief `**Status:**`/`**Plan:**`; if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`, run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE`; else brief unchanged.
-   - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only Finish DONE rolls up too.
+   - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only or waived-MEDIUM Finish DONE rolls up too.
    - Archive ordering: run `node <axis_root>/.axis/axis.mjs archive --dry-run <selected plan path>` before status changes only when this `DONE` transition completes brief `DONE` rollup (collision -> stop, statuses unchanged).
    - Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.
    - Only after successful DONE+rollup run `node <axis_root>/.axis/axis.mjs archive <selected plan path>`; the command verifies the DONE gates, refuses on any `archive/` collision, and moves the brief and every `**Plan:**`-listed plan.
@@ -126,14 +126,14 @@ Perform a high-signal code review of current changes against the selected plan a
    - Prior `DONE` -> unchanged, output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`
    - Other prior status (`READY`, `IN_PROGRESS`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.` instead.
    - Never set `DONE` on incomplete/failed review.
-   - Review complete + only `LOW` + user chooses `Finish review` in step 6 -> `set-status` DONE on plan only if prior `READY_FOR_REVIEW`; else status unchanged, result-line rules above apply; report keeps LOW findings; `MEDIUM`+ never DONE.
+   - Review complete + only `LOW` + `Finish review`, or no `CRITICAL`/`HIGH` + `Finish review (waive MEDIUM)` -> `set-status` DONE on plan only if prior `READY_FOR_REVIEW`; else status unchanged; report keeps findings; `CRITICAL`/`HIGH` never DONE.
      - Under those same conditions (S exception to the else clause above), S brief prior `LOCKED` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE`.
      - Then `archive <linked brief path>`; output `PASSED: Ready to ship.`
    - Scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, never `PASSED`; ask via native question tool to confirm repo scope or exact base.
 6. **Handoff:**
    - Stale context facts flagged -> ask via native question tool with exact proposed context.md diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
    - Complete review -> ask via native question tool: *"Review complete. Next step?"*
-   - Offer exactly `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review`; exactly one `(Recommended)`: CRITICAL/HIGH -> first; else any MEDIUM (incl. LOW) -> second; else LOW-only/clean -> `Finish review`.
+   - Offer `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`); one `(Recommended)`: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
    - Either fix option -> fix covered findings this session.
    - For plan work (except pre-loop DONE): Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
    - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies); record nothing.
@@ -150,10 +150,10 @@ Perform a high-signal code review of current changes against the selected plan a
    - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
    - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
    - Findings remain -> ask handoff again, then STOP.
-   - `Finish review` chosen + plan transitioned to `DONE` this review (prior `READY_FOR_REVIEW` AND resulting `DONE` after step 5: PASSED DONE or LOW-only Finish DONE; or S brief transitioned `LOCKED` -> `DONE` this review via the S PASSED branch or LOW-only Finish):
+   - `Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE` this review (plan `READY_FOR_REVIEW` -> `DONE` or S brief `LOCKED` -> `DONE` via the S PASSED branch or LOW-only Finish or waived-MEDIUM Finish):
      - Affected repo has committable in-scope changes -> ask via native question tool *"Plan is DONE. Commit changes?"* with exactly `Commit (Recommended)`, `Commit & Push`, `Do nothing`.
      - No committable change in any repo -> do not ask; end.
-   - `Finish review` chosen without transition (plan not `DONE` after step 5: MEDIUM+ findings remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review where status already `DONE`) -> do not ask; end.
+   - `Finish review` or `Finish review (waive MEDIUM)` chosen without transition (plan not `DONE` after step 5: `CRITICAL`/`HIGH` or unwaived `MEDIUM` remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review) -> do not ask; end.
    - Brief rollup already applied in step 5; never set brief DONE here.
    - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths (S brief: brief Implementation Steps targets).
    - Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo: if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` in `in-scope paths`.

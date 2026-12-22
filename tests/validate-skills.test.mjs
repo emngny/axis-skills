@@ -2032,3 +2032,12 @@ test('axis.mjs archive unwraps single matching backtick pair while keeping guard
   assert.equal(unmatched.result.status, 2);
   assert.ok(unmatched.result.stderr.includes('does not list plan p.md'), unmatched.result.stderr);
 });
+
+test('ax-review supports explicit waive for MEDIUM findings while blocking CRITICAL/HIGH', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('Finish review (waive MEDIUM)'), 'ax-review: waive MEDIUM option missing');
+  assert.ok(review.includes('`CRITICAL`/`HIGH` never DONE'), 'ax-review: CRITICAL/HIGH non-waivable rule missing');
+  assert.ok(!review.includes('`MEDIUM`+ never DONE'), 'ax-review: stale MEDIUM+ never DONE rule remains');
+  assert.ok(review.includes('CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`'), 'ax-review: recommendation priority missing');
+  assert.ok(review.includes('`Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE`'), 'ax-review: waive commit trigger missing');
+});
