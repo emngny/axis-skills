@@ -74,6 +74,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - Prerequisite `**Status:**` not `DONE` -> stop, report prerequisite filename/status, edit nothing; plan stays READY.
    - All prerequisites DONE -> verify `**Status:** READY`, then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS --marker-ready` before any implementation edit.
    - Before any implementation edit, run every Verification command; record as first bullet under plan `## Verification` (before `- **Commands:**`): `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
+     - If `## Verification` already has a non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.
    - Baseline FAIL -> record failing names verbatim; proceed; final pass iff failures subset of baseline failures; fix any new failure.
    - Explicitly selected resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
    - Resume: map each Atomic Step to existing code, record unfinished steps, implement only those, run every `Verification` command; refuse `**Status:** READY_FOR_REVIEW` until every step's code exists and all commands pass.
@@ -81,6 +82,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: brief stays LOCKED until ax-review; READY_FOR_REVIEW applies only to plans.
    - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
+     - If the exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.
    - S criteria exceeded mid-flight -> stop, ask full-flow vs abort via question tool.
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.

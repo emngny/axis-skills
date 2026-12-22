@@ -2072,3 +2072,9 @@ test('all workflow handoffs default to continuing in the same chat', () => {
   assert.ok(resolve.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: same-chat option must be Recommended');
   assert.ok(code.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: same-chat option must be Recommended');
 });
+
+test('ax-code reuses valid existing baseline when no edits occurred since', () => {
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.'));
+  assert.ok(code.includes('exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.'));
+});
