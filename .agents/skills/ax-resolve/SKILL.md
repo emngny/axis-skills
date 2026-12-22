@@ -93,7 +93,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Repeat rounds while critical decisions remain; patch each answered decision into the selected plan without assumptions.
    - If the user stops or leaves questions unanswered, preserve answered decisions and add an explicit list of unresolved critical issues to that plan.
    - Retain, or set DRAFT via `set-status` on the selected plan, then STOP.
-5. **Lock & Handoff:** Run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY` only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains.
+5. **Lock & Handoff:** Proceed only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains.
    - Before setting `READY`, verify the linked brief link:
      - Brief `**Status:**` is `LOCKED` and this plan's filename is absent from its `**Plan:**` lines -> repair the brief in place: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under `**Status:**` alongside existing lines.
      - Brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines -> add `**Plan:** <plan filename>` directly under `**Status:**`, then continue.
@@ -102,6 +102,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
      - Brief status is any other value -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch.
    - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
      - Inline audits also require the adversarial section above; absent or short -> RESOLVE INCOMPLETE, keep DRAFT.
+   - Then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY`.
    - Script missing or exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.

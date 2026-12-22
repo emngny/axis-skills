@@ -2078,3 +2078,13 @@ test('ax-code reuses valid existing baseline when no edits occurred since', () =
   assert.ok(code.includes('non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.'));
   assert.ok(code.includes('exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.'));
 });
+
+test('ax-resolve step 5 verifies brief link and inspection record before set-status READY', () => {
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const briefCheck = resolve.indexOf('verify the linked brief link');
+  const recordCheck = resolve.indexOf("subagent's inspection record is present");
+  const setReady = resolve.indexOf('set-status <selected plan path> READY');
+  assert.ok(briefCheck > 0 && recordCheck > 0 && setReady > 0, 'ax-resolve: step 5 anchors missing');
+  assert.ok(briefCheck < setReady, 'ax-resolve: brief check must precede set-status READY');
+  assert.ok(recordCheck < setReady, 'ax-resolve: inspection record check must precede set-status READY');
+});
