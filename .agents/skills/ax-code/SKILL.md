@@ -93,7 +93,8 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`.
 4. **Blocker Escalation:** Codebase contradicts plan -> STOP, native question tool; never silently improvise.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
-   - Native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
+   - For an `S` brief, native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
+   - For a plan, native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
    - Continue with ax-review in this chat -> load skill `ax-review` via `skill` tool, continue same chat; never ask user to re-run command.
    - Start fresh chat & run ax-review -> tell user open new chat and run `ax-review` there, print the handoff block (bare `/ax-review` on its own line, then the reviewed plan's selected path on the next line; for S work print the selected brief path instead), then end.
    - Fix something first -> for S work run no set-status command (brief stays LOCKED); for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).

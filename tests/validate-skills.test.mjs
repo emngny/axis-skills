@@ -635,6 +635,10 @@ test('guides sc-bug flows match S short path and M stay-in-chat rules', () => {
     assert.ok(!beforeCode.includes('reset-badge'), `${name} guide: M path must not recommend New Chat before /ax-code`);
     const afterCode = flows[1].slice(flows[1].indexOf('/ax-code'));
     assert.ok(afterCode.includes('reset-badge') && afterCode.includes('/ax-review'), `${name} guide: M path must keep New Chat before /ax-review`);
+    const lBetweenResolveAndCode = flows[2].slice(flows[2].indexOf('/ax-resolve'), flows[2].indexOf('/ax-code'));
+    assert.ok(lBetweenResolveAndCode.includes('reset-badge'), `${name} guide: L full flow must include New Chat between /ax-resolve and /ax-code`);
+    const lBetweenCodeAndReview = flows[2].slice(flows[2].indexOf('/ax-code'), flows[2].indexOf('/ax-review'));
+    assert.ok(lBetweenCodeAndReview.includes('reset-badge'), `${name} guide: L full flow must include New Chat between /ax-code and /ax-review`);
     const tip = panel.slice(panel.indexOf('<p class="scenario-note">'));
     assert.ok(tip.includes('LOCKED'), `${name} guide: sc-bug tip must mention LOCKED S briefs`);
   }
@@ -2064,13 +2068,19 @@ test('planned ADRs append one index line to context ADR Index via ax-code', () =
   assert.ok(locate.includes('`ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it'));
 });
 
-test('all workflow handoffs default to continuing in the same chat', () => {
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(!resolve.includes('Start fresh chat & run ax-code (Recommended)'), 'ax-resolve: fresh chat must not be Recommended');
-  assert.ok(!code.includes('Start fresh chat & run ax-review (Recommended)'), 'ax-code: fresh chat must not be Recommended');
-  assert.ok(resolve.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: same-chat option must be Recommended');
-  assert.ok(code.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: same-chat option must be Recommended');
+test('workflow handoffs recommend fresh chat by task size', () => {
+  const resolveLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').split(/\r?\n/);
+  const codeLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').split(/\r?\n/);
+  const resolveM = resolveLines.find((line) => line.includes('If the plan `**Size:** M`'));
+  const resolveOther = resolveLines.find((line) => line.includes('Otherwise, ask via the native question tool:') && line.includes('Plan is `READY`'));
+  const codeS = codeLines.find((line) => line.includes('For an `S` brief'));
+  const codePlan = codeLines.find((line) => line.includes('For a plan'));
+  assert.ok(resolveM && resolveM.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: M plan must recommend same chat');
+  assert.ok(resolveOther && resolveOther.includes('Start fresh chat & run ax-code (Recommended)'), 'ax-resolve: non-M plan must recommend fresh chat');
+  assert.ok(!resolveOther.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: non-M plan must not recommend same chat');
+  assert.ok(codeS && codeS.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: S brief must recommend same chat');
+  assert.ok(codePlan && codePlan.includes('Start fresh chat & run ax-review (Recommended)'), 'ax-code: plan must recommend fresh chat');
+  assert.ok(!codePlan.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: plan must not recommend same chat');
 });
 
 test('ax-code reuses valid existing baseline when no edits occurred since', () => {
