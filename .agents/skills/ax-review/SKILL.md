@@ -136,7 +136,8 @@ Perform a high-signal code review of current changes against the selected plan a
    - Pre-loop `READY` -> `set-status` READY on plan; report that `/ax-code` is still required; loop never sets DONE.
    - Pre-loop DONE -> set-status nothing (plan stayed DONE throughout); skip re-review; report fixes applied, verification result, not re-reviewed, restored status unchanged DONE.
    - Other pre-loop status -> `set-status` recorded value on plan; missing -> leave `IN_PROGRESS`, report.
-   - For plan work (except pre-loop DONE): Verification fails -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
+   - For plan work (except pre-loop DONE): Verification fails -> marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
+   - For plan work (except pre-loop DONE): Verification fails -> marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision.
    - Pre-loop DONE verification fails -> plan stays DONE, report failure, no re-review for DONE decision.
    - S brief verification fails -> brief stays READY_FOR_REVIEW, report failure, no re-review for DONE decision.
    - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.

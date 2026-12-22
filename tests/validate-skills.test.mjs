@@ -2168,3 +2168,9 @@ test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> DONE', () => {
     assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** DONE'));
   });
 });
+
+test('ax-review restores pre-loop status when markerless fix loop verification fails', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('marker present -> restore nothing: leave `IN_PROGRESS`'), 'ax-review: marker-present branch missing');
+  assert.ok(review.includes('marker absent -> `set-status` recorded pre-loop value'), 'ax-review: markerless restore branch missing');
+});
