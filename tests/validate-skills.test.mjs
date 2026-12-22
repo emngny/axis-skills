@@ -1901,3 +1901,11 @@ test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside pla
   assert.ok(review.includes('same candidate pool as READY_FOR_REVIEW plans'), 'ax-review: combined pool wording missing');
   assert.ok(review.includes('Zero reviewable plans or eligible LOCKED S briefs'), 'ax-review: zero-candidate wording missing');
 });
+
+test('ax-review commit step includes tracked archived artifacts and non-ignored destinations', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo'), 'ax-review: archived artifact check missing');
+  assert.ok(review.includes('git -C <repo> ls-files --error-unmatch -- <old-path>'), 'ax-review: tracked old-path check missing');
+  assert.ok(review.includes('git -C <repo> check-ignore -q -- <archive-path>'), 'ax-review: ignored archive-path check missing');
+  assert.ok(review.includes('ignored -> skip `<archive-path>` and note it in the report'), 'ax-review: ignored archive-path report note missing');
+});

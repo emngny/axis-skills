@@ -156,9 +156,10 @@ Perform a high-signal code review of current changes against the selected plan a
    - `Finish review` chosen without transition (plan not `DONE` after step 5: MEDIUM+ findings remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review where status already `DONE`) -> do not ask; end.
    - Brief rollup already applied in step 5; never set brief DONE here.
    - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths (S brief: brief Implementation Steps targets).
-   - Plan artifact included only when `git -C <repo> ls-files --error-unmatch -- <plan-path>` exits 0.
+   - Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo: if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` in `in-scope paths`.
+   - For each tracked `<old-path>`, also include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> skip `<archive-path>` and note it in the report).
    - `Commit` -> per affected repo with non-empty in-scope list; skip empty-list repo entirely (never `git commit --` without paths).
-   - Run `git -C <repo> add -- <in-scope paths>` (untracked; staged, unstaged, untracked plan-scope files; plan artifact only when tracked).
+   - Run `git -C <repo> add -- <in-scope paths>` (staged, unstaged, untracked plan-scope files; archived artifacts only when tracked, plus non-ignored archive destinations).
    - Then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report.
    - `Commit & Push` -> commit above, then push: branch = `git -C <repo> branch --show-current` (empty = detached); remote = `git -C <repo> remote get-url origin`; no `origin` or detached -> skip push, keep commit, report reason; else `git -C <repo> push origin <branch>`.
    - Git failure (hook reject, non-fast-forward) -> keep `DONE`, report per repo `commit=<short-sha|none> push=<ok|skipped|failed: reason>`; continue remaining repos.
