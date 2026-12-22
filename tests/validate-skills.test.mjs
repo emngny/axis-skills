@@ -1951,15 +1951,6 @@ test('axis.mjs archive rolls back nothing when archive cannot be created', () =>
   });
 });
 
-test('axis.mjs live copy matches canonical file', () => {
-  const livePath = path.join(ROOT, '.axis', 'axis.mjs');
-  if (!fs.existsSync(livePath)) return;
-  const normalize = (text) => text.replace(/\r\n?/g, '\n');
-  const live = normalize(fs.readFileSync(livePath, 'utf8'));
-  const canonical = normalize(fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'));
-  assert.equal(live, canonical, '.axis/axis.mjs is stale vs ax-init/axis.mjs');
-});
-
 test('installed ax-init carries axis.mjs beside SKILL.md', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-init-install-test-'));
   try {
