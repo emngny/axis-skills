@@ -6,26 +6,17 @@ description: Turn an approved brief into a self-contained execution plan, splitt
 # Skill: ax-plan (Zero-Context Technical Spec)
 
 ## Locate AXIS
-- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repositories (`.git` file/directory) of current folder. Deduplicate by path.
-- Exactly one match -> treat as `<axis_root>`, no asking.
-- Multiple matches -> ask exact path, never choose automatically; mark nearest-to-current-folder match `(Recommended)` (self, ancestors upward, then children); wait for selection.
-- Zero matches -> stop, direct user to `/ax-init`.
-- Treat the selected location as `<axis_root>`.
-  - Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
-- ADR selection:
-  - For ADRs, use the `## ADR Index` section in `<axis_root>/.axis/context.md` (one line per ADR: repository-relative path — title [keywords]).
-  - Read in full only ADRs matching the current task; when relevance is uncertain, read it.
-  - If the index section is missing, generate it on this call from each `docs/adr/NNNN-*.md` filename, title line, and opening lines — silently, as derived data.
-  - If index line count differs from the count of `docs/adr/NNNN-*.md` files, refresh it (add missing, drop stale) before selecting.
-  - If the index is malformed or a listed file is missing, fall back to reading all ADRs.
-  - Compute this index in memory for selection only; never write `.axis/context.md` here.
-  - Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating the section if absent), never rewriting existing lines.
-- Preserve the context's `Work Dir:` value.
-  - Resolve absolute paths as-is and relative paths from `<axis_root>`.
-  - If absent, use `<axis_root>/.axis/work`.
-  - Use the resolved path as `<work_dir>` for all brief, plan, and handoff paths.
-- Stored **Brief:**/**Plan:** links are filenames only, resolved inside `<work_dir>` root.
-  - Date/topic and inside-`<work_dir>` checks unchanged.
+- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir) of current folder; deduplicate by path.
+- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait. Zero matches -> stop, direct to `/ax-init`.
+- Treat selected location as `<axis_root>`; read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
+
+- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: repo-relative path — title [keywords]); read in full only matching ADRs (when relevance is uncertain, read it).
+- Missing -> generate it on this call in memory from `docs/adr/NNNN-*.md` filename, title, and opening lines (silently, derived data).
+- If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed or missing file -> fall back to reading all ADRs.
+- Compute in memory only; never write `context.md` here. Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
+
+- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>` for all brief, plan, and handoff paths.
+- Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
 Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-context developer executes without reading its brief or guessing any detail.
