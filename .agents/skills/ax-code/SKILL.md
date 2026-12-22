@@ -89,7 +89,10 @@ Implement the selected plan exactly as specified, including unit tests and any p
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
    - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).
    - Fix loop maximum 3 attempts; attempt = one fix edit + one full Verification rerun; counter starts 0, increments after each failed full Verification, recorded in plan Verification as `- Fix attempts: N/3`.
-   - Third failure -> stop, native question tool prompt `Fix loop exhausted after 3 attempts.` and options `Stop here (Recommended)`, `Try one more fix`.
+   - Third failure -> stop, native question tool prompt `Fix loop exhausted after 3 attempts.`
+     - Plan work options: `Stop here (Recommended)`, `Try one more fix`, `Return plan to DRAFT and run ax-resolve`.
+     - `S` brief options: `Stop here (Recommended)`, `Try one more fix`.
+   - `Return plan to DRAFT and run ax-resolve` -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT`, then load skill `ax-resolve` via the `skill` tool.
    - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`.
 4. **Blocker Escalation:** Codebase contradicts plan -> STOP, native question tool; never silently improvise.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.

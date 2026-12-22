@@ -2174,3 +2174,14 @@ test('ax-review restores pre-loop status when markerless fix loop verification f
   assert.ok(review.includes('marker present -> restore nothing: leave `IN_PROGRESS`'), 'ax-review: marker-present branch missing');
   assert.ok(review.includes('marker absent -> `set-status` recorded pre-loop value'), 'ax-review: markerless restore branch missing');
 });
+
+test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
+  for (const name of ['ax-resolve', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('retry once'), `${name}: missing subagent retry rule`);
+    assert.ok(content.includes('Fall back to inline adversarial audit (Recommended)'), `${name}: missing inline adversarial fallback option`);
+  }
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('Return plan to DRAFT and run ax-resolve'), 'ax-code: missing DRAFT return option');
+  assert.ok(code.includes('set-status <selected plan path> DRAFT'), 'ax-code: missing DRAFT set-status command');
+});
