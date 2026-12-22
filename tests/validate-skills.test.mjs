@@ -362,7 +362,7 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
   assert.ok(skill.includes('for S work print the selected brief path instead'), 'ax-code: S brief path handoff pin missing');
-  assert.ok(skill.includes('for S work run no set-status command (brief stays LOCKED)'), 'ax-code: S fix-loop no-status pin missing');
+  assert.ok(skill.includes('for S work run no set-status command (brief stays READY_FOR_REVIEW)'), 'ax-code: S fix-loop no-status pin missing');
   assert.ok(review.includes('For an S brief: run no set-status command'), 'ax-review: S fix-loop no-status pin missing');
   assert.ok(review.includes('S brief verification passes -> re-run review from step 2'), 'ax-review: S re-review pin missing');
   assert.ok(review.includes('Exception: S-brief fix-loop re-reviews'), 'ax-review: S re-review delegation exception pin missing');
@@ -659,7 +659,7 @@ test('ax-review gates archive on brief DONE rollup', () => {
   assert.ok(review.includes('Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.'), 'ax-review: non-DONE sibling skip rule missing');
   assert.ok(review.includes('archive --dry-run <linked brief path>'), 'ax-review: S brief dry-run pre-check missing');
   assert.ok(review.includes('only when this `DONE` transition completes brief `DONE` rollup'), 'ax-review: rollup gate on dry-run missing');
-  assert.ok(review.includes('S brief prior `LOCKED` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first'), 'ax-review: S brief LOW-only Finish DONE missing');
+  assert.ok(review.includes('S brief prior `READY_FOR_REVIEW` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first'), 'ax-review: S brief LOW-only Finish DONE missing');
   assert.ok(review.includes('Under those same conditions (S exception to the else clause above)'), 'ax-review: S brief LOW-only Finish guard missing');
   assert.ok(review.includes('via the S PASSED branch or LOW-only Finish'), 'ax-review: S LOW-only Finish commit-question condition missing');
   const dryRunAt = review.indexOf('archive --dry-run <selected plan path>');
@@ -938,7 +938,7 @@ test('ax-grill asks frontier rounds without a per-turn cap', () => {
 });
 
 const AXIS_TRANSITIONS = {
-  LOCKED: ['PLANNED', 'DONE'],
+  LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'DONE'],
   PLANNED: ['DONE'],
   DRAFT: ['READY'],
   READY: ['IN_PROGRESS', 'DRAFT'],
@@ -1906,10 +1906,12 @@ test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside pla
   assert.ok(code.includes('S brief selected (explicitly or auto-discovered eligible LOCKED S brief) -> proceed to S execution below.'), 'ax-code: Hard Gate S-brief wording missing');
   assert.ok(code.includes('S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.'), 'ax-code: explicit-selection sentence must stay intact');
 
+  const reviewFilterPhrase = 'Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines)';
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes(filterPhrase), 'ax-review: eligible LOCKED S-brief filter missing');
+  assert.ok(review.includes(reviewFilterPhrase), 'ax-review: eligible READY_FOR_REVIEW S-brief filter missing');
   assert.ok(review.includes('same candidate pool as READY_FOR_REVIEW plans'), 'ax-review: combined pool wording missing');
-  assert.ok(review.includes('Zero reviewable plans or eligible LOCKED S briefs'), 'ax-review: zero-candidate wording missing');
+  assert.ok(review.includes('Zero reviewable plans or eligible READY_FOR_REVIEW S briefs'), 'ax-review: zero-candidate wording missing');
+  assert.ok(review.includes('explicit LOCKED S brief -> stop, route to `/ax-code`'), 'ax-review: explicit LOCKED S-brief route missing');
 });
 
 test('ax-review commit step includes tracked archived artifacts and non-ignored destinations', () => {
@@ -2154,4 +2156,15 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.includes('Update ADR README (Recommended)'), 'ax-init: missing ADR README sync prompt');
   assert.ok(init.includes('approved `<axis_root>/docs/adr/README.md` update'), 'ax-init: missing ADR README Hard Gate exception');
+});
+
+test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> DONE', () => {
+  withAxisDir({ 's-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {
+    const r1 = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
+    assert.equal(r1.status, 0, r1.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
+    const r2 = axis(['set-status', 's-brief.md', 'DONE']);
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** DONE'));
+  });
 });

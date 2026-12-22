@@ -25,14 +25,14 @@ Perform a high-signal code review of current changes against the selected plan a
 - Resolve selected plan only when explicitly selected for this job and inside resolved `<work_dir>`.
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`); offer only `**Status:** READY_FOR_REVIEW` (`READY`/`IN_PROGRESS`/`DONE` skipped unless explicitly selected).
-- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY_FOR_REVIEW plans.
+- Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY_FOR_REVIEW plans.
 - Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
 - Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
 - Question canceled -> stop: no candidate, not absent, modify no files.
-- Zero reviewable plans or eligible LOCKED S briefs, but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
+- Zero reviewable plans or eligible READY_FOR_REVIEW S briefs, but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
 - Selecting non-reviewable plan -> same mapping, stop, no review.
-- Zero reviewable plans or eligible LOCKED S briefs and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
-- Explicit LOCKED S brief with Implementation Steps reviewable; invalid selection -> stop, report exact path.
+- Zero reviewable plans or eligible READY_FOR_REVIEW S briefs and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
+- Explicit READY_FOR_REVIEW S brief with Implementation Steps reviewable; explicit LOCKED S brief -> stop, route to `/ax-code`; invalid selection -> stop, report exact path.
 - Selected plan path used for all scope/handoff; linked brief read in full for step 4 Acceptance Criteria audit (plan primary scope).
 - Never rename/delete artifacts.
 
@@ -114,12 +114,12 @@ Perform a high-signal code review of current changes against the selected plan a
    - Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.
    - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only or waived-MEDIUM Finish DONE rolls up too.
    - Archived artifacts terminal: enumeration/selection covers `<work_dir>` root only, `archive/` excluded; never offer/select archived brief/plans.
-   - S brief PASSED: prior brief `**Status:** LOCKED` -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE` (zero Plan lines case) and `archive <linked brief path>`.
+   - S brief PASSED: prior brief `**Status:** READY_FOR_REVIEW` -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE` (zero Plan lines case) and `archive <linked brief path>`.
    - Prior `DONE` -> unchanged, output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`
    - Other prior status (`READY`, `IN_PROGRESS`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.` instead.
    - Never set `DONE` on incomplete/failed review.
    - Review complete + only `LOW` + `Finish review`, or no `CRITICAL`/`HIGH` + `Finish review (waive MEDIUM)` -> `set-status` DONE on plan only if prior `READY_FOR_REVIEW`; else status unchanged; report keeps findings; `CRITICAL`/`HIGH` never DONE.
-     - Under those same conditions (S exception to the else clause above), S brief prior `LOCKED` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE`.
+     - Under those same conditions (S exception to the else clause above), S brief prior `READY_FOR_REVIEW` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE`.
      - Then `archive <linked brief path>`; output `PASSED: Ready to ship.`
    - Scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, never `PASSED`; ask via native question tool to confirm repo scope or exact base.
 6. **Handoff:**
@@ -129,7 +129,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Either fix option -> fix covered findings this session.
    - For plan work (except pre-loop DONE): Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
    - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies); record nothing.
-   - For an S brief: run no set-status command (brief stays LOCKED, no marker applies); record nothing.
+   - For an S brief: run no set-status command (brief stays READY_FOR_REVIEW, no marker applies); record nothing.
    - Apply fixes; re-run every plan verification command.
    - S brief verification passes -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory) same run/selected brief, reusing stored `review_scope` without re-asking the scope question; step 5 S PASSED branch applies.
    - All pass + pre-loop `READY_FOR_REVIEW` or `IN_PROGRESS` w/ marker -> `set-status` READY_FOR_REVIEW on plan.
@@ -138,11 +138,11 @@ Perform a high-signal code review of current changes against the selected plan a
    - Other pre-loop status -> `set-status` recorded value on plan; missing -> leave `IN_PROGRESS`, report.
    - For plan work (except pre-loop DONE): Verification fails -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
    - Pre-loop DONE verification fails -> plan stays DONE, report failure, no re-review for DONE decision.
-   - S brief verification fails -> brief stays LOCKED, report failure, no re-review for DONE decision.
+   - S brief verification fails -> brief stays READY_FOR_REVIEW, report failure, no re-review for DONE decision.
    - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
    - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
    - Findings remain -> ask handoff again, then STOP.
-   - `Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE` this review (plan `READY_FOR_REVIEW` -> `DONE` or S brief `LOCKED` -> `DONE` via the S PASSED branch or LOW-only Finish or waived-MEDIUM Finish):
+   - `Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE` this review (plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived-MEDIUM Finish):
      - Affected repo has committable in-scope changes -> ask via native question tool *"Plan is DONE. Commit changes?"* with exactly `Commit (Recommended)`, `Commit & Push`, `Do nothing`.
      - No committable change in any repo -> do not ask; end.
    - `Finish review` or `Finish review (waive MEDIUM)` chosen without transition (plan not `DONE` after step 5: `CRITICAL`/`HIGH` or unwaived `MEDIUM` remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review) -> do not ask; end.
