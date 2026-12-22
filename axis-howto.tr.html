@@ -310,7 +310,7 @@
         <div class="role">Denetim & READY</div>
       </div>
       <span class="arrow">→</span>
-      <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span>
+      <span class="reset-badge">↻ Yeni Sohbet (L önerilir; M kalır)</span>
       <span class="arrow">→</span>
       <div class="step-node">
         <div class="cmd">/ax-code</div>
@@ -334,12 +334,12 @@
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler.</p>
+        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
         <p>Çok dosya okuma, sembol tarama, uzun test logları ve büyük <code>git diff</code> incelemeleri destekleyen ortamlarda subagent'a devredilir; ana sohbete sadece kısa özet döner.</p>
-        <p>Subagent aracı olmayan hostlar aynı denetimleri satır içi (inline) çalıştırır. Inspection kaydı yine zorunludur ve inline denetimler şeytanın avukatı bölümü içermelidir: plan READY olmadan veya review geçmeden önce, farklı kategorilerden (sınır değer, hata yolu, test boşluğu, varsayım kırma, kapsam kaçağı) dosya:satır referanslı en az iki meydan okuma kaydedilmelidir.</p>
+        <p>Subagent aracı olmayan hostlar aynı denetimleri satır içi (inline) çalıştırır. Inspection kaydı yine zorunludur ve inline denetimler şeytanın avukatı bölümü içermelidir: plan READY olmadan veya review geçmeden önce, farklı kategorilerden (sınır değer, hata yolu, test boşluğu, varsayım kırma, kapsam kaçağı, sahte-yeşil test, kaçırılan değişim kaynağı) dosya:satır referanslı en az iki meydan okuma kaydedilmelidir.</p>
       </div>
       <div class="rule-card">
         <h3>Hızlı Çoktan Seçmeli Akış</h3>

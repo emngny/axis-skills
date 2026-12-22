@@ -645,6 +645,36 @@ test('guides sc-bug flows match S short path and M stay-in-chat rules', () => {
   }
 });
 
+test('guides align main badges, reset card M sentence and review categories', () => {
+  const guides = [
+    ['EN', fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8')],
+    ['TR', fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8')],
+  ];
+  const expected = {
+    EN: {
+      badges: ['↻ New Chat (L recommended; M stays)', '↻ New Chat (recommended)'],
+      mSentence: 'For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review.',
+      categories: ['fake-green test', 'missed change source'],
+    },
+    TR: {
+      badges: ['↻ Yeni Sohbet (L önerilir; M kalır)', '↻ Yeni Sohbet (önerilen)'],
+      mSentence: 'M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.',
+      categories: ['sahte-yeşil test', 'kaçırılan değişim kaynağı'],
+    },
+  };
+  for (const [name, content] of guides) {
+    const marker = content.indexOf('<!-- 2. GOLDEN RULES -->');
+    assert.ok(marker >= 0, `${name} guide: GOLDEN RULES marker not found`);
+    const mainRegion = content.slice(0, marker);
+    const badges = [...mainRegion.matchAll(/<span class="reset-badge">(.*?)<\/span>/g)].map(([, t]) => t);
+    assert.deepEqual(badges, expected[name].badges, `${name} guide: main-diagram badges mismatch`);
+    assert.ok(content.includes(expected[name].mSentence), `${name} guide: Context Reset card M sentence missing`);
+    for (const category of expected[name].categories) {
+      assert.ok(content.includes(category), `${name} guide: missing review category ${category}`);
+    }
+  }
+});
+
 test('ax-init resolves Work Dir relative to axis_root for root and child setups', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.includes('For any new setup (root or child), record `Work Dir: .axis/work` (relative to `<axis_root>`).'), 'ax-init: unified root/child Work Dir rule missing');
