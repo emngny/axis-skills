@@ -106,12 +106,13 @@ Perform a high-signal code review of current changes against the selected plan a
    - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests; `MEDIUM` performance/maintainability/glossary violation; `LOW` minor cleanup.
    - Omit empty tiers. Each finding: `- \`file:line\` — issue + 1-line fix`.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes exist, no findings remain.
-   - On PASSED, run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
-   - After plan DONE, resolve brief via `**Brief:**`, read brief `**Status:**`/`**Plan:**`; if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`, run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE`; else brief unchanged.
-   - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only or waived-MEDIUM Finish DONE rolls up too.
+   - On PASSED with prior `**Status:** READY_FOR_REVIEW`, resolve brief via `**Brief:**` and read brief `**Status:**`/`**Plan:**` statuses before changing any status.
    - Archive ordering: run `node <axis_root>/.axis/axis.mjs archive --dry-run <selected plan path>` before status changes only when this `DONE` transition completes brief `DONE` rollup (collision -> stop, statuses unchanged).
+   - Then run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
+   - After plan DONE, if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`, run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE`, then run `node <axis_root>/.axis/axis.mjs archive <selected plan path>`.
+   - `archive` verifies the DONE gates, refuses on any `archive/` collision, and moves the brief and every `**Plan:**`-listed plan.
    - Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.
-   - Only after successful DONE+rollup run `node <axis_root>/.axis/axis.mjs archive <selected plan path>`; the command verifies the DONE gates, refuses on any `archive/` collision, and moves the brief and every `**Plan:**`-listed plan.
+   - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only or waived-MEDIUM Finish DONE rolls up too.
    - Archived artifacts terminal: enumeration/selection covers `<work_dir>` root only, `archive/` excluded; never offer/select archived brief/plans.
    - S brief PASSED: prior brief `**Status:** LOCKED` -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE` (zero Plan lines case) and `archive <linked brief path>`.
    - Prior `DONE` -> unchanged, output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`

@@ -661,6 +661,9 @@ test('ax-review gates archive on brief DONE rollup', () => {
   assert.ok(review.includes('S brief prior `LOCKED` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first'), 'ax-review: S brief LOW-only Finish DONE missing');
   assert.ok(review.includes('Under those same conditions (S exception to the else clause above)'), 'ax-review: S brief LOW-only Finish guard missing');
   assert.ok(review.includes('via the S PASSED branch or LOW-only Finish'), 'ax-review: S LOW-only Finish commit-question condition missing');
+  const dryRunAt = review.indexOf('archive --dry-run <selected plan path>');
+  const planDoneAt = review.indexOf('set-status <reviewed plan path> DONE');
+  assert.ok(dryRunAt >= 0 && planDoneAt > dryRunAt, 'ax-review: archive --dry-run must precede set-status DONE on plan');
 });
 
 test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
