@@ -11,7 +11,7 @@ function fail(message, code) {
   process.exit(code);
 }
 function hasProvenanceMarker(text) { const lines = text.split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\* \S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready] | archive [--dry-run] <plan-or-brief>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief>';
 function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.match(/^\*\*Status:\*\* (\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? match[1] : null }; }
 
 if (cmd === 'status') {
@@ -25,7 +25,8 @@ if (cmd === 'status') {
   }
 } else if (cmd === 'set-status') {
   const [file, status, ...flags] = args;
-  if (flags.some((f) => f !== '--marker-ready')) fail(USAGE, 2);
+  if (flags.some((f) => f !== '--marker-ready' && f !== '--clear-marker')) fail(USAGE, 2);
+  if (flags.includes('--marker-ready') && flags.includes('--clear-marker')) fail(USAGE, 2);
   if (!ALLOWED.has(status)) fail(`axis: invalid status: ${status}`, 2);
   const { text, status: currentStatus } = readStatus(file);
   const legal = TRANSITIONS[currentStatus];
@@ -35,6 +36,9 @@ if (cmd === 'status') {
   if (flags.includes('--marker-ready') && !(currentStatus === 'READY' && status === 'IN_PROGRESS')) {
     fail('axis: --marker-ready requires READY -> IN_PROGRESS', 2);
   }
+  if (flags.includes('--clear-marker') && !(currentStatus === 'IN_PROGRESS' && status === 'READY')) {
+    fail('axis: --clear-marker requires IN_PROGRESS -> READY', 2);
+  }
   let next = text.replace(/^\*\*Status:\*\* \S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     const crlf = next.includes('\r\n');
@@ -42,6 +46,10 @@ if (cmd === 'status') {
   }
   if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     fail('axis: --marker-ready marker was not inserted', 2);
+  }
+  if (flags.includes('--clear-marker') && hasProvenanceMarker(next)) {
+    next = next.replace(/^(\*\*Status:\*\* \S+[^\r\n\u2028\u2029]*)(\r\n|[\r\n\u2028\u2029])\*\*Implementation started from:\*\* READY[ \t]*(\r\n|[\r\n\u2028\u2029])?/m, (_, statusLine, sep1, sep2) => (sep2 ? `${statusLine}${sep1}` : statusLine));
+    if (hasProvenanceMarker(next)) fail('axis: --clear-marker marker was not cleared', 2);
   }
   fs.writeFileSync(file, next, 'utf8');
   console.log(`axis: ${file} -> ${status}`);

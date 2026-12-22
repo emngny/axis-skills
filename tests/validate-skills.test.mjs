@@ -1909,3 +1909,74 @@ test('ax-review commit step includes tracked archived artifacts and non-ignored 
   assert.ok(review.includes('git -C <repo> check-ignore -q -- <archive-path>'), 'ax-review: ignored archive-path check missing');
   assert.ok(review.includes('ignored -> skip `<archive-path>` and note it in the report'), 'ax-review: ignored archive-path report note missing');
 });
+
+test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent marker only', () => {
+  const lf = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n**Brief:** b.md\n',
+  });
+  assert.equal(lf.result.status, 0, lf.result.stderr);
+  assert.equal(lf.files['plan.md'], '**Status:** READY\n**Brief:** b.md\n');
+
+  const crlf = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n**Brief:** b.md\r\n',
+  });
+  assert.equal(crlf.result.status, 0, crlf.result.stderr);
+  assert.equal(crlf.files['plan.md'], '**Status:** READY\r\n**Brief:** b.md\r\n');
+
+  const noEof = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY   \t',
+  });
+  assert.equal(noEof.result.status, 0, noEof.result.stderr);
+  assert.equal(noEof.files['plan.md'], '**Status:** READY');
+
+  const markerless = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n\n**Implementation started from:** READY\n**Brief:** b.md\n',
+  });
+  assert.equal(markerless.result.status, 0, markerless.result.stderr);
+  assert.equal(markerless.files['plan.md'], '**Status:** READY\n\n**Implementation started from:** READY\n**Brief:** b.md\n');
+
+  const dup = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(dup.result.status, 0, dup.result.stderr);
+  assert.equal(dup.files['plan.md'], '**Status:** READY\n');
+
+  const crOnly = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\r**Implementation started from:** READY\r**Brief:** b.md\r',
+  });
+  assert.equal(crOnly.result.status, 0, crOnly.result.stderr);
+  assert.equal(crOnly.files['plan.md'], '**Status:** READY\r**Brief:** b.md\r');
+
+  const lsSep = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\u2028**Implementation started from:** READY\u2028**Brief:** b.md\n',
+  });
+  assert.equal(lsSep.result.status, 0, lsSep.result.stderr);
+  assert.equal(lsSep.files['plan.md'], '**Status:** READY\u2028**Brief:** b.md\n');
+
+  const bogus = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker', '--bogus'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(bogus.result.status, 2);
+  assert.ok(bogus.result.stderr.includes('usage:'), bogus.result.stderr);
+  assert.equal(bogus.files['plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+
+  const both = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(both.result.status, 2);
+  assert.ok(both.result.stderr.includes('usage:'), both.result.stderr);
+  assert.equal(both.files['plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+
+  for (const [from, to] of [['READY', 'IN_PROGRESS'], ['IN_PROGRESS', 'IN_PROGRESS'], ['READY', 'READY'], ['IN_PROGRESS', 'READY_FOR_REVIEW']]) {
+    const content = `**Status:** ${from}\n`;
+    const bad = runAxis(['set-status', 'plan.md', to, '--clear-marker'], { 'plan.md': content });
+    assert.equal(bad.result.status, 2, `${from} -> ${to}`);
+    assert.ok(bad.result.stderr.includes('requires IN_PROGRESS -> READY'), bad.result.stderr);
+    assert.equal(bad.files['plan.md'], content);
+  }
+
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('`Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`'));
+  assert.ok(code.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`'));
+  assert.ok(code.includes('set-status <plan path> READY --clear-marker'));
+});

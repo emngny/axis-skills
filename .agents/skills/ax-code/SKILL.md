@@ -42,10 +42,11 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - READY plans or eligible LOCKED S briefs also exist -> print this listing first, then combined-pool selection proceeds under rules below; never silently skip markerless plans.
 - Auto-select one candidate; multiple -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
 - Question canceled -> stop: no candidate selected, do not treat candidates absent, modify no files.
-- Zero READY plans or eligible LOCKED S briefs + any `IN_PROGRESS` plan lacking `**Implementation started from:** READY` -> list every exact path, stop for manual recovery before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
-- Zero READY plans or eligible LOCKED S briefs + exactly one `IN_PROGRESS` plan with `**Implementation started from:** READY` in `<work_dir>` -> print plain text: `Interrupted plan found: <exact resolved plan path>. Select it explicitly to resume.`
+- Zero READY plans or eligible LOCKED S briefs + markerless `IN_PROGRESS` plan(s) -> list every exact path before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
+  - Ask: `Stop here (Recommended)`, `Reset to READY (no code written)` (multiple -> ask which exact path to reset or `Stop here (Recommended)`).
+- Zero READY plans or eligible LOCKED S briefs + exactly one `IN_PROGRESS` plan with `**Implementation started from:** READY` in `<work_dir>` -> ask via native question tool: `Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`.
 - Two or more such plans -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
-- Do not change status in either case.
+- Do not change status unless user explicitly selects `Reset to READY (no code written)`.
 - Zero READY plans or eligible LOCKED S briefs and no plan candidates -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
 - S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.
 - Resolve plan brief from `**Brief:**` metadata: filename-only inside `<work_dir>` root; resolved path must exist inside `<work_dir>`, matching date and sibling topic (equal or `<brief-topic>-` prefix) when both dated.
@@ -61,7 +62,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
   - A new implementation requires `**Status:** READY`.
   - An explicitly selected resume requires `**Status:** IN_PROGRESS` and `**Implementation started from:** READY`.
   - `DRAFT` plan -> `/ax-resolve`.
-  - `IN_PROGRESS` plan without marker is never sent to `/ax-resolve`: stop, ask user manual recovery.
+  - `IN_PROGRESS` plan without marker is never sent to `/ax-resolve`: use guided recovery prompt (`Stop here (Recommended)` / `Reset to READY (no code written)`).
   - `READY_FOR_REVIEW` or `DONE` plans -> `/ax-review`.
 - Start new implementation only when one AXIS location selected, brief+plan exist, plan `READY`.
 - Resume only explicitly selected `IN_PROGRESS` plan with READY provenance marker.
@@ -85,7 +86,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - Baseline FAIL -> record failing names verbatim; proceed; final pass iff failures subset of baseline failures; fix any new failure.
    - Explicitly selected resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
    - Resume: map each Atomic Step to existing code, record unfinished steps, implement only those, run every `Verification` command; refuse `**Status:** READY_FOR_REVIEW` until every step's code exists and all commands pass.
-   - Crashed `IN_PROGRESS` plan returns to `READY` only by manual user edit after user confirms no implementation code written; user removes `**Implementation started from:** READY` line in that edit; this skill never performs reset.
+   - Crashed `IN_PROGRESS` plan: on `Reset to READY (no code written)`, confirm no implementation code was written and run `node <axis_root>/.axis/axis.mjs set-status <plan path> READY --clear-marker` (never automatically; canceled/stop -> modify no files).
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: brief stays LOCKED until ax-review; READY_FOR_REVIEW applies only to plans.
    - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
