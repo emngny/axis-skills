@@ -2180,8 +2180,17 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(content.includes('retry once'), `${name}: missing subagent retry rule`);
     assert.ok(content.includes('Fall back to inline adversarial audit (Recommended)'), `${name}: missing inline adversarial fallback option`);
+    assert.ok(content.includes("devil's-advocate rules below mandatory"), `${name}: missing mandatory devil's-advocate note`);
+    assert.ok(content.includes('`Stop here`'), `${name}: missing Stop here outcome`);
   }
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('Return plan to DRAFT and run ax-resolve'), 'ax-code: missing DRAFT return option');
-  assert.ok(code.includes('set-status <selected plan path> DRAFT'), 'ax-code: missing DRAFT set-status command');
+  assert.ok(code.includes('set-status <selected plan path> DRAFT --clear-marker'), 'ax-code: missing DRAFT --clear-marker command');
+  assert.ok(code.includes('load skill `ax-resolve` via the `skill` tool'), 'ax-code: missing ax-resolve skill load');
+  assert.ok(code.includes('`S` brief options: `Stop here (Recommended)`, `Try one more fix`.'), 'ax-code: missing S brief exclusion');
+  const draftClear = runAxis(['set-status', 'plan.md', 'DRAFT', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(draftClear.result.status, 0, draftClear.result.stderr);
+  assert.equal(draftClear.files['plan.md'], '**Status:** DRAFT\n');
 });

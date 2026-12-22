@@ -44,7 +44,7 @@ Perform a high-signal code review of current changes against the selected plan a
 - Subagent returns only concrete `file:line` findings + per-repo/source inspection record (result; failed check: exact command, exit status, error).
 - Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH.
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent.
-- NEVER declare `PASSED` or set `DONE` without that record; no subagent/record -> `REVIEW INCOMPLETE`.
+- NEVER declare `PASSED` or set `DONE` without that record; no subagent or retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
   - Subagent error, timeout, or incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`. Inline fallback keeps the devil's-advocate rules below mandatory.
 - Host without a subagent tool -> inspect inline yourself; inspection record mandatory; absent -> REVIEW INCOMPLETE.
   - Inline inspection is adversarial: before PASSED or DONE, the inspection record must contain a devil's-advocate section.

@@ -37,8 +37,8 @@ if (cmd === 'status') {
   if (flags.includes('--marker-ready') && !(currentStatus === 'READY' && status === 'IN_PROGRESS')) {
     fail('axis: --marker-ready requires READY -> IN_PROGRESS', 2);
   }
-  if (flags.includes('--clear-marker') && !(currentStatus === 'IN_PROGRESS' && status === 'READY')) {
-    fail('axis: --clear-marker requires IN_PROGRESS -> READY', 2);
+  if (flags.includes('--clear-marker') && !(currentStatus === 'IN_PROGRESS' && (status === 'READY' || status === 'DRAFT'))) {
+    fail('axis: --clear-marker requires IN_PROGRESS -> READY or DRAFT', 2);
   }
   let next = text.replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {

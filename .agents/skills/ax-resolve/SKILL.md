@@ -71,7 +71,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).
   - Follow-up read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) likewise go to a subagent.
   - NEVER set `READY` without that subagent inspection record.
-    - If no subagent is available or returns no record -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
+    - If no subagent is available, or after retry/fallback is declined (`Stop here`) -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
     - Subagent error, timeout, or incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`. Inline fallback keeps the devil's-advocate rules below mandatory.
   - Host without a subagent tool -> audit inline yourself; inspection record remains mandatory; absent -> RESOLVE INCOMPLETE, keep DRAFT.
     - Inline audit is adversarial: before READY, the inspection record must contain a devil's-advocate section.
