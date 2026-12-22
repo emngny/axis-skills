@@ -57,6 +57,7 @@ if (cmd === 'status') {
 } else if (cmd === 'archive') {
   const dryRun = args[0] === '--dry-run';
   const file = dryRun ? args[1] : args[0];
+  if (args.length > (dryRun ? 2 : 1)) fail(USAGE, 2);
   if (!file) fail(USAGE, 2);
   const { text: givenText, status: givenStatus } = readStatus(file);
   const workDir = path.dirname(file);

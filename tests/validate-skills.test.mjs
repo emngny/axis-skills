@@ -1714,6 +1714,21 @@ test('axis.mjs archive --dry-run without a path prints usage', () => {
   });
 });
 
+test('axis.mjs archive rejects trailing --dry-run after file without moving', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const plan = '# Plan\n\n**Status:** DONE\n';
+  withAxisDir({ [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName, '--dry-run']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('[--dry-run]'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    const extra = axis(['archive', planName, 'extra']);
+    assert.equal(extra.status, 2, extra.stderr);
+    assert.ok(extra.stderr.includes('[--dry-run]'), extra.stderr);
+  });
+});
+
 test('axis.mjs archive --dry-run refuses an already archived file', () => {
   const planName = '02-2026-12-19-demo-plan.md';
   const plan = '# Plan\n\n**Status:** DONE\n';
