@@ -2050,3 +2050,9 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
   assert.ok(planLine.includes('print a 1-line note and write `**Size:** L`') && planLine.includes('; do not stop or ask.') && !planLine.includes('Continue as full flow'));
   assert.ok(codeLine.includes('M criteria exceeded mid-flight') && codeLine.includes('continue under `L` handoff; do not stop or ask.') && !codeLine.includes('ask full-flow'));
 });
+
+test('ax-grill clarifies what S exception skips', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('`S exception (skips ax-plan and ax-resolve)`'), 'ax-grill: clarified S exception label missing');
+  assert.ok(!grill.includes('`S exception`'), 'ax-grill: bare S exception label remains');
+});
