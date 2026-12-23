@@ -62,6 +62,13 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - Approved -> change only the shown AGENTS files and exactly as approved; preserve all other bytes, then validate markers in every target again.
      - Resume setup only when every target is valid.
    - On filesystem error, stop and report the error and any partial approved repair; do not claim transactional rollback.
+
+**Create-If-Missing Approval Gate:** Before step 4, compute the missing set among `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, `<axis_root>/.axis/axis.mjs`, and `<axis_root>/docs/adr/README.md`.
+Resolve the work dir first (step 8 rules; default `<axis_root>/.axis/work` when context.md is missing); it joins the missing set only if that folder does not exist.
+If that set is non-empty, list it and ask via the native question tool: `Initialize these files (Recommended)` / `Cancel`.
+Cancel -> write nothing from step 4 onward, report cancelled, and stop; the calling skill does not proceed in that run.
+Initialize these files -> continue at step 4; the create-if-missing steps below still skip targets that exist.
+
 4. **Create Context:** At the selected location, create `.axis/context.md` only if missing.
    - Keep it strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints, an empty `## ADR Index` section, and `Work Dir:`.
    - For any new setup (root or child), record `Work Dir: .axis/work` (relative to `<axis_root>`).

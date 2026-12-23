@@ -2313,6 +2313,10 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.includes('Update ADR README (Recommended)'), 'ax-init: missing ADR README sync prompt');
   assert.ok(init.includes('approved `<axis_root>/docs/adr/README.md` update'), 'ax-init: missing ADR README Hard Gate exception');
+  assert.ok(init.includes('Initialize these files (Recommended)'), 'ax-init: missing create-if-missing approval option');
+  assert.ok(init.includes('Cancel -> write nothing from step 4 onward'), 'ax-init: missing create-if-missing Cancel semantics');
+  assert.ok(init.includes('compute the missing set'), 'ax-init: missing create-if-missing set computation');
+  assert.ok(init.includes('If that set is non-empty, list it'), 'ax-init: missing create-if-missing listing condition');
 });
 
 test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> LOCKED -> READY_FOR_REVIEW -> DONE', () => {
@@ -2425,4 +2429,6 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assert.ok(init.includes('If the workspace root is not a Git repository, the first direct child Git repository'), 'ax-init: line ~45 detection condition must stay intact');
 
   assert.ok(readme.includes('- **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).'), 'README: multi-repo bullet pin missing');
+  assert.ok(readme.includes('starts only from a `Status: READY` plan or an eligible `LOCKED` S brief'), 'README: ax-code LOCKED S brief entry pin missing');
+  assert.ok(readme.includes('Implement a READY plan or locked S brief'), 'README: ax-code table LOCKED S brief entry pin missing');
 });

@@ -48,12 +48,12 @@ npx skills update --source emngny/axis-skills -g
 | `ax-grill` | Clarify task requirements and produce a brief. |
 | `ax-plan` | Turn an approved brief into a self-contained execution plan. |
 | `ax-resolve` | Audit a draft plan, resolve gaps, and mark it READY. |
-| `ax-code` | Implement a READY AXIS plan with its required tests and verification. |
+| `ax-code` | Implement a READY plan or locked S brief with its required tests and verification. |
 | `ax-review` | Review repository changes against their execution plan. |
 
 ## What we did well
 
-- **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan; explicitly selected `IN_PROGRESS` work can resume with READY provenance (`.agents/skills/ax-code/SKILL.md`).
+- **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan or an eligible `LOCKED` S brief; explicitly selected `IN_PROGRESS` work can resume with READY provenance (`.agents/skills/ax-code/SKILL.md`).
 - **Size-based fresh-chat handoffs** — `S` briefs continue in the same chat through `/ax-review`. `M` work (3-5 files, <=8 steps) keeps `ax-plan`, `ax-resolve`, and `ax-code` in one chat and recommends a fresh chat before `/ax-review`. `L` plans recommend a fresh chat after `/ax-resolve` and after `/ax-code`, printing a copy-pasteable handoff block (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`).
 - **Safe, atomic archiving** — after review marks every plan and brief `DONE`, `axis.mjs archive` verifies the full chain is `DONE` and checks for `archive/` collisions before moving a single file.
 - **Adversarial inline fallback** — when a host lacks subagent tools, inline audits require a devil's-advocate section with at least 2 `file:line`-referenced challenges from different categories before `READY` or `PASSED`.
