@@ -6,17 +6,14 @@ description: Review repository changes against their execution plan and brief cr
 # Skill: ax-review (Diff & Plan Audit)
 
 ## Locate AXIS
-- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir) of current folder; deduplicate by path.
-- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
+- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir); deduplicate.
+- 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via the `skill` tool and initialize.
-- Treat selected location as `<axis_root>`; read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
-
-- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: repo-relative path — title [keywords]); read in full only matching ADRs (when relevance is uncertain, read it).
-- Missing -> generate it on this call in memory from `docs/adr/NNNN-*.md` filename, title, and opening lines (silently, derived data).
-- If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed or missing file -> fall back to reading all ADRs.
-- Compute in memory only; never write `context.md` here. Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
-
-- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>` for all brief, plan, and handoff paths.
+- Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
+- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
+- Missing index -> generate it on this call in memory from `docs/adr/NNNN-*.md`. If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
+- In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
+- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
@@ -28,6 +25,7 @@ Perform a high-signal code review of current changes against the selected plan a
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`); offer only `**Status:** READY_FOR_REVIEW` (`READY`/`IN_PROGRESS`/`DONE` skipped unless explicitly selected).
 - Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)
   in the same candidate pool as READY_FOR_REVIEW plans.
+- Deterministic helper: `node <axis_root>/.axis/axis.mjs discover <work_dir>` classifies `READY_FOR_REVIEW_PLAN` and `READY_FOR_REVIEW_S_BRIEF`.
 - Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
 - Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
 - Question canceled -> stop: no candidate, not absent, modify no files.
@@ -70,29 +68,21 @@ Perform a high-signal code review of current changes against the selected plan a
    - Repo missing, ambiguous path mapping, or no repo rows -> incomplete; ask user confirm scope.
 2. **Choose and Verify Base Per Repository:**
    - Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.
-   - Dirty in-scope path -> ask via native question tool: Full review (committed + working tree) (Recommended) / Review working-tree changes only (excludes committed changes).
-   - No dirty -> branch-base flow below unchanged.
-   - Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking.
-   - Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS.
-   - review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison); inspect staged, unstaged, untracked per step 3; committed excluded (note in report); skipped checks complete, never REVIEW INCOMPLETE.
-   - review_scope = committed+working-tree: branch-base flow unchanged, incl. ADR 0004 derivation.
-   - Git runs in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status.
-   - Use repo plan entry; branches only fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`.
-   - **Full branch review:** present `Branch:` row ≠ `Unknown—ask at review` used as-is; skip derivation. `Unknown—ask at review` = absent; derive + offer default branch recommended; ask exact ref only if chain fails.
-   - Resolve `refs/remotes/origin/HEAD` via `git symbolic-ref -q refs/remotes/origin/HEAD` -> branch; prefer existing `refs/heads/<branch>`, else `refs/remotes/origin/<branch>`; unresolved/fail -> `refs/heads/main`; fail -> ask exact default branch ref.
-   - Namespace first: `git show-ref --verify --quiet <ref>` succeeds; `git cat-file -t <ref>` prints exactly `commit`; rejects tag refs/commit IDs even if names resolve to commits.
-   - Base = `git merge-base <ref> HEAD`; compare committed changes with `git diff <merge-base> HEAD` using merge-base commit ID; review committed `<merge-base>..HEAD` + staged/unstaged/untracked changes in every affected repo.
-   - `Commit: <full-object-id>`: `git rev-parse --show-object-format` -> only `sha1`/`sha256`; full ID hex only, 40 chars sha1 or 64 sha256; `git cat-file -t <full-object-id>` prints exactly `commit`; `git diff <full-object-id> HEAD` keeps named commit as exact base.
-   - Reject abbreviations, malformed IDs, non-commit objects; ask valid full commit object ID.
-   - **Root-commit exception:** only when `git rev-parse --verify --quiet HEAD^` exits nonzero and user explicitly selects; empty tree computed at runtime, never hardcoded; shell form in repo uses repo object format:
-     - PowerShell: `$null | git hash-object -t tree --stdin`
-     - cmd: `git hash-object -t tree --stdin < NUL`
-     - POSIX: `git hash-object -t tree --stdin < /dev/null`
-   - `git cat-file -t <empty-tree>` prints `tree`; `git diff <empty-tree> HEAD`; never exception when parent exists.
-   - Unknown/missing/invalid/ambiguous base -> ask exact branch ref or full commit ID; never infer target/invent history.
-   - Failed required Git command (ref/object verify, `merge-base`, committed comparison) -> repo incomplete; record repo/cmd/exit/error; never treat failed output as empty comparison.
-   - Continue other repos/sources; no Git command optional; optional only when explicitly labeled optional with expected result.
-   - Never claim `PASSED` while any affected repo/required check incomplete.
+   | Condition | Action | Stored / Outcome |
+   | :--- | :--- | :--- |
+   | Dirty in-scope path | ask via native question tool: Full review (committed + working tree) (Recommended) / Review working-tree changes only (excludes committed changes). | Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking. |
+   | Scope question canceled | Stop | Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS. |
+   | No dirty in-scope path | Skip scope prompt | Branch-base flow below unchanged. |
+   | review_scope = working-tree | review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison) | Inspect staged, unstaged, untracked per step 3; committed excluded (note in report); never REVIEW INCOMPLETE. |
+   | review_scope = committed+working-tree: | Branch-base flow below (incl. ADR 0004 derivation) | Review `<merge-base>..HEAD` + working tree. |
+   - General rules: run Git in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status; branches only fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`.
+   - Failed required Git command -> repo incomplete (record repo/cmd/exit/error, never treat as empty, continue other repos); no Git command optional; optional only when explicitly labeled optional with expected result; never claim `PASSED` while incomplete.
+   | Base Type | Required Checks | On Failure |
+   | :--- | :--- | :--- |
+   | `Branch:` ≠ `Unknown—ask at review` (skip derivation) | `git show-ref --verify --quiet <ref>` && `git cat-file -t <ref>` === `commit`; `git merge-base <ref> HEAD`; `git diff <merge-base> HEAD` | Reject tag/non-commit; ask exact ref; never infer target/invent history. |
+   | `Unknown—ask at review` (absent) | Derive + offer default branch recommended: `git symbolic-ref -q refs/remotes/origin/HEAD` -> prefer `refs/heads/<branch>`, else `refs/remotes/origin/<branch>`, else `refs/heads/main`; verify as `Branch:` above | Ask exact default branch ref only if chain fails; never infer target/invent history. |
+   | `Commit: <full-object-id>` | `git rev-parse --show-object-format` (`sha1`=40 / `sha256`=64 hex); `git cat-file -t <id>` === `commit`; `git diff <id> HEAD` | Reject abbreviations/malformed/non-commit; ask full commit ID; never infer target/invent history. |
+   | Root-commit exception (`git rev-parse --verify --quiet HEAD^` nonzero + user explicitly selects) | Empty tree at runtime, never hardcoded (PS: `$null \| git hash-object -t tree --stdin`, cmd: `< NUL`, POSIX: `< /dev/null`); `cat-file -t` === `tree`; `git diff <empty-tree> HEAD` | Never use when parent exists. |
 3. **Inspect Every Change Source Separately** in every affected repo, delegated to subagent per Hard Gates (never inline, except S-brief fix-loop re-reviews per the Hard Gates exception):
    - Committed: verified base-to-`HEAD` comparison above. Staged: `git diff --cached`. Unstaged tracked: `git diff`.
    - Untracked non-ignored: `git ls-files --others --exclude-standard`; read each listed file directly; entry directory/unreadable -> record repo/entry/error; repo incomplete; continue remaining entries/repos; entry not inspected; never stage/change Git state.
@@ -131,45 +121,32 @@ Perform a high-signal code review of current changes against the selected plan a
 6. **Handoff:**
    - Inspection mode: skip this handoff entirely — report findings and stop; offer no fix options and run no status command.
    - Stale context facts flagged -> ask via native question tool with exact proposed context.md diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
-   - Complete review -> ask via native question tool: *"Review complete. Next step?"*
-   - Offer `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`); one `(Recommended)`: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
-   - Either fix option -> fix covered findings this session.
-   - For plan work (except pre-loop DONE): Record pre-loop `**Status:**` + whether `**Implementation started from:** READY` marker present; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS`; never add marker during review.
-   - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies); record nothing.
-   - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED` before applying fixes (if not already LOCKED; brief loses review candidacy until verification passes again; no marker applies); record nothing.
-   - Apply fixes; re-run every plan verification command.
-   - S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory)
-     same run/selected brief, reusing stored `review_scope` without re-asking the scope question; step 5 S PASSED branch applies.
-   - All pass + pre-loop `READY_FOR_REVIEW` or `IN_PROGRESS` w/ marker -> `set-status` READY_FOR_REVIEW on plan.
-   - Pre-loop `READY` -> `set-status` READY on plan; report that `/ax-code` is still required; loop never sets DONE.
-   - Pre-loop DONE -> set-status nothing (plan stayed DONE throughout); skip re-review; report fixes applied, verification result, not re-reviewed, restored status unchanged DONE.
-   - Other pre-loop status -> `set-status` recorded value on plan; missing -> leave `IN_PROGRESS`, report.
-   - For plan work (except pre-loop DONE): Verification fails -> marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision.
-   - For plan work (except pre-loop DONE): Verification fails -> marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision.
-   - Pre-loop DONE verification fails -> plan stays DONE, report failure, no re-review for DONE decision.
-   - S brief verification fails -> brief is `LOCKED` (set at fix start; run set-status LOCKED if not already), report failure, no re-review for DONE decision.
-   - Restored `READY_FOR_REVIEW` -> re-run review from step 2 same run/selected plan, reusing stored `review_scope` without re-asking the scope question; apply step 5 DONE gate using exit status as prior status.
-   - Restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status.
-   - Findings remain -> ask handoff again, then STOP.
-   - `Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE` this review (plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived-MEDIUM Finish):
-     - Affected repo has committable in-scope changes -> ask via native question tool *"Plan is DONE. Commit changes?"* with exactly `Commit (Recommended)`, `Commit & Push`, `Do nothing`.
-     - No committable change in any repo -> do not ask; end.
-   - `Finish review` or `Finish review (waive MEDIUM)` chosen without transition (plan not `DONE` after step 5: `CRITICAL`/`HIGH` or unwaived `MEDIUM` remain; or prior not `READY_FOR_REVIEW`, incl. prior-`DONE` re-review) -> do not ask; end.
-   - Brief rollup already applied in step 5; never set brief DONE here.
-   - In-scope paths per repo = union of `git -C <repo> diff --cached --name-only`, `git -C <repo> diff --name-only`, `git -C <repo> ls-files --others --exclude-standard`, filtered to plan File Map/reviewed paths (S brief: brief Implementation Steps targets).
-   - Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo: if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` in `in-scope paths`.
-   - For each tracked `<old-path>`, also include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> ask once per commit run via native question tool before commit:
-     `Include tracked deletions, skip archive destination (Recommended)`, `Exclude old paths from this commit`;
-     apply the answer to `<old-path>` in-scope membership for all tracked paths in this commit and note the outcome in the report).
-   - `Commit` -> per affected repo with non-empty in-scope list; skip empty-list repo entirely (never `git commit --` without paths).
-   - Run `git -C <repo> add -- <in-scope paths>` (staged, unstaged, untracked plan-scope files; archived artifacts only when tracked, plus non-ignored archive destinations).
-   - Then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report.
-   - `Commit & Push` -> commit above, then push: branch = `git -C <repo> branch --show-current` (empty = detached); remote = `git -C <repo> remote get-url origin`; no `origin` or detached -> skip push, keep commit, report reason; else `git -C <repo> push origin <branch>`.
-   - Default-branch guard: `branch` is `main`, `master`, or matches `origin/HEAD` -> ask `Keep local commit only (Recommended)`, `Push to <branch> anyway`; keep/unanswered -> skip push, keep commit, report `push=skipped: default branch`.
-   - Git failure (hook reject, non-fast-forward) -> keep `DONE`, report per repo `commit=<short-sha|none> push=<ok|skipped|failed: reason>`; continue remaining repos.
-   - `Do nothing` -> end without commit/push.
-   - Incomplete review -> ask via native question tool for missing scope/base or required Git-check correction/retry.
-   - Offer: `Provide missing scope/base or correct and rerun failed Git checks (Recommended)`, `Inspect working tree without setting DONE (keep status incomplete)`, `Stop here`.
-   - Incomplete working-tree inspection chosen -> inspect staged, unstaged, untracked; report findings; keep plan status unchanged (never DONE); STOP.
-   - Other incomplete option -> STOP instead of offering complete-review options.
-   - Review stays incomplete until all previously failed required checks succeed and all in-scope change sources inspected.
+   - Complete review -> ask *"Review complete. Next step?"* with `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`).
+   - Recommended: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
+   - Fix start (plan, except pre-loop DONE): record pre-loop `**Status:**` + marker presence; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
+   - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies).
+   - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED` before fixes (if not already LOCKED; no marker).
+   - Apply fixes; re-run every verification command. All `set-status` calls below use `node <axis_root>/.axis/axis.mjs`.
+   | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
+   | :--- | :--- | :--- | :--- |
+   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 reusing stored `review_scope` without re-asking the scope question | marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
+   | Plan | `IN_PROGRESS` w/ marker | `set-status READY_FOR_REVIEW` -> re-run review from step 2 reusing stored `review_scope` without re-asking the scope question | marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision |
+   | Plan | `READY` | `set-status READY`; report that `/ax-code` is still required; no DONE | marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
+   | Plan | `DONE` | Pre-loop DONE -> set-status nothing; skip re-review; report restored status unchanged DONE | Plan stays DONE; report failure; no re-review for DONE decision |
+   | Plan | Other | `set-status` recorded value (missing -> leave `IN_PROGRESS`); skip re-review | marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
+   | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief is `LOCKED` (run `set-status <linked brief path> LOCKED` if not already), report failure, no re-review for DONE decision |
+   - Post-loop: restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status; findings remain -> ask handoff again, then STOP.
+   | Choice | Gate | Action / Guard |
+   | :--- | :--- | :--- |
+   | `Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE` | Plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived-MEDIUM Finish | If committable in-scope changes exist, ask *"Plan is DONE. Commit changes?"* with `Commit (Recommended)`, `Commit & Push`, `Do nothing`. Else do not ask; end. |
+   | `Finish review` / `Finish review (waive MEDIUM)` without `DONE` transition | Findings remain or prior not `READY_FOR_REVIEW` | do not ask; end. |
+   | `Commit` | Per repo with non-empty in-scope list (skip empty; never `git commit --` without paths) | `git -C <repo> add -- <in-scope paths>` then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report. |
+   | `Commit & Push` | Commit above, then `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push, keep commit. Default-branch guard: `main`, `master`, or matches `origin/HEAD` -> ask `Keep local commit only (Recommended)`, `Push to <branch> anyway` (keep/unanswered -> skip push, keep commit, `push=skipped: default branch`). Else `git -C <repo> push origin <branch>`. |
+   | `Do nothing` | Any | End without commit/push. |
+   - In-scope paths per repo = union of `diff --cached --name-only`, `diff --name-only`, `ls-files --others --exclude-standard` filtered to File Map/reviewed paths (S brief: Implementation Steps).
+   - Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo: if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` (`only when tracked`).
+   - Include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> ask once per commit run via native question tool before commit: `Include tracked deletions, skip archive destination (Recommended)`, `Exclude old paths from this commit`).
+   - Apply the answer to `<old-path>` in-scope membership for all tracked paths in this commit and note the outcome in the report.
+   - Git failure (hook reject, non-fast-forward) -> keep `DONE`, report per repo `commit=<short-sha|none> push=<ok|skipped|failed: reason>`; continue remaining repos. Brief rollup already applied in step 5.
+   - Incomplete review -> ask via native question tool: `Provide missing scope/base or correct and rerun failed Git checks (Recommended)`, `Inspect working tree without setting DONE (keep status incomplete)`, `Stop here`.
+   - Working-tree inspection keeps status unchanged (never DONE); other options STOP. Review stays incomplete until all failed checks succeed and all in-scope sources inspected.

@@ -13,7 +13,16 @@ function fail(message, code) {
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
 function preambleEnd(text) { const m = /^## /m.exec(text); return m ? m.index : text.length; }
 function hasProvenanceMarker(text) { const lines = text.slice(0, preambleEnd(text)).split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | discover <work_dir> | check-deps <plan-file> | sync <local> <canonical>';
+const dedupeKey = (p) => {
+  const r = path.resolve(p);
+  return process.platform === 'win32' ? r.toLowerCase() : r;
+};
+const isPlainFilename = (link) => Boolean(link) && path.basename(link) === link && link !== '.' && link !== '..' && !link.includes('/') && !link.includes('\\');
+const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
+const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
+const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
+const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
 function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.slice(0, preambleEnd(text)).match(/^\*\*Status:\*\*[ \t]+(\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? stripBackticks(match[1]) : null }; }
 
 if (cmd === 'status') {
@@ -64,10 +73,6 @@ if (cmd === 'status') {
   const { text: givenText, status: givenStatus } = readStatus(file);
   const workDir = path.dirname(file);
   const chain = [{ path: file, status: givenStatus, text: givenText }];
-  const dedupeKey = (p) => {
-    const r = path.resolve(p);
-    return process.platform === 'win32' ? r.toLowerCase() : r;
-  };
   const seen = new Set([dedupeKey(file)]);
   const add = (target) => {
     const key = dedupeKey(target);
@@ -78,21 +83,23 @@ if (cmd === 'status') {
     return text;
   };
   const addLink = (link) => {
-    if (path.basename(link) !== link || link === '.' || link === '..' || link.includes('/') || link.includes('\\')) {
+    if (!isPlainFilename(link)) {
       fail(`axis: link must be a plain filename: ${link}`, 2);
     }
     const target = path.join(workDir, link);
     return add(target);
   };
-  const briefMatch = givenText.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+  const givenPreamble = givenText.slice(0, preambleEnd(givenText));
+  const briefMatch = givenPreamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
   if (briefMatch) {
     const briefName = stripBackticks(briefMatch[1]);
     const briefText = addLink(briefName);
-    const listed = [...briefText.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+    const briefPreamble = briefText.slice(0, preambleEnd(briefText));
+    const listed = [...briefPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
     if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefName} does not list plan ${path.basename(file)}`, 2);
     for (const link of listed) addLink(link);
   } else {
-    for (const match of givenText.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)) addLink(stripBackticks(match[1]));
+    for (const match of givenPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)) addLink(stripBackticks(match[1]));
   }
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
   if (!dryRun) {
@@ -131,6 +138,135 @@ if (cmd === 'status') {
       if (left.length) fail(`axis: archive failed (${err.message}); rolled back ${moved.length - left.length} file(s); left in archive: ${left.join(', ')}`, 1);
       else fail(`axis: archive failed (${err.message}); rolled back ${moved.length} file(s)`, 1);
     }
+  }
+} else if (cmd === 'discover') {
+  if (args.length !== 1) fail(USAGE, 2);
+  const dir = args[0];
+  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    fail(`axis: work dir not found: ${dir}`, 1);
+  }
+  const names = fs.readdirSync(dir).filter((n) => {
+    if (!n.endsWith('.md')) return false;
+    try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; }
+  }).sort();
+  const out = [];
+  for (const name of names) {
+    const full = path.join(dir, name);
+    const { text, status } = readStatus(full, false);
+    if (!status) continue;
+    const preamble = text.slice(0, preambleEnd(text));
+    if (DATED_PLAN_RE.test(name)) {
+      if (status === 'READY') {
+        const bm = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+        const briefName = bm ? stripBackticks(bm[1]) : '';
+        let valid = false;
+        if (isPlainFilename(briefName)) {
+          const briefPath = path.join(dir, briefName);
+          try {
+            if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
+              const { text: bt, status: bs } = readStatus(briefPath, false);
+              if (bs === 'PLANNED') {
+                const bp = bt.slice(0, preambleEnd(bt));
+                const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+                valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
+              }
+            }
+          } catch { valid = false; }
+        }
+        out.push(`${valid ? 'READY_PLAN' : 'STALE_READY_PLAN'}: ${name}`);
+      } else if (status === 'READY_FOR_REVIEW') {
+        out.push(`READY_FOR_REVIEW_PLAN: ${name}`);
+      } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
+        out.push(`MARKERLESS_IN_PROGRESS: ${name}`);
+      }
+    } else if (DATED_BRIEF_RE.test(name)) {
+      const hasPlans = /^\*\*Plan:\*\*[ \t]+\S+/m.test(preamble);
+      if (!hasPlans && S_SIZE_RE.test(preamble) && IMPL_STEPS_RE.test(text)) {
+        if (status === 'LOCKED') out.push(`LOCKED_S_BRIEF: ${name}`);
+        else if (status === 'READY_FOR_REVIEW') out.push(`READY_FOR_REVIEW_S_BRIEF: ${name}`);
+      }
+    }
+  }
+  console.log(out.length ? out.join('\n') : 'NONE');
+} else if (cmd === 'check-deps') {
+  if (args.length !== 1) fail(USAGE, 2);
+  const rootFile = args[0];
+  let rootInfo;
+  try {
+    if (!rootFile || !fs.existsSync(rootFile) || !fs.statSync(rootFile).isFile()) fail(`axis: file not found: ${rootFile}`, 1);
+    rootInfo = readStatus(rootFile, true);
+  } catch (err) {
+    if (err && err.code) fail(`axis: cannot read file: ${rootFile} (${err.message})`, 1);
+    throw err;
+  }
+  const workDir = path.dirname(rootFile);
+  const depsOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+  // Phase 1: resolve every reachable sibling (missing-first rule before cycle detection).
+  const rootKey = dedupeKey(rootFile);
+  const nodes = new Map([[rootKey, { name: path.basename(rootFile), status: rootInfo.status, deps: [] }]]);
+  const queue = [{ key: rootKey, text: rootInfo.text }];
+  while (queue.length) {
+    const current = queue.shift();
+    const node = nodes.get(current.key);
+    for (const link of depsOf(current.text)) {
+      if (!isPlainFilename(link)) fail(`axis: link must be a plain filename: ${link}`, 2);
+      const target = path.join(workDir, link);
+      const key = dedupeKey(target);
+      node.deps.push({ key, name: link });
+      if (nodes.has(key)) continue;
+      let info;
+      try {
+        if (!fs.existsSync(target) || !fs.statSync(target).isFile()) fail(`axis: missing dependency: ${link}`, 2);
+        info = readStatus(target, false);
+      } catch (err) {
+        if (err && err.code) fail(`axis: unreadable dependency: ${link}`, 2);
+        throw err;
+      }
+      if (!info.status) fail(`axis: unreadable status for dependency: ${link}`, 2);
+      nodes.set(key, { name: link, status: info.status, deps: [] });
+      queue.push({ key, text: info.text });
+    }
+  }
+  // Phase 2: DFS cycle detection over fully resolved graph.
+  const visited = new Set();
+  const visiting = [];
+  const nonDoneMap = new Map();
+  const visit = (key, displayName, isRoot) => {
+    if (visited.has(key)) return;
+    const cycleIdx = visiting.findIndex((entry) => entry.key === key);
+    if (cycleIdx >= 0) {
+      const chain = [...visiting.slice(cycleIdx).map((e) => e.name), displayName].join(' -> ');
+      fail(`axis: dependency cycle: ${chain}`, 2);
+    }
+    const node = nodes.get(key);
+    if (!isRoot && node.status !== 'DONE' && !nonDoneMap.has(key)) {
+      nonDoneMap.set(key, `${displayName} (${node.status})`);
+    }
+    visiting.push({ key, name: displayName });
+    for (const dep of node.deps) visit(dep.key, dep.name, false);
+    visiting.pop();
+    visited.add(key);
+  };
+  visit(rootKey, path.basename(rootFile), true);
+  if (nonDoneMap.size) fail(`axis: prerequisite not DONE: ${[...nonDoneMap.values()].join(', ')}`, 2);
+  console.log('OK');
+} else if (cmd === 'sync') {
+  if (args.length !== 2) fail(USAGE, 2);
+  const [localFile, canonicalFile] = args;
+  const readNormalized = (p) => {
+    try {
+      if (!fs.existsSync(p) || !fs.statSync(p).isFile()) fail(`axis: file not found: ${p}`, 1);
+      return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+    } catch (err) {
+      fail(`axis: cannot read file: ${p} (${err.message})`, 1);
+    }
+  };
+  const a = readNormalized(localFile);
+  const b = readNormalized(canonicalFile);
+  if (a === b) console.log('MATCH');
+  else {
+    console.log('DIFFER');
+    process.exit(3);
   }
 } else {
   fail(USAGE, 2);

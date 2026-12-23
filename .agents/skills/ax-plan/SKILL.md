@@ -6,17 +6,14 @@ description: Turn an approved brief into a self-contained execution plan, splitt
 # Skill: ax-plan (Zero-Context Technical Spec)
 
 ## Locate AXIS
-- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir) of current folder; deduplicate by path.
-- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
+- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir); deduplicate.
+- 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via the `skill` tool and initialize.
-- Treat selected location as `<axis_root>`; read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
-
-- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: repo-relative path — title [keywords]); read in full only matching ADRs (when relevance is uncertain, read it).
-- Missing -> generate it on this call in memory from `docs/adr/NNNN-*.md` filename, title, and opening lines (silently, derived data).
-- If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed or missing file -> fall back to reading all ADRs.
-- Compute in memory only; never write `context.md` here. Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
-
-- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>` for all brief, plan, and handoff paths.
+- Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
+- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
+- Missing index -> generate it on this call in memory from `docs/adr/NNNN-*.md`. If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
+- In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
+- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
@@ -112,6 +109,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
        - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.
    - In both branches, edit selected brief in place (branch (a): newly created plan's brief; branch (b): matches plan's `**Brief:**` per resume guard above):
      - Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
+     - Helper: `node <axis_root>/.axis/axis.mjs sync <axis_root>/.axis/axis.mjs <sibling-path>` (where `<sibling-path>` is `../ax-init/axis.mjs` relative to the skill directory; exit `0` = `MATCH`, exit `3` = `DIFFER`).
      - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
      - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
      - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under it.

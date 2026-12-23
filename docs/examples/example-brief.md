@@ -12,9 +12,11 @@ Add bounded retry to the HTTP client so transient failures recover without user 
 ## Decisions & Edge Cases
 | Condition | Decision | Exception |
 | :--- | :--- | :--- |
-| Transient 5xx response | -> Retry up to 3 times with backoff | POST requests are not retried by default |
+| Transient 5xx response | Retry up to 3 times with backoff | POST requests are not retried by default |
 ## Acceptance Criteria
 - [ ] GET request retries transient failures up to 3 times.
 - [ ] Exhausted retries surface the last error unchanged.
+## Test Waiver
+- None
 ## ADR Needed
 - None

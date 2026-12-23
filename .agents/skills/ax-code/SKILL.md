@@ -6,17 +6,14 @@ description: Implement a READY plan or confirmed S brief with tests and verifica
 # Skill: ax-code (Strict Plan Execution)
 
 ## Locate AXIS
-- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir) of current folder; deduplicate by path.
-- 1 match -> `<axis_root>`, no asking. Multiple -> ask exact path, never choose automatically; mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
+- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir); deduplicate.
+- 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via the `skill` tool and initialize.
-- Treat selected location as `<axis_root>`; read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
-
-- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: repo-relative path — title [keywords]); read in full only matching ADRs (when relevance is uncertain, read it).
-- Missing -> generate it on this call in memory from `docs/adr/NNNN-*.md` filename, title, and opening lines (silently, derived data).
-- If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed or missing file -> fall back to reading all ADRs.
-- Compute in memory only; never write `context.md` here. Only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
-
-- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>` for all brief, plan, and handoff paths.
+- Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
+- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
+- Missing index -> generate it on this call in memory from `docs/adr/NNNN-*.md`. If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
+- In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
+- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
@@ -28,6 +25,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
 - Offered only when linked brief `**Status:** PLANNED`, one `**Plan:**` line resolves filename-only to plan identity, and plan `**Status:** READY`; `IN_PROGRESS` offered only when explicitly selected to resume; `READY_FOR_REVIEW`/`DONE` never offered.
 - Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY plans.
+- Deterministic helper: `node <axis_root>/.axis/axis.mjs discover <work_dir>` classifies `READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, and `MARKERLESS_IN_PROGRESS`.
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
@@ -72,6 +70,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
 ## Workflow
 1. **Gate Check:** Apply `Locate AXIS` + `Artifact Identity`. Read exact linked brief, selected plan paths, `<axis_root>/.axis/context.md`.
    - New implementation: resolve every `**Depends-On:** <filename>` in plan header to sibling plan in `<work_dir>`.
+   - Deterministic helper: `node <axis_root>/.axis/axis.mjs check-deps <selected plan path>` checks missing siblings, cycles, and non-`DONE` prerequisites (exit `0` = `OK`).
    - Depends-On sibling missing from `<work_dir>` root or its `**Status:**` line unreadable -> stop, report the prerequisite filename and reason, edit nothing; plan stays READY; direct the user to `/ax-resolve` to repair the plan.
    - Depends-On cycle: walk every prerequisite edge depth-first from the selected plan, tracking the current chain;
      a repeated filename (a plan depending on itself repeats immediately) -> stop, report the cycle chain by filename, edit nothing; plan stays READY; direct the user to `/ax-resolve`. Cycle detection runs only after every visited sibling resolved (missing-first rule).

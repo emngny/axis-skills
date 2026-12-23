@@ -298,6 +298,8 @@ test('docs examples exist and are labeled', () => {
   const brief = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-brief.md'), 'utf8').replace(/\r\n?/g, '\n');
   const plan = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-plan.md'), 'utf8').replace(/\r\n?/g, '\n');
   assert.ok(brief.includes('**Status:** LOCKED\n**Size:** M'), 'example-brief.md: Size field missing or misplaced');
+  assert.ok(brief.includes('## Test Waiver\n- None'), 'example-brief.md: Test Waiver section missing');
+  assert.ok(!brief.includes('| -> '), 'example-brief.md: stray -> prefix in table cell');
   assert.ok(plan.includes('**Status:** DRAFT\n**Brief:** example-brief.md'), 'example-plan.md: Status/Brief header drift');
   assert.ok(plan.includes('**Brief:** example-brief.md\n**Size:** M'), 'example-plan.md: Size field missing or misplaced');
   assert.ok(plan.includes('- Baseline: PASS 12/12'), 'example-plan.md: Baseline example value missing');
@@ -1686,6 +1688,229 @@ test('axis.mjs archive accepts extra spaces and tabs after Brief/Plan links', ()
       }
     });
   }
+});
+
+test('axis.mjs archive ignores Brief and Plan links after first ## heading', () => {
+  const briefName = '01-2026-12-23-demo-brief.md';
+  const planName = '02-2026-12-23-demo-plan.md';
+  const cases = [
+    {
+      name: 'plan with Brief link in body only',
+      files: {
+        [planName]: '# Plan\n\n**Status:** DONE\n\n## Notes\n\n**Brief:** ../escape-or-missing.md\n',
+      },
+      given: planName,
+      expectedArchived: [planName],
+    },
+    {
+      name: 'brief with Plan link in body only',
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n\n## Notes\n\n**Plan:** ../escape-or-missing.md\n',
+      },
+      given: briefName,
+      expectedArchived: [briefName],
+    },
+    {
+      name: 'brief with valid preamble Plan link and quoted body Plan link',
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:** ' + planName + '\n\n## Notes\n\n**Plan:** nonexistent-plan.md\n',
+        [planName]: '# Plan\n\n**Status:** DONE\n**Brief:** ' + briefName + '\n',
+      },
+      given: briefName,
+      expectedArchived: [briefName, planName],
+    },
+    {
+      name: 'plan-given branch ignores quoted body Plan link in linked brief',
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:** ' + planName + '\n\n## Notes\n\n**Plan:** nonexistent-plan.md\n',
+        [planName]: '# Plan\n\n**Status:** DONE\n**Brief:** ' + briefName + '\n',
+      },
+      given: planName,
+      expectedArchived: [briefName, planName],
+    },
+  ];
+  for (const { name, files, given, expectedArchived } of cases) {
+    withAxisDir(files, (dir, axis) => {
+      const result = axis(['archive', given]);
+      assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+      for (const file of expectedArchived) {
+        assert.ok(fs.existsSync(path.join(dir, 'archive', file)), `${name}: ${file} not archived`);
+        assert.ok(!fs.existsSync(path.join(dir, file)), `${name}: ${file} still in work dir`);
+      }
+    });
+  }
+});
+
+test('ax-grill specifies Turkish transliteration mapping matching ax-plan', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u'), 'ax-grill: missing Turkish transliteration mapping');
+});
+
+test('.gitattributes pins LF for md and mjs and target files use LF', () => {
+  const gitattributes = fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8');
+  assert.ok(gitattributes.includes('*.md text eol=lf'), '.gitattributes: missing *.md rule');
+  assert.ok(gitattributes.includes('*.mjs text eol=lf'), '.gitattributes: missing *.mjs rule');
+  const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+  assert.ok(gitignore.split(/\r?\n/).includes('!/.gitattributes'), '.gitignore: missing !/.gitattributes');
+  for (const rel of [
+    '.agents/skills/ax-init/SKILL.md',
+    '.agents/skills/ax-grill/SKILL.md',
+    '.agents/skills/ax-resolve/SKILL.md',
+    '.agents/skills/ax-code/SKILL.md',
+    '.agents/skills/ax-init/axis.mjs',
+  ]) {
+    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(!content.includes('\r\n'), `${rel}: contains CRLF`);
+  }
+});
+
+test('axis.mjs discover classifies active root artifacts and skips archive/DONE', () => {
+  const briefPlanned = '01-2026-12-23-a-brief.md';
+  const briefLockedOther = '01-2026-12-23-locked-other-brief.md';
+  const briefUnlisted = '01-2026-12-23-unlisted-brief.md';
+  const planReady = '02-2026-12-23-a-plan.md';
+  const planStale = '02-2026-12-23-stale-plan.md';
+  const planStaleStatus = '02-2026-12-23-stale-status-plan.md';
+  const planStaleUnlisted = '02-2026-12-23-stale-unlisted-plan.md';
+  const planStaleNonPlain = '02-2026-12-23-stale-nonplain-plan.md';
+  const planReview = '02-2026-12-23-rev-plan.md';
+  const planInProg = '02-2026-12-23-wip-plan.md';
+  const planMarkedInProg = '02-2026-12-23-wip-marked-plan.md';
+  const planDone = '02-2026-12-23-done-plan.md';
+  const sLocked = '01-2026-12-23-s1-brief.md';
+  const sExc = '01-2026-12-23-s2-brief.md';
+  const sReview = '01-2026-12-23-s3-brief.md';
+  const sWithPlan = '01-2026-12-23-s4-brief.md';
+  const sNoSteps = '01-2026-12-23-s5-brief.md';
+  withAxisDir({
+    [briefPlanned]: `# Brief\n**Status:** PLANNED\n**Plan:** ${planReady}\n`,
+    [briefLockedOther]: `# Brief\n**Status:** LOCKED\n**Size:** L\n`,
+    [briefUnlisted]: `# Brief\n**Status:** PLANNED\n**Plan:** other-plan.md\n`,
+    [planReady]: `# Plan\n**Status:** READY\n**Brief:** ${briefPlanned}\n`,
+    [planStale]: `# Plan\n**Status:** READY\n**Brief:** missing-brief.md\n`,
+    [planStaleStatus]: `# Plan\n**Status:** READY\n**Brief:** ${briefLockedOther}\n`,
+    [planStaleUnlisted]: `# Plan\n**Status:** READY\n**Brief:** ${briefUnlisted}\n`,
+    [planStaleNonPlain]: `# Plan\n**Status:** READY\n**Brief:** ../escape.md\n`,
+    [planReview]: `# Plan\n**Status:** READY_FOR_REVIEW\n`,
+    [planInProg]: `# Plan\n**Status:** IN_PROGRESS\n`,
+    [planMarkedInProg]: `# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n`,
+    [planDone]: `# Plan\n**Status:** DONE\n`,
+    [sLocked]: `# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n`,
+    [sExc]: `# Brief\n**Status:** LOCKED\n**Size:** S (approved exception)\n## Implementation Steps\n- x\n`,
+    [sReview]: `# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n`,
+    [sWithPlan]: `# Brief\n**Status:** LOCKED\n**Size:** S\n**Plan:** ${planReady}\n## Implementation Steps\n- x\n`,
+    [sNoSteps]: `# Brief\n**Status:** LOCKED\n**Size:** S\n`,
+  }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, '02-2026-12-23-dir-plan.md'));
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, 'archive', '02-2026-12-23-old-plan.md'), '# Plan\n**Status:** READY\n');
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split(/\r?\n/);
+    assert.deepEqual(lines, [
+      `LOCKED_S_BRIEF: ${sLocked}`,
+      `LOCKED_S_BRIEF: ${sExc}`,
+      `READY_FOR_REVIEW_S_BRIEF: ${sReview}`,
+      `READY_PLAN: ${planReady}`,
+      `READY_FOR_REVIEW_PLAN: ${planReview}`,
+      `STALE_READY_PLAN: ${planStaleNonPlain}`,
+      `STALE_READY_PLAN: ${planStale}`,
+      `STALE_READY_PLAN: ${planStaleStatus}`,
+      `STALE_READY_PLAN: ${planStaleUnlisted}`,
+      `MARKERLESS_IN_PROGRESS: ${planInProg}`,
+    ]);
+    assert.equal(axis(['discover']).status, 2);
+    assert.equal(axis(['discover', path.join(dir, 'nope')]).status, 1);
+  });
+  withAxisDir({}, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'NONE');
+  });
+});
+
+test('axis.mjs check-deps validates missing-first, diamond DAGs, cycles, and non-DONE', () => {
+  withAxisDir({
+    'd.md': '# Plan\n**Status:** DONE\n',
+    'b.md': '# Plan\n**Status:** DONE\n**Depends-On:** d.md\n',
+    'c.md': '# Plan\n**Status:** DONE\n**Depends-On:** d.md\n',
+    'a.md': '# Plan\n**Status:** READY\n**Depends-On:** b.md\n**Depends-On:** c.md\n**Depends-On:** b.md\n',
+    'nodep.md': '# Plan\n**Status:** READY\n',
+    'self.md': '# Plan\n**Status:** READY\n**Depends-On:** self.md\n',
+    'cyc1.md': '# Plan\n**Status:** READY\n**Depends-On:** cyc2.md\n',
+    'cyc2.md': '# Plan\n**Status:** READY\n**Depends-On:** cyc1.md\n',
+    'cyc_miss_root.md': '# Plan\n**Status:** READY\n**Depends-On:** cyc1.md\n**Depends-On:** miss.md\n',
+    'miss.md': '# Plan\n**Status:** READY\n**Depends-On:** absent.md\n',
+    'badlink.md': '# Plan\n**Status:** READY\n**Depends-On:** ../escape.md\n',
+    'nostat.md': '# Plan\nNo status here\n',
+    'uses_nostat.md': '# Plan\n**Status:** READY\n**Depends-On:** nostat.md\n',
+    'notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** b.md\n',
+    'uses_notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** notdone.md\n',
+    'dup_notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** notdone.md\n**Depends-On:** notdone.md\n',
+  }, (dir, axis) => {
+    assert.equal(axis(['check-deps']).status, 2);
+    assert.equal(axis(['check-deps', path.join(dir, 'nope.md')]).status, 1);
+    assert.equal(axis(['check-deps', dir]).status, 1);
+    assert.equal(axis(['check-deps', path.join(dir, 'nodep.md')]).stdout.trim(), 'OK');
+    const diamond = axis(['check-deps', path.join(dir, 'a.md')]);
+    assert.equal(diamond.status, 0, diamond.stderr);
+    assert.equal(diamond.stdout.trim(), 'OK');
+    assert.equal(axis(['check-deps', path.join(dir, 'self.md')]).status, 2);
+    const cyc = axis(['check-deps', path.join(dir, 'cyc1.md')]);
+    assert.equal(cyc.status, 2);
+    assert.ok(cyc.stderr.includes('cycle'), cyc.stderr);
+    const cycMiss = axis(['check-deps', path.join(dir, 'cyc_miss_root.md')]);
+    assert.equal(cycMiss.status, 2);
+    assert.ok(cycMiss.stderr.includes('missing dependency: absent.md'), cycMiss.stderr);
+    const miss = axis(['check-deps', path.join(dir, 'miss.md')]);
+    assert.equal(miss.status, 2);
+    assert.ok(miss.stderr.includes('absent.md'), miss.stderr);
+    const bad = axis(['check-deps', path.join(dir, 'badlink.md')]);
+    assert.equal(bad.status, 2);
+    assert.ok(bad.stderr.includes('axis: link must be a plain filename: ../escape.md'), bad.stderr);
+    assert.equal(axis(['check-deps', path.join(dir, 'uses_nostat.md')]).status, 2);
+    const nd = axis(['check-deps', path.join(dir, 'uses_notdone.md')]);
+    assert.equal(nd.status, 2);
+    assert.ok(nd.stderr.includes('notdone.md'), nd.stderr);
+    const dupNd = axis(['check-deps', path.join(dir, 'dup_notdone.md')]);
+    assert.equal(dupNd.status, 2);
+    assert.equal((dupNd.stderr.match(/notdone\.md/g) || []).length, 1, dupNd.stderr);
+  });
+});
+
+test('axis.mjs sync compares normalized contents without writing', () => {
+  withAxisDir({
+    'a.mjs': 'line1\nline2\n',
+    'b.mjs': 'line1\r\nline2\r\n',
+    'c.mjs': 'line1\nline3\n',
+  }, (dir, axis) => {
+    const m = axis(['sync', path.join(dir, 'a.mjs'), path.join(dir, 'b.mjs')]);
+    assert.equal(m.status, 0, m.stderr);
+    assert.equal(m.stdout.trim(), 'MATCH');
+    const d = axis(['sync', path.join(dir, 'a.mjs'), path.join(dir, 'c.mjs')]);
+    assert.equal(d.status, 3);
+    assert.equal(d.stdout.trim(), 'DIFFER');
+    assert.equal(fs.readFileSync(path.join(dir, 'c.mjs'), 'utf8'), 'line1\nline3\n');
+    assert.equal(axis(['sync', path.join(dir, 'a.mjs')]).status, 2);
+    assert.equal(axis(['sync', path.join(dir, 'a.mjs'), path.join(dir, 'nope.mjs')]).status, 1);
+    assert.equal(axis(['sync', path.join(dir, 'a.mjs'), dir]).status, 1);
+  });
+});
+
+test('ax-review Step 2 and Step 6 use compact decision tables', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const step2Start = review.indexOf('2. **Choose and Verify Base Per Repository:**');
+  const step3Start = review.indexOf('3. **Inspect Every Change Source Separately**');
+  const step6Start = review.indexOf('6. **Handoff:**');
+  assert.ok(step2Start >= 0 && step3Start > step2Start && step6Start > step3Start, 'ax-review: step markers missing');
+  assert.ok(review.slice(step2Start, step3Start).includes('| :--- |'), 'ax-review: Step 2 missing decision table');
+  assert.ok(review.slice(step6Start).includes('| :--- |'), 'ax-review: Step 6 missing decision table');
+  assert.ok(Buffer.byteLength(review, 'utf8') < 23438, `ax-review: size ${Buffer.byteLength(review, 'utf8')} not smaller than 23438`);
+});
+
+test('Locate AXIS block is strictly shorter than pre-change 1645-char baseline', () => {
+  const len = locateSection('ax-grill').join('\n').length;
+  assert.ok(len < 1645, `Locate AXIS length ${len} not smaller than 1645`);
 });
 
 test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {
