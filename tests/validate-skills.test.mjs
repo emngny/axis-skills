@@ -632,12 +632,12 @@ test('guides align main badges, reset card M sentence and review categories', ()
   ];
   const expected = {
     EN: {
-      badges: ['↻ New Chat (L recommended; M stays)', '↻ New Chat (recommended)'],
+      badges: ['↻ New Chat (L recommended; S/M stay)', '↻ New Chat (recommended)'],
       mSentence: 'For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review.',
       categories: ['fake-green test', 'missed change source'],
     },
     TR: {
-      badges: ['↻ Yeni Sohbet (L önerilir; M kalır)', '↻ Yeni Sohbet (önerilen)'],
+      badges: ['↻ Yeni Sohbet (L önerilir; S/M kalır)', '↻ Yeni Sohbet (önerilen)'],
       mSentence: 'M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.',
       categories: ['sahte-yeşil test', 'kaçırılan değişim kaynağı'],
     },

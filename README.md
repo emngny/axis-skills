@@ -6,7 +6,7 @@
 
 ![OpenCode](https://img.shields.io/badge/OpenCode-tested-0DB3A3?style=flat-square) ![Claude Code](https://img.shields.io/badge/Claude_Code-compatible-1E1D42?style=flat-square) ![Cursor](https://img.shields.io/badge/Cursor-compatible-1E1D42?style=flat-square) ![Codex](https://img.shields.io/badge/Codex-compatible-1E1D42?style=flat-square) ![Gemini CLI](https://img.shields.io/badge/Gemini_CLI-compatible-1E1D42?style=flat-square) ![Antigravity](https://img.shields.io/badge/Antigravity-compatible-1E1D42?style=flat-square)
 
-AXIS is a focused workflow of six agent skills that take a task from ambiguity to reviewed code — without dragging chat history along. Each step writes an explicit file the next step reads, enforces legal status transitions via `axis.mjs`, and recommends fresh chats by task size between heavy phases so agents stay sharp, predictable, and easy to audit.
+AXIS is a focused workflow of six agent skills that take a task from ambiguity to reviewed code — without dragging chat history along. Each full-flow step writes an explicit file the next step reads, enforces legal status transitions via `axis.mjs`, and recommends fresh chats by task size between heavy phases so agents stay sharp, predictable, and easy to audit.
 
 <p align="center"><img src="assets/axis-demo.gif" alt="AXIS workflow demo" width="840"></p>
 
