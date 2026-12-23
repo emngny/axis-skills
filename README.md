@@ -24,6 +24,8 @@ ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
 | Plan is `READY`, S brief is `LOCKED`, or resume `IN_PROGRESS` | `/ax-code` |
 | Implementation is `READY_FOR_REVIEW` | `/ax-review` |
 
+Sample outputs: [example-brief.md](docs/examples/example-brief.md) · [example-plan.md](docs/examples/example-plan.md)
+
 ## Install
 
 ```sh
@@ -31,6 +33,16 @@ npx skills add emngny/axis-skills
 ```
 
 Full guide: [EN](https://emngny.github.io/axis-skills/axis-howto.en.html) · [TR](https://emngny.github.io/axis-skills/axis-howto.tr.html)
+
+## Quick Start
+
+1. Run `/ax-init` in your repository (or let `/ax-grill` trigger it automatically).
+2. Run `/ax-grill` to clarify requirements and lock a brief.
+3. Anytime you forget the next step, check status with:
+
+```sh
+node .axis/axis.mjs next .axis/work
+```
 
 ## Update
 

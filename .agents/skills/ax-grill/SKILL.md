@@ -23,7 +23,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - Brief identity:
   - Name each new brief `<work_dir>/01-YYYY-MM-DD-<topic>-brief.md`.
   - Use the local current date when creating it.
-  - Derive `<topic>` from the final brief title as concise lowercase ASCII kebab-case; transliterate Turkish characters (ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u).
+  - Derive `<topic>` from the final brief title as concise lowercase ASCII kebab-case (max 50 chars); transliterate Turkish characters (ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u).
   - These placeholders describe the pattern and are never written literally.
 - Destination check:
   - Check the exact destination before writing.
@@ -56,6 +56,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - If work is 3-5 target files and <=8 implementation steps with zero critical ambiguity after inspection, ask via question tool `M path (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
    - If work exceeds the S bounds and is not M-eligible but zero critical ambiguity remains, also offer `S exception (skips ax-plan and ax-resolve)` at triage; user approval makes S valid despite the numbers.
    - Never offer S, M path, or S exception while critical ambiguity remains.
+   - Critical ambiguity: an unclear data schema, API contract, auth/security boundary, or hard-to-reverse architectural decision.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
    - Work questions in rounds over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
@@ -121,7 +122,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 ## Acceptance Criteria
 - [ ] <one observable, testable condition>
 ## Implementation Steps
-- <exact target file + change step; S briefs only>
+- <exact target file + change step; S briefs only — omit this heading for M/L briefs>
 ## Test Waiver
 - <reason unit tests are waived for this brief, or "None">
 ## ADR Needed
