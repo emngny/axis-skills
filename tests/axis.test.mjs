@@ -1517,3 +1517,71 @@ test('axis.mjs complete handles partial plan, rollup, S brief, dry-run, and guar
     assert.ok(fs.readFileSync(path.join(dir, 'archive', sBrief), 'utf8').includes('**Status:** DONE'));
   });
 });
+test('axis.mjs rejects duplicate Status lines in preamble while ignoring body Status', () => {
+  const dup = '# Plan\n\n**Status:** READY\n**Status:** DRAFT\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': dup });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: multiple Status lines:'), result.stderr);
+  assert.equal(files['plan.md'], dup);
+
+  const ok = '# Plan\n\n**Status:** READY\n\n## Notes\n\n**Status:** DRAFT\n**Status:** DONE\n';
+  const okRun = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': ok });
+  assert.equal(okRun.result.status, 0, okRun.result.stderr);
+  assert.ok(okRun.files['plan.md'].includes('**Status:** IN_PROGRESS'));
+});
+test('axis.mjs set-status atomic write leaves no leftover temp files', () => {
+  withAxisDir({
+    'plan.md': statusFixture('READY'),
+    '01-2026-12-23-s-brief.md': '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n',
+  }, (dir, axis) => {
+    const res = axis(['set-status', 'plan.md', 'IN_PROGRESS']);
+    assert.equal(res.status, 0, res.stderr);
+    let entries = fs.readdirSync(dir);
+    assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file: ${entries.join(', ')}`);
+    assert.ok(fs.readFileSync(path.join(dir, 'plan.md'), 'utf8').includes('**Status:** IN_PROGRESS'));
+
+    const comp = axis(['complete', '01-2026-12-23-s-brief.md']);
+    assert.equal(comp.status, 0, comp.stderr);
+    entries = fs.readdirSync(dir);
+    assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file after complete: ${entries.join(', ')}`);
+  });
+});
+test('axis.mjs allows ..notes.md inside workDir and rejects escaping symlinks', () => {
+  withAxisDir({
+    '..notes.md': '# Brief\n**Status:** DONE\n**Plan:** p-dot.md\n',
+    'p-dot.md': '# Plan\n**Status:** DONE\n**Brief:** ..notes.md\n',
+  }, (dir, axis) => {
+    const dotArch = axis(['archive', 'p-dot.md']);
+    assert.equal(dotArch.status, 0, dotArch.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', '..notes.md')));
+  });
+  withAxisDir({
+    'outside.md': '# Outside\n**Status:** DONE\n**Plan:** p.md\n',
+    'work/real-brief.md': '# Brief\n**Status:** DONE\n**Plan:** p-in.md\n',
+    'work/p-in.md': '# Plan\n**Status:** DONE\n**Brief:** in-link.md\n',
+    'work/p.md': '# Plan\n**Status:** DONE\n**Brief:** link-brief.md\n',
+    'work/c.md': '# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** link-brief.md\n',
+    'work/d.md': '# Plan\n**Status:** READY\n**Depends-On:** link-brief.md\n',
+  }, (workDir, axis) => {
+    const outside = path.join(path.dirname(workDir), 'outside.md');
+    const link = path.join(workDir, 'link-brief.md');
+    const inLink = path.join(workDir, 'in-link.md');
+    try {
+      fs.symlinkSync(outside, link, 'file');
+      fs.symlinkSync(path.join(workDir, 'real-brief.md'), inLink, 'file');
+    } catch {
+      return; // symlink creation unsupported on this host
+    }
+    const arch = axis(['archive', 'p.md']);
+    assert.equal(arch.status, 2, arch.stderr);
+    assert.ok(arch.stderr.includes('axis: link escapes work dir:'), arch.stderr);
+    const comp = axis(['complete', 'c.md']);
+    assert.equal(comp.status, 2, comp.stderr);
+    assert.ok(comp.stderr.includes('axis: link escapes work dir:'), comp.stderr);
+    const deps = axis(['check-deps', 'd.md']);
+    assert.equal(deps.status, 2, deps.stderr);
+    assert.ok(deps.stderr.includes('axis: link escapes work dir:'), deps.stderr);
+    const inArch = axis(['archive', '--dry-run', 'p-in.md']);
+    assert.equal(inArch.status, 0, inArch.stderr);
+  }, { cwdSubdir: 'work' });
+});

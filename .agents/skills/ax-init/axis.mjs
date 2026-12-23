@@ -23,18 +23,58 @@ const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
 const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
 const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
 const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
-function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.slice(0, preambleEnd(text)).match(/^\*\*Status:\*\*[ \t]+(\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? stripBackticks(match[1]) : null }; }
+function writeFileAtomic(file, content) {
+  const dir = path.dirname(path.resolve(file));
+  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${Date.now()}.tmp`);
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore cleanup error */ }
+    throw err;
+  }
+}
+
+function ensureInsideWorkDir(workDir, target, label) {
+  if (!fs.existsSync(target)) return;
+  let realBase;
+  let realTarget;
+  try {
+    realBase = fs.realpathSync(workDir);
+    realTarget = fs.realpathSync(target);
+  } catch (err) {
+    fail(`axis: link escapes work dir: ${label} (${err.code || err.message})`, 2);
+  }
+  const baseKey = process.platform === 'win32' ? realBase.toLowerCase() : realBase;
+  const targetKey = process.platform === 'win32' ? realTarget.toLowerCase() : realTarget;
+  const rel = path.relative(baseKey, targetKey);
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    fail(`axis: link escapes work dir: ${label}`, 2);
+  }
+}
+
+function readStatus(file, required = true) {
+  if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1);
+  const text = fs.readFileSync(file, 'utf8');
+  const preamble = text.slice(0, preambleEnd(text));
+  const matches = [...preamble.matchAll(/^\*\*Status:\*\*[ \t]+(\S+)/gm)];
+  if (matches.length > 1) fail(`axis: multiple Status lines: ${file}`, 2);
+  const match = matches[0] || null;
+  if (!match && required) fail(`axis: no Status line: ${file}`, 1);
+  return { text, status: match ? stripBackticks(match[1]) : null };
+}
 
 function writeStatusRaw(file, status) {
   const { text } = readStatus(file);
   const end = preambleEnd(text);
   const next = text.slice(0, end).replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
-  fs.writeFileSync(file, next + text.slice(end), 'utf8');
+  writeFileAtomic(file, next + text.slice(end));
 }
 
 function collectArchiveChain(file) {
   const { text: givenText, status: givenStatus } = readStatus(file);
   const workDir = path.dirname(file);
+  ensureInsideWorkDir(workDir, file, path.basename(file));
   const chain = [{ path: file, status: givenStatus, text: givenText }];
   const seen = new Set([dedupeKey(file)]);
   let briefEntry = null;
@@ -50,7 +90,9 @@ function collectArchiveChain(file) {
   };
   const addLink = (link) => {
     if (!isPlainFilename(link)) fail(`axis: link must be a plain filename: ${link}`, 2);
-    return add(path.join(workDir, link));
+    const target = path.join(workDir, link);
+    ensureInsideWorkDir(workDir, target, link);
+    return add(target);
   };
   const givenPreamble = givenText.slice(0, preambleEnd(givenText));
   const briefMatch = givenPreamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
@@ -291,7 +333,7 @@ if (cmd === 'status') {
     next = next.replace(/^(\*\*Status:\*\*[ \t]+\S+[^\r\n\u2028\u2029]*)(\r\n|[\r\n\u2028\u2029])\*\*Implementation started from:\*\* READY[ \t]*(\r\n|[\r\n\u2028\u2029])?/m, (_, statusLine, sep1, sep2) => (sep2 ? `${statusLine}${sep1}` : statusLine));
     if (hasProvenanceMarker(next)) fail('axis: --clear-marker marker was not cleared', 2);
   }
-  fs.writeFileSync(file, next + text.slice(end), 'utf8');
+  writeFileAtomic(file, next + text.slice(end));
   console.log(`axis: ${file} -> ${status}`);
 } else if (cmd === 'archive') {
   const dryRun = args[0] === '--dry-run';
@@ -428,6 +470,7 @@ if (cmd === 'status') {
     throw err;
   }
   const workDir = path.dirname(rootFile);
+  ensureInsideWorkDir(workDir, rootFile, path.basename(rootFile));
   const depsOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
   // Phase 1: resolve every reachable sibling (missing-first rule before cycle detection).
   const rootKey = dedupeKey(rootFile);
@@ -439,6 +482,7 @@ if (cmd === 'status') {
     for (const link of depsOf(current.text)) {
       if (!isPlainFilename(link)) fail(`axis: link must be a plain filename: ${link}`, 2);
       const target = path.join(workDir, link);
+      ensureInsideWorkDir(workDir, target, link);
       const key = dedupeKey(target);
       node.deps.push({ key, name: link });
       if (nodes.has(key)) continue;
