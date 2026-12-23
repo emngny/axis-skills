@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
-const TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
+const TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE', 'LOCKED'] };
 const [cmd, ...args] = process.argv.slice(2);
 
 function fail(message, code) {

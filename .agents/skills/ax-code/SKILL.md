@@ -84,6 +84,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - S completion: after all verification commands pass, run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
    - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
      - If the exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.
+     - Post-pass fix-loop verification failure or stop before re-pass (brief was READY_FOR_REVIEW when edits began) -> brief is LOCKED (set at fix-first choice; run set-status LOCKED if not already); it re-enters READY_FOR_REVIEW only via S completion after a full pass.
    - S criteria exceeded mid-flight (brief without `(approved exception)`) -> stop, ask full-flow vs abort via question tool;
      on full-flow, before loading `/ax-plan`, rewrite the brief Size line (drop the marker, write **Size:** M when within M bounds 3-5 files / <=8 steps, otherwise **Size:** L; keep **Status:** LOCKED), then load `/ax-plan` for the same brief.
    - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
@@ -103,7 +104,8 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - For a plan, native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
    - Continue with ax-review in this chat -> load skill `ax-review` via `skill` tool, continue same chat; never ask user to re-run command.
    - Start fresh chat & run ax-review -> tell user open new chat and run `ax-review` there, print the handoff block (bare `/ax-review` on its own line, then the reviewed plan's selected path on the next line; for S work print the selected brief path instead), then end.
-   - Fix something first -> for S work run no set-status command (brief stays READY_FOR_REVIEW); for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
+   - Fix something first -> for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED` before any fix edit (brief loses review candidacy until verification passes again);
+     for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
    - Then apply fix, re-run every verification command from step 3; all pass -> for plan work set `READY_FOR_REVIEW`, for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`, repeat handoff question from start.
-   - Loop may repeat any times with full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`, S brief stays `READY_FOR_REVIEW` (or `LOCKED` if not yet passed).
+   - Loop may repeat any times with full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`, S brief is `LOCKED` (set at fix-first choice or on failure; never READY_FOR_REVIEW with unverified edits).
    - Stop here -> end.

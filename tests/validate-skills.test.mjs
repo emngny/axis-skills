@@ -362,14 +362,20 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
   assert.ok(skill.includes('for S work print the selected brief path instead'), 'ax-code: S brief path handoff pin missing');
-  assert.ok(skill.includes('for S work run no set-status command (brief stays READY_FOR_REVIEW)'), 'ax-code: S fix-loop no-status pin missing');
-  assert.ok(review.includes('For an S brief: run no set-status command'), 'ax-review: S fix-loop no-status pin missing');
-  assert.ok(review.includes('S brief verification passes -> re-run review from step 2'), 'ax-review: S re-review pin missing');
+  assert.ok(skill.includes('for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED`'), 'ax-code: S fix-first LOCKED pullback missing');
+  assert.ok(review.includes('For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED`'), 'ax-review: S fix-loop no-status pin missing');
+  assert.ok(review.includes('S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2'), 'ax-review: S re-review pin missing');
   assert.ok(review.includes('Exception: S-brief fix-loop re-reviews'), 'ax-review: S re-review delegation exception pin missing');
   assert.ok(review.includes('inline by the main agent (no subagent; devil\'s-advocate record mandatory)'), 'ax-review: S re-review inline pin missing');
   assert.ok(review.includes('(never inline, except S-brief fix-loop re-reviews per the Hard Gates exception)'), 'ax-review: Step 3 header exception pin missing');
   assert.ok(review.includes('For pre-loop DONE: run no set-status command'), 'ax-review: pre-loop DONE no-status pin missing');
   assert.ok(review.includes('Pre-loop DONE -> set-status nothing'), 'ax-review: pre-loop DONE fix-loop pin missing');
+  assert.ok(skill.includes('S brief is `LOCKED`'), 'ax-code: S stop loop LOCKED pin missing');
+  assert.ok(!skill.includes('brief stays READY_FOR_REVIEW'), 'ax-code: stale S READY_FOR_REVIEW text remains');
+  assert.ok(review.includes('set-status <linked brief path> LOCKED'), 'ax-review: S fix-start LOCKED command pin missing');
+  assert.ok(review.includes('S brief verification fails -> brief is `LOCKED`'), 'ax-review: S verification failure LOCKED pin missing');
+  assert.ok(!review.includes('brief stays READY_FOR_REVIEW'), 'ax-review: stale S READY_FOR_REVIEW text remains');
+  assert.ok(review.includes('explicit LOCKED S brief -> stop, route to `/ax-code`'), 'ax-review: explicit LOCKED S brief route pin missing');
 });
 
 test('ax-code records baseline and caps fix attempts', () => {
@@ -973,7 +979,7 @@ const AXIS_TRANSITIONS = {
   DRAFT: ['READY'],
   READY: ['IN_PROGRESS', 'DRAFT'],
   IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'],
-  READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'],
+  READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE', 'LOCKED'],
 };
 
 function statusFixture(status) {
@@ -2310,10 +2316,16 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   assert.ok(init.includes('approved `<axis_root>/docs/adr/README.md` update'), 'ax-init: missing ADR README Hard Gate exception');
 });
 
-test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> DONE', () => {
+test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> LOCKED -> READY_FOR_REVIEW -> DONE', () => {
   withAxisDir({ 's-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {
     const r1 = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
     assert.equal(r1.status, 0, r1.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
+    const rLock = axis(['set-status', 's-brief.md', 'LOCKED']);
+    assert.equal(rLock.status, 0, rLock.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** LOCKED'));
+    const rAgain = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
+    assert.equal(rAgain.status, 0, rAgain.stderr);
     assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
     const r2 = axis(['set-status', 's-brief.md', 'DONE']);
     assert.equal(r2.status, 0, r2.stderr);
