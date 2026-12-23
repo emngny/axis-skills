@@ -698,6 +698,12 @@ test('ax-grill destination check rejects DONE resume', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   assert.ok(grill.includes('do not offer resume; say DONE briefs are terminal'), 'ax-grill: DONE resume rejection missing');
   assert.ok(grill.includes('never downgrade `PLANNED` to `LOCKED`'), 'ax-grill: preserve-status metadata pin missing');
+  assert.ok(grill.includes('each linked plan at READY'), 'ax-grill: linked READY demotion pin missing');
+  assert.ok(grill.includes('set-status <plan path> DRAFT'), 'ax-grill: DRAFT demotion command pin missing');
+  assert.ok(grill.includes('stale-plan warning naming it'), 'ax-grill: IN_PROGRESS stale warning pin missing');
+  assert.ok(grill.includes('DRAFT/DONE plans untouched'), 'ax-grill: DRAFT/DONE untouched pin missing');
+  assert.ok(grill.includes('No content change -> no demotion, no warning'), 'ax-grill: no-change resume pin missing');
+  assert.ok(grill.includes('capture the brief body as read at resume start'), 'ax-grill: resume body capture pin missing');
 });
 
 test('ADR 0018 records ask-before-excluding archive behavior', () => {
@@ -791,6 +797,11 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
+  assert.ok(review.includes('Next step for new work:'));
+  assert.ok(review.includes('READY -> /ax-code to implement'));
+  assert.ok(review.includes('IN_PROGRESS -> /ax-code resume'));
+  assert.ok(review.includes('DRAFT -> /ax-resolve'));
+  assert.ok(review.includes('missing/unrecognized -> report the exact status and direct to the artifact\'s owning skill'));
   assert.ok(review.includes('report that `/ax-code` is still required'));
   assert.ok(review.includes('Commit (Recommended)'));
   assert.ok(!review.includes('Commit & Push (Recommended)'));
@@ -2080,7 +2091,8 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   }
 
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  assert.ok(!grill.includes('axis.mjs'), 'ax-grill: must not reference axis.mjs');
+  assert.ok(!grill.includes('../ax-init/axis.mjs') && !grill.includes('Once per run before invoking'), 'ax-grill: sync ritual must stay out; only demotion set-status may reference axis.mjs');
+  assert.ok(grill.includes('ADR 0016 exception for this one demotion command'), 'ax-grill: ADR 0016 demotion exception missing');
 
   const script = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8');
   assert.ok(!/\bVERSION\b/.test(script), 'ax-init/axis.mjs: must not define VERSION constant');

@@ -118,8 +118,9 @@ Perform a high-signal code review of current changes against the selected plan a
    - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only or waived-MEDIUM Finish DONE rolls up too.
    - Archived artifacts terminal: enumeration/selection covers `<work_dir>` root only, `archive/` excluded; never offer/select archived brief/plans.
    - S brief PASSED: prior brief `**Status:** READY_FOR_REVIEW` -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE` (zero Plan lines case) and `archive <linked brief path>`.
-   - Prior `DONE` -> unchanged, output `PASSED: status already DONE.` instead of `PASSED: Ready to ship.`
-   - Other prior status (`READY`, `IN_PROGRESS`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.` instead.
+   - Prior `DONE` -> unchanged, output `PASSED: status already DONE. Next step for new work: /ax-grill.` instead of `PASSED: Ready to ship.`
+   - Other prior status (`READY`, `IN_PROGRESS`, `DRAFT`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.
+     Next step: READY -> /ax-code to implement; IN_PROGRESS -> /ax-code resume; DRAFT -> /ax-resolve; missing/unrecognized -> report the exact status and direct to the artifact's owning skill.` instead.
    - Never set `DONE` on incomplete/failed review.
    - Review complete + only `LOW` + `Finish review`, or no `CRITICAL`/`HIGH` + `Finish review (waive MEDIUM)` -> `set-status` DONE on plan only if prior `READY_FOR_REVIEW`; else status unchanged; report keeps findings; `CRITICAL`/`HIGH` never DONE.
      - Under those same conditions (S exception to the else clause above), S brief prior `READY_FOR_REVIEW` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE`.

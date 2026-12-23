@@ -91,6 +91,10 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 6. **Lock Brief:** Once zero open points remain (or the user explicitly says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
    - When resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line.
    - When resuming, preserve the `**Plan:**` line exactly when present, omit it otherwise.
+   - When resuming a PLANNED brief, capture the brief body as read at resume start; if this session changes any brief body content (status/Plan preservation writes do not count; compare against the body captured at resume start): each linked plan at READY ->
+     run `node <axis_root>/.axis/axis.mjs set-status <plan path> DRAFT` before ending the session; each linked IN_PROGRESS plan -> print a stale-plan warning naming it, change no status; DRAFT/DONE plans untouched. No content change -> no demotion, no warning.
+     Linked plan file missing or Status unreadable -> report that filename, change nothing for that plan.
+   - Demotion set-status runs the local `.axis/axis.mjs` as-is without a sync compare (ADR 0016 exception for this one demotion command); sync ritual stays in ax-plan/ax-resolve/ax-code/ax-review.
    - A brief is LOCKED until `/ax-plan` writes its plan.
    - Record `**Size:** S (approved exception)` when the user approved an S exception at triage, `**Size:** S` for confirmed S without an exception, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
