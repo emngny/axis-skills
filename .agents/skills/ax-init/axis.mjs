@@ -13,7 +13,7 @@ function fail(message, code) {
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
 function preambleEnd(text) { const m = /^## /m.exec(text); return m ? m.index : text.length; }
 function hasProvenanceMarker(text) { const lines = text.slice(0, preambleEnd(text)).split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | discover <work_dir> | check-deps <plan-file> | sync <local> <canonical> | next <work_dir>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next <work_dir>';
 const dedupeKey = (p) => {
   const r = path.resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
@@ -24,6 +24,166 @@ const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
 const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
 const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
 function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.slice(0, preambleEnd(text)).match(/^\*\*Status:\*\*[ \t]+(\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? stripBackticks(match[1]) : null }; }
+
+function writeStatusRaw(file, status) {
+  const { text } = readStatus(file);
+  const end = preambleEnd(text);
+  const next = text.slice(0, end).replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
+  fs.writeFileSync(file, next + text.slice(end), 'utf8');
+}
+
+function collectArchiveChain(file) {
+  const { text: givenText, status: givenStatus } = readStatus(file);
+  const workDir = path.dirname(file);
+  const chain = [{ path: file, status: givenStatus, text: givenText }];
+  const seen = new Set([dedupeKey(file)]);
+  let briefEntry = null;
+  let listedPlans = [];
+  const add = (target) => {
+    const key = dedupeKey(target);
+    if (seen.has(key)) return chain.find((e) => dedupeKey(e.path) === key);
+    seen.add(key);
+    const { text, status } = readStatus(target);
+    const entry = { path: target, status, text };
+    chain.push(entry);
+    return entry;
+  };
+  const addLink = (link) => {
+    if (!isPlainFilename(link)) fail(`axis: link must be a plain filename: ${link}`, 2);
+    return add(path.join(workDir, link));
+  };
+  const givenPreamble = givenText.slice(0, preambleEnd(givenText));
+  const briefMatch = givenPreamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+  if (briefMatch) {
+    const briefName = stripBackticks(briefMatch[1]);
+    briefEntry = addLink(briefName);
+    const briefPreamble = briefEntry.text.slice(0, preambleEnd(briefEntry.text));
+    listedPlans = [...briefPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+    if (!listedPlans.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) {
+      fail(`axis: brief ${briefName} does not list plan ${path.basename(file)}`, 2);
+    }
+    for (const link of listedPlans) addLink(link);
+  } else {
+    listedPlans = [...givenPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+    for (const link of listedPlans) addLink(link);
+  }
+  return { workDir, chain, briefEntry, listedPlans };
+}
+
+function archiveChain(chain, dryRun) {
+  const workDir = path.dirname(chain[0].path);
+  const destDir = path.join(workDir, 'archive');
+  for (const entry of chain) entry.dest = path.join(destDir, path.basename(entry.path));
+  const collisions = chain.map((entry) => entry.dest).filter((dest) => fs.existsSync(dest));
+  if (collisions.length) return { ok: false, message: `axis: archive destination exists: ${collisions.join(', ')}`, code: 2 };
+  if (dryRun) {
+    return { ok: true, lines: chain.map((entry) => `axis: would archive ${entry.path} -> ${entry.dest}`) };
+  }
+  const moved = [];
+  const lines = [];
+  try {
+    fs.mkdirSync(destDir, { recursive: true });
+    for (const entry of chain) {
+      fs.renameSync(entry.path, entry.dest);
+      moved.push([entry.path, entry.dest]);
+      lines.push(`axis: archived ${entry.path} -> ${entry.dest}`);
+    }
+    return { ok: true, lines };
+  } catch (err) {
+    const left = [];
+    for (const [src, dest] of [...moved].reverse()) {
+      try { fs.renameSync(dest, src); } catch { left.push(dest); }
+    }
+    if (left.length) {
+      return { ok: false, message: `axis: archive failed (${err.message}); rolled back ${moved.length - left.length} file(s); left in archive: ${left.join(', ')}`, code: 1 };
+    }
+    return { ok: false, message: `axis: archive failed (${err.message}); rolled back ${moved.length} file(s)`, code: 1 };
+  }
+}
+
+function splitLines(text) {
+  if (!text.length) return [];
+  const lines = text.split('\n');
+  if (lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) {
+  const a = splitLines(localText);
+  const b = splitLines(canonicalText);
+  const aHasNl = localText.length === 0 || localText.endsWith('\n');
+  const bHasNl = canonicalText.length === 0 || canonicalText.endsWith('\n');
+  if (a.length === b.length && a.every((line, i) => line === b[i]) && aHasNl === bHasNl) return '';
+  if (a.length === b.length && a.every((line, i) => line === b[i])) {
+    const lineNum = a.length;
+    const lastLine = a[lineNum - 1];
+    const start = Math.max(0, lineNum - 3);
+    const out = [`--- ${localLabel}`, `+++ ${canonicalLabel}`];
+    const count = lineNum - start;
+    out.push(`@@ -${start + 1},${count} +${start + 1},${count} @@`);
+    for (let i = start; i < lineNum - 1; i++) out.push(` ${a[i]}`);
+    out.push(`-${lastLine}`);
+    if (!aHasNl) out.push('\\ No newline at end of file');
+    out.push(`+${lastLine}`);
+    if (!bHasNl) out.push('\\ No newline at end of file');
+    return out.join('\n');
+  }
+  let prefix = 0;
+  while (prefix < a.length && prefix < b.length && a[prefix] === b[prefix]) prefix++;
+  let aEnd = a.length;
+  let bEnd = b.length;
+  while (aEnd > prefix && bEnd > prefix && a[aEnd - 1] === b[bEnd - 1]) { aEnd--; bEnd--; }
+  const am = a.slice(prefix, aEnd);
+  const bm = b.slice(prefix, bEnd);
+  const m = am.length;
+  const n = bm.length;
+  const ops = [];
+  for (let i = 0; i < prefix; i++) ops.push([' ', a[i], i + 1, i + 1]);
+  if (m * n <= 250000) {
+    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i][j] = am[i] === bm[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < m && j < n) {
+      if (am[i] === bm[j]) { ops.push([' ', am[i], prefix + i + 1, prefix + j + 1]); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push(['-', am[i], prefix + i + 1, prefix + j + 1]); i++; }
+      else { ops.push(['+', bm[j], prefix + i + 1, prefix + j + 1]); j++; }
+    }
+    while (i < m) { ops.push(['-', am[i], prefix + i + 1, prefix + j + 1]); i++; }
+    while (j < n) { ops.push(['+', bm[j], prefix + i + 1, prefix + j + 1]); j++; }
+  } else {
+    for (let i = 0; i < m; i++) ops.push(['-', am[i], prefix + i + 1, prefix + 1]);
+    for (let j = 0; j < n; j++) ops.push(['+', bm[j], prefix + m + 1, prefix + j + 1]);
+  }
+  for (let k = 0; k < a.length - aEnd; k++) ops.push([' ', a[aEnd + k], aEnd + k + 1, bEnd + k + 1]);
+  const changed = [];
+  for (let idx = 0; idx < ops.length; idx++) if (ops[idx][0] !== ' ') changed.push(idx);
+  const ctx = 3;
+  const hunks = [];
+  let hs = Math.max(0, changed[0] - ctx);
+  let he = Math.min(ops.length - 1, changed[0] + ctx);
+  for (let c = 1; c < changed.length; c++) {
+    const ns = Math.max(0, changed[c] - ctx);
+    if (ns <= he + 1) he = Math.min(ops.length - 1, changed[c] + ctx);
+    else { hunks.push([hs, he]); hs = ns; he = Math.min(ops.length - 1, changed[c] + ctx); }
+  }
+  hunks.push([hs, he]);
+  const out = [`--- ${localLabel}`, `+++ ${canonicalLabel}`];
+  for (const [start, end] of hunks) {
+    const slice = ops.slice(start, end + 1);
+    const oldLines = slice.filter((o) => o[0] !== '+').length;
+    const newLines = slice.filter((o) => o[0] !== '-').length;
+    const oldStart = oldLines === 0 ? (slice[0][2] - 1) : slice[0][2];
+    const newStart = newLines === 0 ? (slice[0][3] - 1) : slice[0][3];
+    out.push(`@@ -${oldStart},${oldLines} +${newStart},${newLines} @@`);
+    for (const [tag, line] of slice) out.push(`${tag}${line}`);
+  }
+  return out.join('\n');
+}
 
 function discoverEntries(dir) {
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
@@ -138,73 +298,101 @@ if (cmd === 'status') {
   const file = dryRun ? args[1] : args[0];
   if (args.length > (dryRun ? 2 : 1)) fail(USAGE, 2);
   if (!file) fail(USAGE, 2);
-  const { text: givenText, status: givenStatus } = readStatus(file);
-  const workDir = path.dirname(file);
-  const chain = [{ path: file, status: givenStatus, text: givenText }];
-  const seen = new Set([dedupeKey(file)]);
-  const add = (target) => {
-    const key = dedupeKey(target);
-    if (seen.has(key)) return chain.find((e) => dedupeKey(e.path) === key).text;
-    seen.add(key);
-    const { text, status } = readStatus(target);
-    chain.push({ path: target, status, text });
-    return text;
-  };
-  const addLink = (link) => {
-    if (!isPlainFilename(link)) {
-      fail(`axis: link must be a plain filename: ${link}`, 2);
-    }
-    const target = path.join(workDir, link);
-    return add(target);
-  };
-  const givenPreamble = givenText.slice(0, preambleEnd(givenText));
-  const briefMatch = givenPreamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
-  if (briefMatch) {
-    const briefName = stripBackticks(briefMatch[1]);
-    const briefText = addLink(briefName);
-    const briefPreamble = briefText.slice(0, preambleEnd(briefText));
-    const listed = [...briefPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
-    if (!listed.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) fail(`axis: brief ${briefName} does not list plan ${path.basename(file)}`, 2);
-    for (const link of listed) addLink(link);
-  } else {
-    for (const match of givenPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)) addLink(stripBackticks(match[1]));
-  }
+  const { chain } = collectArchiveChain(file);
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
   if (!dryRun) {
     for (const entry of chain) {
       if (entry.status !== 'DONE') fail(`axis: not DONE: ${entry.path} (${entry.status})`, 2);
     }
   }
-  const destDir = path.join(workDir, 'archive');
-  for (const entry of chain) entry.dest = path.join(destDir, path.basename(entry.path));
-  const collisions = chain
-    .map((entry) => entry.dest)
-    .filter((dest) => fs.existsSync(dest));
-  if (collisions.length) fail(`axis: archive destination exists: ${collisions.join(', ')}`, 2);
-  if (dryRun) {
-    for (const entry of chain) {
-      console.log(`axis: would archive ${entry.path} -> ${entry.dest}`);
+  const res = archiveChain(chain, dryRun);
+  if (!res.ok) fail(res.message, res.code);
+  for (const line of res.lines) console.log(line);
+} else if (cmd === 'complete') {
+  const dryRun = args[0] === '--dry-run';
+  if (args.length !== (dryRun ? 2 : 1)) fail(USAGE, 2);
+  const file = dryRun ? args[1] : args[0];
+  if (!file) fail(USAGE, 2);
+  const { status: givenStatus } = readStatus(file);
+  if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
+  if (givenStatus !== 'READY_FOR_REVIEW') {
+    fail(`axis: complete requires READY_FOR_REVIEW: ${file} (${givenStatus})`, 2);
+  }
+  const { workDir, chain, briefEntry, listedPlans } = collectArchiveChain(file);
+  const restoreSnapshots = (snapshots, cause) => {
+    const failed = [];
+    for (const [targetPath, content] of [...snapshots].reverse()) {
+      try { fs.writeFileSync(targetPath, content, 'utf8'); } catch { failed.push(targetPath); }
     }
-  } else {
-    const moved = [];
-    try {
-      fs.mkdirSync(destDir, { recursive: true });
-      for (const entry of chain) {
-        fs.renameSync(entry.path, entry.dest);
-        moved.push([entry.path, entry.dest]);
-        console.log(`axis: archived ${entry.path} -> ${entry.dest}`);
+    if (failed.length) {
+      fail(`axis: complete failed (${cause}); failed to restore: ${failed.join(', ')}`, 1);
+    }
+    fail(`axis: complete failed (${cause}); restored ${snapshots.length} status write(s)`, 1);
+  };
+  if (briefEntry) {
+    if (briefEntry.status !== 'PLANNED') {
+      fail(`axis: brief is not PLANNED: ${briefEntry.path} (${briefEntry.status})`, 2);
+    }
+    const targetKey = dedupeKey(file);
+    const completesRollup = listedPlans.every((link) => {
+      const siblingKey = dedupeKey(path.join(workDir, link));
+      if (siblingKey === targetKey) return true;
+      const sibling = chain.find((entry) => dedupeKey(entry.path) === siblingKey);
+      return sibling && sibling.status === 'DONE';
+    });
+    if (!completesRollup) {
+      if (dryRun) {
+        console.log(`axis: would complete ${file} -> DONE (brief stays PLANNED)`);
+      } else {
+        writeStatusRaw(file, 'DONE');
+        console.log(`axis: completed ${file} -> DONE (brief stays PLANNED)`);
       }
-    } catch (err) {
-      const left = [];
-      for (const [src, dest] of [...moved].reverse()) {
+    } else {
+      const check = archiveChain(chain, true);
+      if (!check.ok) fail(check.message, check.code);
+      if (dryRun) {
+        console.log(`axis: would complete ${file} -> DONE`);
+        console.log(`axis: would complete ${briefEntry.path} -> DONE`);
+        for (const line of check.lines) console.log(line);
+      } else {
+        const snapshots = [];
         try {
-          fs.renameSync(dest, src);
-        } catch {
-          left.push(dest);
+          snapshots.push([file, fs.readFileSync(file, 'utf8')]);
+          writeStatusRaw(file, 'DONE');
+          if (dedupeKey(briefEntry.path) !== targetKey) {
+            snapshots.push([briefEntry.path, fs.readFileSync(briefEntry.path, 'utf8')]);
+            writeStatusRaw(briefEntry.path, 'DONE');
+          }
+        } catch (err) {
+          restoreSnapshots(snapshots, err.message);
         }
+        const res = archiveChain(chain, false);
+        if (!res.ok) restoreSnapshots(snapshots, res.message);
+        console.log(`axis: completed ${file} -> DONE`);
+        console.log(`axis: completed ${briefEntry.path} -> DONE`);
+        for (const line of res.lines) console.log(line);
       }
-      if (left.length) fail(`axis: archive failed (${err.message}); rolled back ${moved.length - left.length} file(s); left in archive: ${left.join(', ')}`, 1);
-      else fail(`axis: archive failed (${err.message}); rolled back ${moved.length} file(s)`, 1);
+    }
+  } else if (listedPlans.length > 0) {
+    fail(`axis: complete expects a plan or S brief without Plan lines: ${file}`, 2);
+  } else {
+    const check = archiveChain(chain, true);
+    if (!check.ok) fail(check.message, check.code);
+    if (dryRun) {
+      console.log(`axis: would complete ${file} -> DONE`);
+      for (const line of check.lines) console.log(line);
+    } else {
+      const snapshots = [];
+      try {
+        snapshots.push([file, fs.readFileSync(file, 'utf8')]);
+        writeStatusRaw(file, 'DONE');
+      } catch (err) {
+        restoreSnapshots(snapshots, err.message);
+      }
+      const res = archiveChain(chain, false);
+      if (!res.ok) restoreSnapshots(snapshots, res.message);
+      console.log(`axis: completed ${file} -> DONE`);
+      for (const line of res.lines) console.log(line);
     }
   }
 } else if (cmd === 'discover') {
@@ -291,8 +479,9 @@ if (cmd === 'status') {
   if (nonDoneMap.size) fail(`axis: prerequisite not DONE: ${[...nonDoneMap.values()].join(', ')}`, 2);
   console.log('OK');
 } else if (cmd === 'sync') {
-  if (args.length !== 2) fail(USAGE, 2);
-  const [localFile, canonicalFile] = args;
+  const diff = args[0] === '--diff';
+  if (args.length !== (diff ? 3 : 2)) fail(USAGE, 2);
+  const [localFile, canonicalFile] = diff ? args.slice(1) : args;
   const readNormalized = (p) => {
     try {
       if (!fs.existsSync(p) || !fs.statSync(p).isFile()) fail(`axis: file not found: ${p}`, 1);
@@ -304,7 +493,10 @@ if (cmd === 'status') {
   const a = readNormalized(localFile);
   const b = readNormalized(canonicalFile);
   if (a === b) console.log('MATCH');
-  else {
+  else if (diff) {
+    console.log(buildUnifiedDiff(a, b, localFile, canonicalFile));
+    process.exit(3);
+  } else {
     console.log('DIFFER');
     process.exit(3);
   }

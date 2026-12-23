@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { findOversizedLines, findOversizedParagraphs, scanSkills } from './lint-lines.mjs';
+import { DEFAULT_SKILL_BYTE_LIMIT, SKILL_BYTE_LIMITS, findOversizedFileBytes, findOversizedLines, findOversizedParagraphs, scanSkills } from './lint-lines.mjs';
 import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, locateSection, runAxis, skillDirectories, withAxisDir } from './helpers.mjs';
 
 function hasFrontmatterFlag(lines) {
@@ -34,6 +34,25 @@ test('lint-lines scanSkills flags planted long lines', () => {
     fs.writeFileSync(path.join(skillDir, 'SKILL.md'), 'short\n' + 'a'.repeat(301) + '\n');
     assert.deepEqual(scanSkills(fixtureRoot), [
       { file: '.agents/skills/ax-test/SKILL.md', kind: 'line', line: 2, length: 301 },
+    ]);
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+test('lint-lines enforces per-skill byte budgets', () => {
+  assert.equal(SKILL_BYTE_LIMITS['ax-review'], 18432);
+  assert.equal(DEFAULT_SKILL_BYTE_LIMIT, 16384);
+  assert.equal(findOversizedFileBytes('ax-review', 'a'.repeat(18432)), null);
+  assert.deepEqual(findOversizedFileBytes('ax-review', 'a'.repeat(18433)), { bytes: 18433, limit: 18432 });
+  assert.equal(findOversizedFileBytes('ax-code', 'a'.repeat(16384)), null);
+  assert.deepEqual(findOversizedFileBytes('ax-code', 'a'.repeat(16385)), { bytes: 16385, limit: 16384 });
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-lint-bytes-test-'));
+  try {
+    const reviewDir = path.join(fixtureRoot, '.agents', 'skills', 'ax-review');
+    fs.mkdirSync(reviewDir, { recursive: true });
+    fs.writeFileSync(path.join(reviewDir, 'SKILL.md'), ('- ' + 'a'.repeat(98) + '\n').repeat(183));
+    assert.deepEqual(scanSkills(fixtureRoot), [
+      { file: '.agents/skills/ax-review/SKILL.md', kind: 'bytes', bytes: 18483, limit: 18432 },
     ]);
   } finally {
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
@@ -165,15 +184,13 @@ test('ax-grill destination check rejects DONE resume', () => {
 });
 test('ax-review gates archive on brief DONE rollup', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes('Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.'), 'ax-review: non-DONE sibling skip rule missing');
-  assert.ok(review.includes('archive --dry-run <linked brief path>'), 'ax-review: S brief dry-run pre-check missing');
-  assert.ok(review.includes('only when this `DONE` transition completes brief `DONE` rollup'), 'ax-review: rollup gate on dry-run missing');
-  assert.ok(review.includes('S brief prior `READY_FOR_REVIEW` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first'), 'ax-review: S brief LOW-only Finish DONE missing');
-  assert.ok(review.includes('Under those same conditions (S exception to the else clause above)'), 'ax-review: S brief LOW-only Finish guard missing');
-  assert.ok(review.includes('via the S PASSED branch or LOW-only Finish'), 'ax-review: S LOW-only Finish commit-question condition missing');
-  const dryRunAt = review.indexOf('archive --dry-run <selected plan path>');
-  const planDoneAt = review.indexOf('set-status <reviewed plan path> DONE');
-  assert.ok(dryRunAt >= 0 && planDoneAt > dryRunAt, 'ax-review: archive --dry-run must precede set-status DONE on plan');
+  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>'), 'ax-review: complete --dry-run pre-check missing');
+  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>'), 'ax-review: complete command missing');
+  assert.ok(review.includes('rolls up brief `DONE` + archives when all siblings `DONE`'), 'ax-review: rollup gate missing');
+  assert.ok(review.includes('or archives S brief'), 'ax-review: S brief archive rule missing');
+  const dryRunAt = review.indexOf('complete --dry-run <selected plan or S-brief path>');
+  const completeAt = review.indexOf('complete <selected plan or S-brief path>');
+  assert.ok(dryRunAt >= 0 && completeAt > dryRunAt, 'ax-review: complete --dry-run must precede complete');
 });
 test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
@@ -201,7 +218,8 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(plan.includes('sole silent-repair case'));
   assert.ok(plan.includes('do NOT rewrite the plan file'));
   assert.ok(plan.includes('no such crash window exists'));
-  assert.ok(review.includes('run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`'));
+  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>'));
+  assert.ok(review.includes('when prior `**Status:**` is `READY_FOR_REVIEW`'));
   assert.ok(review.includes('PASSED: DONE not set — prior status is not READY_FOR_REVIEW.'));
   assert.ok(review.includes('`DONE` → `/ax-grill`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
@@ -222,7 +240,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('At least 2 counted challenges'));
   assert.ok(resolve.includes('half-specified contract'));
   assert.ok(review.includes('fake-green test'));
-  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs archive <selected plan path>'));
+  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>'));
   assert.ok(review.includes('Do nothing'));
   assert.ok(review.includes('only when tracked'));
   assert.ok(review.includes('do not ask; end'));
@@ -311,9 +329,9 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.includes('<brief-topic>-<subtopic>-plan.md'), 'ax-plan: sub-plan naming missing');
   assert.ok(plan.includes('Split as proposed (Recommended)'), 'ax-plan: split proposal missing');
   assert.ok(code.includes('NEVER start a sub-plan whose `**Depends-On:**` prerequisite is not DONE'), 'ax-code: Depends-On gate missing');
-  assert.ok(code.includes('Depends-On sibling missing from `<work_dir>` root or its `**Status:**` line unreadable'), 'ax-code: Depends-On missing/unreadable gate missing');
-  assert.ok(code.includes('a repeated filename (a plan depending on itself repeats immediately) -> stop, report the cycle chain by filename'), 'ax-code: Depends-On cycle gate missing');
-  assert.ok(review.includes('if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`'), 'ax-review: brief DONE rollup missing');
+  assert.ok(code.includes('node <axis_root>/.axis/axis.mjs check-deps <selected plan path>'), 'ax-code: check-deps command missing');
+  assert.ok(code.includes('Nonzero exit -> stop, report exact stderr output'), 'ax-code: check-deps nonzero gate missing');
+  assert.ok(review.includes('rolls up brief `DONE` + archives when all siblings `DONE`'), 'ax-review: brief DONE rollup missing');
 });
 test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
@@ -422,13 +440,12 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     const locate = locateSection(name).join('\n');
     assert.ok(!locate.includes('../ax-init/axis.mjs'), `${name}: sync check must stay outside Locate AXIS`);
-    assert.ok(content.includes('Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs`'), `${name}: once-per-run sync check missing`);
-    assert.ok(content.includes('normalizing `\\r\\n` -> `\\n`'), `${name}: normalized comparison missing`);
-    assert.ok(content.includes('skip silently if sibling missing/unreadable; match -> no prompt, no write'), `${name}: missing-sibling/match rule missing`);
+    assert.ok(content.includes('node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>'), `${name}: canonical sync --diff invocation missing`);
+    assert.ok(content.includes('skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write'), `${name}: missing-sibling/match rule missing`);
     assert.ok(content.includes('`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`'), `${name}: three-option prompt missing`);
-    assert.ok(content.includes('`Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`'), `${name}: Show diff re-ask missing`);
-    assert.ok(content.includes('`Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error)'), `${name}: Update verbatim/write-error rule missing`);
-    assert.ok(content.includes('`Keep existing`/unanswered -> leave untouched and continue using existing local copy'), `${name}: Keep existing fallback missing`);
+    assert.ok(content.includes('`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`'), `${name}: Show diff re-ask missing`);
+    assert.ok(content.includes('write sibling verbatim (error -> stop, report path/error)'), `${name}: Update verbatim/write-error rule missing`);
+    assert.ok(content.includes('keep/unanswered -> continue with local copy'), `${name}: Keep existing fallback missing`);
   }
 
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
@@ -440,9 +457,9 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(!script.includes('--version'), 'ax-init/axis.mjs: must not add --version flag');
 });
 test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside plans', () => {
-  const filterPhrase = 'Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)';
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(code.includes(filterPhrase), 'ax-code: eligible LOCKED S-brief filter missing');
+  assert.ok(code.includes('node <axis_root>/.axis/axis.mjs discover <work_dir>'), 'ax-code: discover helper missing');
+  assert.ok(code.includes('LOCKED_S_BRIEF'), 'ax-code: LOCKED_S_BRIEF classification missing');
   assert.ok(code.includes('same candidate pool as READY plans'), 'ax-code: combined pool wording missing');
   assert.ok(code.includes('Zero READY plans or eligible LOCKED S briefs'), 'ax-code: zero-candidate wording missing');
   assert.ok(code.includes('S brief selected (explicitly or auto-discovered eligible LOCKED S brief) -> proceed to S execution below.'), 'ax-code: Hard Gate S-brief wording missing');
@@ -460,18 +477,18 @@ test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside pla
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('strip the marker before the copy check'), 'ax-plan: approved-exception Size strip missing');
 
-  const reviewFilterPhrase = 'Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)';
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes(reviewFilterPhrase), 'ax-review: eligible READY_FOR_REVIEW S-brief filter missing');
-  assert.ok(review.includes('same candidate pool as READY_FOR_REVIEW plans'), 'ax-review: combined pool wording missing');
-  assert.ok(review.includes('Zero reviewable plans or eligible READY_FOR_REVIEW S briefs'), 'ax-review: zero-candidate wording missing');
+  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs discover <work_dir>'), 'ax-review: discover helper missing');
+  assert.ok(review.includes('READY_FOR_REVIEW_S_BRIEF'), 'ax-review: READY_FOR_REVIEW_S_BRIEF classification missing');
+  assert.ok(review.includes('in the same pool.'), 'ax-review: combined pool wording missing');
+  assert.ok(review.includes('Zero reviewable candidates'), 'ax-review: zero-candidate wording missing');
   assert.ok(review.includes('explicit LOCKED S brief -> stop, route to `/ax-code`'), 'ax-review: explicit LOCKED S-brief route missing');
   assert.ok(review.includes('and nothing explicitly selected'), 'ax-review: zero-candidate non-explicit qualifier missing');
   assert.ok(review.indexOf('Inspection mode: skip this handoff entirely') < review.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
 });
 test('ax-review commit step includes tracked archived artifacts and non-ignored destinations', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes('Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo'), 'ax-review: archived artifact check missing');
+  assert.ok(review.includes('Archived artifacts (`<axis_root>` repo)'), 'ax-review: archived artifact check missing');
   assert.ok(review.includes('git -C <repo> ls-files --error-unmatch -- <old-path>'), 'ax-review: tracked old-path check missing');
   assert.ok(review.includes('git -C <repo> check-ignore -q -- <archive-path>'), 'ax-review: ignored archive-path check missing');
   assert.ok(review.includes('Include tracked deletions, skip archive destination (Recommended)'), 'ax-review: ask-before-excluding option missing');

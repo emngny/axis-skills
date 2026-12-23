@@ -59,6 +59,15 @@ export function findOversizedParagraphs(content) {
   return oversized;
 }
 
+export const SKILL_BYTE_LIMITS = { 'ax-review': 18432 };
+export const DEFAULT_SKILL_BYTE_LIMIT = 16384;
+
+export function findOversizedFileBytes(skillName, content) {
+  const limit = SKILL_BYTE_LIMITS[skillName] ?? DEFAULT_SKILL_BYTE_LIMIT;
+  const bytes = Buffer.byteLength(content, 'utf8');
+  return bytes > limit ? { bytes, limit } : null;
+}
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function scanSkills(root) {
@@ -77,14 +86,19 @@ export function scanSkills(root) {
     for (const { startLine, length } of findOversizedParagraphs(content)) {
       violations.push({ file: rel, kind: 'paragraph', line: startLine, length });
     }
+    const byteViolation = findOversizedFileBytes(name, content);
+    if (byteViolation) {
+      violations.push({ file: rel, kind: 'bytes', bytes: byteViolation.bytes, limit: byteViolation.limit });
+    }
   }
   return violations;
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
   const violations = scanSkills(ROOT);
-  for (const { file, kind, line, length } of violations) {
-    console.log(kind === 'line' ? `${file}:${line} length ${length}` : `${file}:${line} paragraph length ${length}`);
+  for (const { file, kind, line, length, bytes, limit } of violations) {
+    if (kind === 'bytes') console.log(`${file}: bytes ${bytes} exceeds ${limit}`);
+    else console.log(kind === 'line' ? `${file}:${line} length ${length}` : `${file}:${line} paragraph length ${length}`);
   }
   if (violations.length) process.exitCode = 1;
 }

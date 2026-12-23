@@ -108,10 +108,9 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
      - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content and any post-crash edits).
        - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.
    - In both branches, edit selected brief in place (branch (a): newly created plan's brief; branch (b): matches plan's `**Brief:**` per resume guard above):
-     - Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
-     - Helper: `node <axis_root>/.axis/axis.mjs sync <axis_root>/.axis/axis.mjs <sibling-path>` (where `<sibling-path>` is `../ax-init/axis.mjs` relative to the skill directory; exit `0` = `MATCH`, exit `3` = `DIFFER`).
-     - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
-     - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
+     - Once per run before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
+     - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`).
+       - Update -> write sibling verbatim (error -> stop, report path/error); keep/unanswered -> continue with local copy (no re-prompt).
      - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under it.
    - Script missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - Write the plan file before editing the brief only in branch (a).

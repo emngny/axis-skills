@@ -1318,3 +1318,202 @@ test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> LOCKED -> READY_FOR_R
     assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** DONE'));
   });
 });
+test('axis.mjs sync --diff returns MATCH or unified diff with expected exit codes', () => {
+  withAxisDir({
+    'a.txt': 'line1\nline2\nline3\n',
+    'a-crlf.txt': 'line1\r\nline2\r\nline3\r\n',
+    'b.txt': 'line1\nline2-changed\nline3\nline4\n',
+    'empty.txt': '',
+    'multi-a.txt': '1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n',
+    'multi-b.txt': '1\nTWO\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\nFOURTEEN\n15\n',
+  }, (dir, axis) => {
+    const eq = axis(['sync', '--diff', 'a.txt', 'a-crlf.txt']);
+    assert.equal(eq.status, 0, eq.stderr);
+    assert.equal(eq.stdout.trim(), 'MATCH');
+
+    const diff = axis(['sync', '--diff', 'a.txt', 'b.txt']);
+    assert.equal(diff.status, 3, diff.stderr);
+    assert.ok(diff.stdout.includes('--- a.txt'), diff.stdout);
+    assert.ok(diff.stdout.includes('+++ b.txt'), diff.stdout);
+    assert.ok(diff.stdout.includes('@@ '), diff.stdout);
+    assert.ok(diff.stdout.includes('-line2'), diff.stdout);
+    assert.ok(diff.stdout.includes('+line2-changed'), diff.stdout);
+    assert.ok(diff.stdout.includes('+line4'), diff.stdout);
+
+    const fromEmpty = axis(['sync', '--diff', 'empty.txt', 'a.txt']);
+    assert.equal(fromEmpty.status, 3, fromEmpty.stderr);
+    assert.ok(fromEmpty.stdout.includes('@@ -0,0 +1,3 @@'), fromEmpty.stdout);
+
+    const toEmpty = axis(['sync', '--diff', 'a.txt', 'empty.txt']);
+    assert.equal(toEmpty.status, 3, toEmpty.stderr);
+    assert.ok(toEmpty.stdout.includes('@@ -1,3 +0,0 @@'), toEmpty.stdout);
+
+    fs.writeFileSync(path.join(dir, 'no-nl.txt'), 'line1\nline2\nline3', 'utf8');
+    const nlOnly = axis(['sync', '--diff', 'a.txt', 'no-nl.txt']);
+    assert.equal(nlOnly.status, 3, nlOnly.stderr);
+    assert.ok(nlOnly.stdout.includes('\\ No newline at end of file'), nlOnly.stdout);
+    assert.ok(nlOnly.stdout.includes('@@ '), nlOnly.stdout);
+
+    const multi = axis(['sync', '--diff', 'multi-a.txt', 'multi-b.txt']);
+    assert.equal(multi.status, 3, multi.stderr);
+    assert.equal((multi.stdout.match(/^@@ /gm) || []).length, 2, multi.stdout);
+
+    const plain = axis(['sync', 'a.txt', 'b.txt']);
+    assert.equal(plain.status, 3, plain.stderr);
+    assert.equal(plain.stdout.trim(), 'DIFFER');
+
+    const trailing = axis(['sync', 'a.txt', 'b.txt', '--diff']);
+    assert.equal(trailing.status, 2);
+    assert.ok(trailing.stderr.includes('usage:'), trailing.stderr);
+
+    const bogus = axis(['sync', '--bogus', 'a.txt', 'b.txt']);
+    assert.equal(bogus.status, 2);
+    assert.ok(bogus.stderr.includes('usage:'), bogus.stderr);
+  });
+});
+test('axis.mjs complete handles partial plan, rollup, S brief, dry-run, and guards', () => {
+  // Reject non-READY_FOR_REVIEW statuses
+  for (const status of ['READY', 'IN_PROGRESS', 'DRAFT', 'DONE', 'LOCKED', 'PLANNED']) {
+    const content = `# Doc\n**Status:** ${status}\n`;
+    const { result, files } = runAxis(['complete', 'doc.md'], { 'doc.md': content });
+    assert.equal(result.status, 2, `${status}: ${result.stderr}`);
+    assert.ok(result.stderr.includes('axis: complete requires READY_FOR_REVIEW:'), result.stderr);
+    assert.equal(files['doc.md'], content);
+  }
+
+  // Reject already-archived, invalid flag, brief with Plan lines, traversal link
+  withAxisDir({
+    'archive/old.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+    'brief-with-plan.md': '# Brief\n**Status:** READY_FOR_REVIEW\n**Plan:** p.md\n',
+    'p.md': '# Plan\n**Status:** DONE\n**Brief:** brief-with-plan.md\n',
+    'bad-link.md': '# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ../evil.md\n',
+  }, (dir, axis) => {
+    assert.equal(axis(['complete', path.join('archive', 'missing.md')]).status, 1);
+    assert.equal(axis(['complete', path.join('archive', 'old.md')]).status, 2);
+    assert.equal(axis(['complete', '--dry-run', path.join('archive', 'old.md')]).status, 2);
+    assert.equal(axis(['complete', 'p.md', '--dry-run']).status, 2);
+    assert.equal(axis(['complete', 'brief-with-plan.md']).status, 2);
+    const trav = axis(['complete', 'bad-link.md']);
+    assert.equal(trav.status, 2);
+    assert.ok(trav.stderr.includes('link must be a plain filename:'), trav.stderr);
+  });
+
+  // Reject missing sibling plan (exit 1) and brief not listing plan (exit 2)
+  withAxisDir({
+    'b-miss.md': '# Brief\n**Status:** PLANNED\n**Plan:** p-ok.md\n**Plan:** p-missing.md\n',
+    'p-ok.md': '# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** b-miss.md\n',
+    'b-unlisted.md': '# Brief\n**Status:** PLANNED\n**Plan:** other.md\n',
+    'p-unlisted.md': '# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** b-unlisted.md\n',
+    'other.md': '# Plan\n**Status:** DONE\n**Brief:** b-unlisted.md\n',
+  }, (dir, axis) => {
+    const miss = axis(['complete', 'p-ok.md']);
+    assert.equal(miss.status, 1);
+    assert.ok(miss.stderr.includes('file not found:'), miss.stderr);
+    const unlisted = axis(['complete', 'p-unlisted.md']);
+    assert.equal(unlisted.status, 2);
+    assert.ok(unlisted.stderr.includes('does not list plan'), unlisted.stderr);
+  });
+
+  // Reject plan whose brief is not PLANNED
+  withAxisDir({
+    'b.md': '# Brief\n**Status:** DONE\n**Plan:** p.md\n',
+    'p.md': '# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** b.md\n',
+  }, (dir, axis) => {
+    const res = axis(['complete', 'p.md']);
+    assert.equal(res.status, 2);
+    assert.ok(res.stderr.includes('axis: brief is not PLANNED:'), res.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 'p.md'), 'utf8').includes('READY_FOR_REVIEW'));
+    assert.ok(fs.readFileSync(path.join(dir, 'b.md'), 'utf8').includes('DONE'));
+  });
+
+  // Partial plan: non-DONE sibling remains -> set only target DONE, skip archive & collision
+  const briefName = '01-2026-12-23-split-brief.md';
+  const p1 = '02-2026-12-23-split-a-plan.md';
+  const p2 = '02-2026-12-23-split-b-plan.md';
+  withAxisDir({
+    [briefName]: `# Brief\n**Status:** PLANNED\n**Plan:** ${p1}\n**Plan:** ${p2}\n`,
+    [p1]: `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`,
+    [p2]: `# Plan\n**Status:** IN_PROGRESS\n**Brief:** ${briefName}\n`,
+    [path.join('archive', p2)]: '# Existing\n',
+  }, (dir, axis) => {
+    const dry = axis(['complete', '--dry-run', p1]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.ok(dry.stdout.includes('would complete'), dry.stdout);
+    assert.ok(dry.stdout.includes('brief stays PLANNED'), dry.stdout);
+    assert.ok(fs.readFileSync(path.join(dir, p1), 'utf8').includes('READY_FOR_REVIEW'));
+
+    const res = axis(['complete', p1]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(res.stdout.includes('brief stays PLANNED'), res.stdout);
+    assert.ok(fs.readFileSync(path.join(dir, p1), 'utf8').includes('**Status:** DONE'));
+    assert.ok(fs.readFileSync(path.join(dir, briefName), 'utf8').includes('**Status:** PLANNED'));
+    assert.ok(fs.existsSync(path.join(dir, p1)));
+  });
+
+  // Rollup plan: collision blocks before any write
+  withAxisDir({
+    [briefName]: `# Brief\n**Status:** PLANNED\n**Plan:** ${p1}\n**Plan:** ${p2}\n`,
+    [p1]: `# Plan\n**Status:** DONE\n**Brief:** ${briefName}\n`,
+    [p2]: `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`,
+    [path.join('archive', p1)]: '# Existing\n',
+  }, (dir, axis) => {
+    const dry = axis(['complete', '--dry-run', p2]);
+    assert.equal(dry.status, 2);
+    assert.ok(dry.stderr.includes('archive destination exists:'), dry.stderr);
+    const res = axis(['complete', p2]);
+    assert.equal(res.status, 2);
+    assert.ok(res.stderr.includes('archive destination exists:'), res.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, p2), 'utf8').includes('READY_FOR_REVIEW'));
+    assert.ok(fs.readFileSync(path.join(dir, briefName), 'utf8').includes('PLANNED'));
+  });
+
+  // Rollup plan: dry-run then complete sets DONE on plan+brief and archives all
+  withAxisDir({
+    [briefName]: `# Brief\n**Status:** PLANNED\n**Plan:** ${p1}\n**Plan:** ${p2}\n`,
+    [p1]: `# Plan\n**Status:** DONE\n**Brief:** ${briefName}\n`,
+    [p2]: `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`,
+  }, (dir, axis) => {
+    const dry = axis(['complete', '--dry-run', p2]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.ok(dry.stdout.includes('would complete'), dry.stdout);
+    assert.ok(dry.stdout.includes('would archive'), dry.stdout);
+    assert.ok(fs.readFileSync(path.join(dir, p2), 'utf8').includes('READY_FOR_REVIEW'));
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+
+    const res = axis(['complete', p2]);
+    assert.equal(res.status, 0, res.stderr);
+    for (const name of [briefName, p1, p2]) {
+      assert.ok(!fs.existsSync(path.join(dir, name)), name);
+      assert.ok(fs.readFileSync(path.join(dir, 'archive', name), 'utf8').includes('**Status:** DONE'), name);
+    }
+  });
+
+  // S brief: collision blocks before any write; happy path archives with DONE
+  const sBrief = '01-2026-12-23-small-brief.md';
+  withAxisDir({
+    [sBrief]: '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n',
+    [path.join('archive', sBrief)]: '# Existing\n',
+  }, (dir, axis) => {
+    const dry = axis(['complete', '--dry-run', sBrief]);
+    assert.equal(dry.status, 2);
+    assert.ok(dry.stderr.includes('archive destination exists:'), dry.stderr);
+    const res = axis(['complete', sBrief]);
+    assert.equal(res.status, 2);
+    assert.ok(res.stderr.includes('archive destination exists:'), res.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, sBrief), 'utf8').includes('READY_FOR_REVIEW'));
+  });
+  withAxisDir({
+    [sBrief]: '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n',
+  }, (dir, axis) => {
+    const dry = axis(['complete', '--dry-run', sBrief]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.ok(dry.stdout.includes('would complete'), dry.stdout);
+    assert.ok(dry.stdout.includes('would archive'), dry.stdout);
+    assert.ok(fs.readFileSync(path.join(dir, sBrief), 'utf8').includes('READY_FOR_REVIEW'));
+
+    const res = axis(['complete', sBrief]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, sBrief)));
+    assert.ok(fs.readFileSync(path.join(dir, 'archive', sBrief), 'utf8').includes('**Status:** DONE'));
+  });
+});

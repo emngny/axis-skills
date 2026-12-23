@@ -24,8 +24,8 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
 - Offered only when linked brief `**Status:** PLANNED`, one `**Plan:**` line resolves filename-only to plan identity, and plan `**Status:** READY`; `IN_PROGRESS` offered only when explicitly selected to resume; `READY_FOR_REVIEW`/`DONE` never offered.
-- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY plans.
-- Deterministic helper: `node <axis_root>/.axis/axis.mjs discover <work_dir>` classifies `READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, and `MARKERLESS_IN_PROGRESS`.
+- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `LOCKED`, `Size: S` or `S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)
+  via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, `MARKERLESS_IN_PROGRESS`) in the same candidate pool as READY plans.
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
@@ -62,19 +62,15 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Work on current branch; never create a branch or commit during implementation.
 - DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; subagent returns only failing test names + root-cause summaries.
 - ALWAYS ask user questions (incl. handoff) via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
-- Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
-  - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
-  - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
+- Once per run before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
+  - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`).
+    - Update -> write sibling verbatim (error -> stop, report path/error); keep/unanswered -> continue with local copy (no re-prompt).
 - `axis.mjs` missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow
 1. **Gate Check:** Apply `Locate AXIS` + `Artifact Identity`. Read exact linked brief, selected plan paths, `<axis_root>/.axis/context.md`.
-   - New implementation: resolve every `**Depends-On:** <filename>` in plan header to sibling plan in `<work_dir>`.
-   - Deterministic helper: `node <axis_root>/.axis/axis.mjs check-deps <selected plan path>` checks missing siblings, cycles, and non-`DONE` prerequisites (exit `0` = `OK`).
-   - Depends-On sibling missing from `<work_dir>` root or its `**Status:**` line unreadable -> stop, report the prerequisite filename and reason, edit nothing; plan stays READY; direct the user to `/ax-resolve` to repair the plan.
-   - Depends-On cycle: walk every prerequisite edge depth-first from the selected plan, tracking the current chain;
-     a repeated filename (a plan depending on itself repeats immediately) -> stop, report the cycle chain by filename, edit nothing; plan stays READY; direct the user to `/ax-resolve`. Cycle detection runs only after every visited sibling resolved (missing-first rule).
-   - Prerequisite `**Status:**` not `DONE` -> stop, report prerequisite filename/status, edit nothing; plan stays READY.
+   - New implementation: run `node <axis_root>/.axis/axis.mjs check-deps <selected plan path>` (validates missing/unreadable siblings, cycles, and non-`DONE` prerequisites; exit `0` = `OK`).
+   - Nonzero exit -> stop, report exact stderr output, edit nothing; plan stays `READY`; direct user to `/ax-resolve` if a sibling is missing/unreadable or cyclic.
    - All prerequisites DONE -> verify `**Status:** READY`, then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS --marker-ready` before any implementation edit.
    - Before any implementation edit, run every Verification command; record as first bullet under plan `## Verification` (before `- **Commands:**`): `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
      - If `## Verification` already has a non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.

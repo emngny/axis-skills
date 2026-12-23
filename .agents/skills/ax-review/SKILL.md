@@ -22,21 +22,16 @@ Perform a high-signal code review of current changes against the selected plan a
 ## Artifact Identity
 - Resolve selected plan only when explicitly selected for this job and inside resolved `<work_dir>`.
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
-- Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`); offer only `**Status:** READY_FOR_REVIEW` (`READY`/`IN_PROGRESS`/`DONE` skipped unless explicitly selected).
-- Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)
-  in the same candidate pool as READY_FOR_REVIEW plans.
-- Deterministic helper: `node <axis_root>/.axis/axis.mjs discover <work_dir>` classifies `READY_FOR_REVIEW_PLAN` and `READY_FOR_REVIEW_S_BRIEF`.
-- Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
-- Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
-- Question canceled -> stop: no candidate, not absent, modify no files.
-- Zero reviewable plans or eligible READY_FOR_REVIEW S briefs and nothing explicitly selected, but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
-- Selecting non-reviewable plan -> same mapping, stop, no review, except an explicitly selected READY plan, which enters inspection mode below.
-- Inspection mode (explicit READY plan only): audit the diff and linked brief as usual, but change no status, set no DONE, and run no archive or fix-loop step.
-- Zero reviewable plans or eligible READY_FOR_REVIEW S briefs and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
+- Else enumerate dated plans (`02-YYYY-MM-DD-<topic>[-<subtopic>]-plan.md`; offer only `**Status:** READY_FOR_REVIEW`) and eligible `READY_FOR_REVIEW` S briefs (dated, root only, no `**Plan:**`, `Size: S` / `S (approved exception)`, `## Implementation Steps`)
+  via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_FOR_REVIEW_PLAN`, `READY_FOR_REVIEW_S_BRIEF`) in the same pool.
+- Auto-select one candidate; multiple -> question tool, exact paths, `None—provide an exact path (Recommended)`; canceled -> stop, modify no files.
+- Zero reviewable candidates and nothing explicitly selected, but ≥1 plan -> list exact paths + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
+- Selecting non-reviewable plan -> same mapping, stop, except an explicitly selected READY plan, which enters inspection mode below.
+- Inspection mode (explicit READY plan only): audit diff and brief normally; no status change, no DONE, no archive/fix-loop.
+- Zero reviewable candidates and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
 - Explicit READY_FOR_REVIEW S brief with Implementation Steps reviewable; explicit LOCKED S brief -> stop, route to `/ax-code`;
   explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
-- Selected plan path used for all scope/handoff; linked brief read in full for step 4 Acceptance Criteria audit (plan primary scope).
-- Never rename/delete artifacts.
+- Linked brief read in full for step 4 AC audit (plan primary scope); never rename/delete artifacts.
 
 ## Hard Gates
 - NEVER comment on formatting, whitespace, lintable style.
@@ -55,17 +50,16 @@ Perform a high-signal code review of current changes against the selected plan a
   - Adversarial section missing or short -> REVIEW INCOMPLETE.
 - ALWAYS ask user via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
 - After `Locate AXIS` apply `Artifact Identity`; no plan -> its prerequisite/selection blocker; never fixed legacy paths instead of resolved.
-- Once per run before invoking `axis.mjs`, compare `<axis_root>/.axis/axis.mjs` against sibling `../ax-init/axis.mjs` after normalizing `\r\n` -> `\n` (skip silently if sibling missing/unreadable; match -> no prompt, no write).
-  - Differ -> short summary + options `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff and re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
-  - `Update axis.mjs` -> write sibling verbatim (write error -> stop, report exact path/error); `Keep existing`/unanswered -> leave untouched and continue using existing local copy (no re-prompt this run).
+- Once per run before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
+  - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`).
+    - Update -> write sibling verbatim (error -> stop, report path/error); keep/unanswered -> continue with local copy (no re-prompt).
 - `axis.mjs` missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
    - Read linked brief in full for step 4 Acceptance Criteria audit; read only selected plan + context, glossary, ADRs.
    - Cross-check scope against `Repository Review Bases`; map planned paths to Git root.
-   - S scope: File Map equivalent = target files in brief Implementation Steps; none -> REVIEW INCOMPLETE, confirm scope.
-   - Repo missing, ambiguous path mapping, or no repo rows -> incomplete; ask user confirm scope.
+   - S scope: target files in brief Implementation Steps; none -> REVIEW INCOMPLETE. Repo missing/ambiguous -> ask scope.
 2. **Choose and Verify Base Per Repository:**
    - Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.
    | Condition | Action | Stored / Outcome |
@@ -83,41 +77,28 @@ Perform a high-signal code review of current changes against the selected plan a
    | `Unknown—ask at review` (absent) | Derive + offer default branch recommended: `git symbolic-ref -q refs/remotes/origin/HEAD` -> prefer `refs/heads/<branch>`, else `refs/remotes/origin/<branch>`, else `refs/heads/main`; verify as `Branch:` above | Ask exact default branch ref only if chain fails; never infer target/invent history. |
    | `Commit: <full-object-id>` | `git rev-parse --show-object-format` (`sha1`=40 / `sha256`=64 hex); `git cat-file -t <id>` === `commit`; `git diff <id> HEAD` | Reject abbreviations/malformed/non-commit; ask full commit ID; never infer target/invent history. |
    | Root-commit exception (`git rev-parse --verify --quiet HEAD^` nonzero + user explicitly selects) | Empty tree at runtime, never hardcoded (PS: `$null \| git hash-object -t tree --stdin`, cmd: `< NUL`, POSIX: `< /dev/null`); `cat-file -t` === `tree`; `git diff <empty-tree> HEAD` | Never use when parent exists. |
-3. **Inspect Every Change Source Separately** in every affected repo, delegated to subagent per Hard Gates (never inline, except S-brief fix-loop re-reviews per the Hard Gates exception):
-   - Committed: verified base-to-`HEAD` comparison above. Staged: `git diff --cached`. Unstaged tracked: `git diff`.
-   - Untracked non-ignored: `git ls-files --others --exclude-standard`; read each listed file directly; entry directory/unreadable -> record repo/entry/error; repo incomplete; continue remaining entries/repos; entry not inspected; never stage/change Git state.
-   - Every listed collection command required; nonzero exit = failed check, not empty source; record repo/cmd/exit/error; repo incomplete; continue other repos/sources; keep sources separate.
-   - All sources no inspectable changes -> `REVIEW INCOMPLETE`, not `PASSED`; ask user confirm scope or comparison base.
-   - User correction/retry -> rerun all previously failed required checks; success needs every prior failure succeed and every change source in every affected repo inspected.
-   - `PASSED` only when scope, bases, checks, inspectable changes complete and no findings remain.
+3. **Inspect Every Change Source Separately** in every affected repo (never inline, except S-brief fix-loop re-reviews per the Hard Gates exception):
+   - Committed (`<base>..HEAD`), Staged (`git diff --cached`), Unstaged (`git diff`), Untracked (`git ls-files --others --exclude-standard`; read each file; directory/unreadable -> repo incomplete; never stage).
+   - Every command required; nonzero exit = failed check (record repo/cmd/exit/error; continue others). No inspectable changes -> `REVIEW INCOMPLETE`; ask scope/base.
+   - Retry -> rerun all failed checks; `PASSED` only when scope, bases, checks, changes complete and zero findings remain.
 4. **Audit 6 Dimensions:**
-   - **Plan Fidelity:** Missing steps, wrong error codes, or unauthorized scope creep.
-   - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion against changes; uncovered or failed AC -> HIGH finding.
-   - **Correctness:** Logic bugs, race conditions, null/boundary failures.
-   - **Security & Perf:** Injection, auth/data leaks, N+1 queries, unnecessary allocations.
-   - **Tests & Naming:** Missing edge-case assertions in unit tests; terms violating `GLOSSARY.md`.
-   - **ADR & Constraints:** Violations of `<axis_root>/.axis/context.md` or `<axis_root>/docs/adr/`. Also flag stale `context.md` facts (Stack & Versions, Directory Map, Test/Lint Commands) contradicted by changes as `LOW` `context.md drift`; never edit file.
+   - **Plan Fidelity:** Missing steps, wrong error codes, scope creep.
+   - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion; uncovered or failed AC -> HIGH finding.
+   - **Correctness:** Logic bugs, races, null/boundary failures.
+   - **Security & Perf:** Injection, auth/data leaks, N+1, wasted allocations.
+   - **Tests & Naming:** Missing edge-case assertions; `GLOSSARY.md` violations.
+   - **ADR & Constraints:** Violations of `context.md` or `docs/adr/`. Flag contradicted `context.md` facts as `LOW` `context.md drift`; never edit.
 5. **Report:**
    - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests; `MEDIUM` performance/maintainability/glossary violation; `LOW` minor cleanup.
    - Omit empty tiers. Each finding: `- \`file:line\` — issue + 1-line fix`.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes exist, no findings remain.
-   - On PASSED with prior `**Status:** READY_FOR_REVIEW`, resolve brief via `**Brief:**` and read brief `**Status:**`/`**Plan:**` statuses before changing any status.
-   - Archive ordering: run `node <axis_root>/.axis/axis.mjs archive --dry-run <selected plan path>` before status changes only when this `DONE` transition completes brief `DONE` rollup (collision -> stop, statuses unchanged).
-   - Then run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> DONE` only when prior `**Status:**` is `READY_FOR_REVIEW`.
-   - After plan DONE, if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`, run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> DONE`, then run `node <axis_root>/.axis/axis.mjs archive <selected plan path>`.
-   - `archive` verifies the DONE gates, refuses on any `archive/` collision, and moves the brief and every `**Plan:**`-listed plan.
-   - Non-DONE sibling plan remains -> skip both `archive --dry-run` and `archive`; leave brief `PLANNED`.
-   - Rollup only when prior plan status `READY_FOR_REVIEW`; LOW-only or waived-MEDIUM Finish DONE rolls up too.
-   - Archived artifacts terminal: enumeration/selection covers `<work_dir>` root only, `archive/` excluded; never offer/select archived brief/plans.
-   - S brief PASSED: prior brief `**Status:** READY_FOR_REVIEW` -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE` (zero Plan lines case) and `archive <linked brief path>`.
-   - Prior `DONE` -> unchanged, output `PASSED: status already DONE. Next step for new work: /ax-grill.` instead of `PASSED: Ready to ship.`
-   - Other prior status (`READY`, `IN_PROGRESS`, `DRAFT`, missing, unrecognized) -> unchanged, output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.
-     Next step: READY -> /ax-code to implement; IN_PROGRESS -> /ax-code resume; DRAFT -> /ax-resolve; missing/unrecognized -> report the exact status and direct to the artifact's owning skill.` instead.
-   - Never set `DONE` on incomplete/failed review.
-   - Review complete + only `LOW` + `Finish review`, or no `CRITICAL`/`HIGH` + `Finish review (waive MEDIUM)` -> `set-status` DONE on plan only if prior `READY_FOR_REVIEW`; else status unchanged; report keeps findings; `CRITICAL`/`HIGH` never DONE.
-     - Under those same conditions (S exception to the else clause above), S brief prior `READY_FOR_REVIEW` (zero Plan lines case) -> run `node <axis_root>/.axis/axis.mjs archive --dry-run <linked brief path>` first, then `set-status <linked brief path> DONE`.
-     - Then `archive <linked brief path>`; output `PASSED: Ready to ship.`
-   - Scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, never `PASSED`; ask via native question tool to confirm repo scope or exact base.
+   - Complete on `PASSED`, LOW-only `Finish review`, or waived-MEDIUM `Finish review (waive MEDIUM)` (`CRITICAL`/`HIGH` never DONE) when prior `**Status:**` is `READY_FOR_REVIEW`:
+     - Run `node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>` (validates rollup + `archive/` collisions).
+     - Then run `node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>` (sets `DONE`, rolls up brief `DONE` + archives when all siblings `DONE`, or archives S brief).
+   - Archived artifacts are terminal (`<work_dir>` root only; `archive/` excluded).
+   - Prior `DONE` -> unchanged; output `PASSED: status already DONE. Next step for new work: /ax-grill.`
+   - Other prior status -> unchanged; output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW. Next step: READY -> /ax-code to implement; IN_PROGRESS -> /ax-code resume; DRAFT -> /ax-resolve; missing/unrecognized -> report the exact status and direct to the artifact's owning skill.`
+   - Never set `DONE` on incomplete/failed review; scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, ask via native question tool to confirm scope or base.
 6. **Handoff:**
    - Inspection mode: skip this handoff entirely — report findings and stop; offer no fix options and run no status command.
    - Stale context facts flagged -> ask via native question tool with exact proposed context.md diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
@@ -144,9 +125,8 @@ Perform a high-signal code review of current changes against the selected plan a
    | `Commit & Push` | Commit above, then `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push, keep commit. Default-branch guard: `main`, `master`, or matches `origin/HEAD` -> ask `Keep local commit only (Recommended)`, `Push to <branch> anyway` (keep/unanswered -> skip push, keep commit, `push=skipped: default branch`). Else `git -C <repo> push origin <branch>`. |
    | `Do nothing` | Any | End without commit/push. |
    - In-scope paths per repo = union of `diff --cached --name-only`, `diff --name-only`, `ls-files --others --exclude-standard` filtered to File Map/reviewed paths (S brief: Implementation Steps).
-   - Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo: if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` (`only when tracked`).
+   - Archived artifacts (`<axis_root>` repo): if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` (`only when tracked`).
    - Include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> ask once per commit run via native question tool before commit: `Include tracked deletions, skip archive destination (Recommended)`, `Exclude old paths from this commit`).
-   - Apply the answer to `<old-path>` in-scope membership for all tracked paths in this commit and note the outcome in the report.
-   - Git failure (hook reject, non-fast-forward) -> keep `DONE`, report per repo `commit=<short-sha|none> push=<ok|skipped|failed: reason>`; continue remaining repos. Brief rollup already applied in step 5.
-   - Incomplete review -> ask via native question tool: `Provide missing scope/base or correct and rerun failed Git checks (Recommended)`, `Inspect working tree without setting DONE (keep status incomplete)`, `Stop here`.
-   - Working-tree inspection keeps status unchanged (never DONE); other options STOP. Review stays incomplete until all failed checks succeed and all in-scope sources inspected.
+   - Apply answer to `<old-path>` in report. Git fail -> keep `DONE`, report `commit=<short-sha|none> push=<ok|skipped|failed: reason>`.
+   - Incomplete review -> ask: `Provide missing scope/base or correct and rerun failed Git checks (Recommended)`, `Inspect working tree without setting DONE (keep status incomplete)`, `Stop here`.
+   - Working-tree inspection leaves status unchanged (never DONE); other options STOP.
