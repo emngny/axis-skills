@@ -2431,4 +2431,12 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assert.ok(readme.includes('- **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).'), 'README: multi-repo bullet pin missing');
   assert.ok(readme.includes('starts only from a `Status: READY` plan or an eligible `LOCKED` S brief'), 'README: ax-code LOCKED S brief entry pin missing');
   assert.ok(readme.includes('Implement a READY plan or locked S brief'), 'README: ax-code table LOCKED S brief entry pin missing');
+
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('Question canceled or dismissed -> stop: no location selected, modify no files.'), `${name}: Locate AXIS cancel-stop pin missing`);
+  }
+  assert.ok(init.includes('Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.'), 'ax-init: location cancel-stop pin missing');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(tr.includes('<code>(Recommended)</code> (önerilen) işaretli'), 'TR guide: (Recommended) gloss pin missing');
 });

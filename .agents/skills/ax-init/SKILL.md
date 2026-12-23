@@ -36,17 +36,18 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - On `Stop here`, stop init and create nothing.
    - If no strict-ancestor match exists, continue the existing step 2 flow below unmodified.
    - If no strict-ancestor .axis/context.md match exists, the current folder is inside a Git work tree, and git rev-parse --show-toplevel resolves to a different folder,
-     ask via the native question tool: repo root (Recommended) / current folder; the chosen folder becomes the workspace root for every step after this one, and the step 1 detection is re-run at the chosen root before step 3.
+     ask via the native question tool: repo root (Recommended) / current folder / Stop here; the chosen folder becomes the workspace root for every step after this one, and the step 1 detection is re-run at the chosen root before step 3.
    - Existing check: check the workspace root and each immediate child Git repository for existing `.axis/context.md`.
    - If exactly one exists, reuse it.
-   - If multiple exist, ask via the native question tool with one option per exact context path, mark the workspace-root path `(Recommended)` when present (otherwise the first listed path), and wait for selection.
+   - If multiple exist, ask via the native question tool with one option per exact context path, mark the workspace-root path `(Recommended)` when present (otherwise the first listed path), plus `Stop here`, and wait for selection.
    - Multiple existing contexts -> leave every other setup untouched.
    - If none exists and any direct child Git repository exists, treat the workspace as multi-repo even when the workspace root is also a Git repository.
      - Ask once via the native question tool: *"Where should AXIS live for this workspace?"*
      - If the workspace root is a Git repository, options are `Workspace root (Recommended)` and one option for each direct child Git repository.
      - If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
        - Options: that child, one option for each remaining direct child Git repository, and `Workspace root (no Git repository at this level — .axis/ and docs/adr/ stay unversioned from this folder only when no ancestor Git work tree contains it)`.
-     - Wait for explicit selection; do not offer arbitrary paths or combine repositories.
+     - Wait for explicit selection; include `Stop here` as a final option; do not offer arbitrary paths or combine repositories.
+     - Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.
    - If there are no direct child Git repositories, keep the single-repository default: use the workspace root.
    - If the chosen workspace root is inside no Git work tree (git rev-parse --show-toplevel fails there), state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
    - For every choice, wait for explicit user selection. Never move or merge existing files.
