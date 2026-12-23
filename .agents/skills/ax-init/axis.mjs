@@ -13,7 +13,7 @@ function fail(message, code) {
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
 function preambleEnd(text) { const m = /^## /m.exec(text); return m ? m.index : text.length; }
 function hasProvenanceMarker(text) { const lines = text.slice(0, preambleEnd(text)).split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | discover <work_dir> | check-deps <plan-file> | sync <local> <canonical>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | discover <work_dir> | check-deps <plan-file> | sync <local> <canonical> | next <work_dir>';
 const dedupeKey = (p) => {
   const r = path.resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
@@ -24,6 +24,74 @@ const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
 const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
 const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
 function readStatus(file, required = true) { if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1); const text = fs.readFileSync(file, 'utf8'); const match = text.slice(0, preambleEnd(text)).match(/^\*\*Status:\*\*[ \t]+(\S+)/m); if (!match && required) fail(`axis: no Status line: ${file}`, 1); return { text, status: match ? stripBackticks(match[1]) : null }; }
+
+function discoverEntries(dir) {
+  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    fail(`axis: work dir not found: ${dir}`, 1);
+  }
+  const names = fs.readdirSync(dir).filter((n) => {
+    if (!n.endsWith('.md')) return false;
+    try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; }
+  }).sort();
+  const discoverLines = [];
+  const nextBuckets = {
+    markerlessInProgress: [],
+    readyForReview: [],
+    readyToCode: [],
+    draftPlans: [],
+    lockedBriefs: [],
+  };
+  for (const name of names) {
+    const full = path.join(dir, name);
+    const { text, status } = readStatus(full, false);
+    if (!status) continue;
+    const preamble = text.slice(0, preambleEnd(text));
+    if (DATED_PLAN_RE.test(name)) {
+      if (status === 'READY') {
+        const bm = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+        const briefName = bm ? stripBackticks(bm[1]) : '';
+        let valid = false;
+        if (isPlainFilename(briefName)) {
+          const briefPath = path.join(dir, briefName);
+          try {
+            if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
+              const { text: bt, status: bs } = readStatus(briefPath, false);
+              if (bs === 'PLANNED') {
+                const bp = bt.slice(0, preambleEnd(bt));
+                const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+                valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
+              }
+            }
+          } catch { valid = false; }
+        }
+        discoverLines.push(`${valid ? 'READY_PLAN' : 'STALE_READY_PLAN'}: ${name}`);
+        if (valid) nextBuckets.readyToCode.push(name);
+      } else if (status === 'READY_FOR_REVIEW') {
+        discoverLines.push(`READY_FOR_REVIEW_PLAN: ${name}`);
+        nextBuckets.readyForReview.push(name);
+      } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
+        discoverLines.push(`MARKERLESS_IN_PROGRESS: ${name}`);
+        nextBuckets.markerlessInProgress.push(name);
+      } else if (status === 'DRAFT') {
+        nextBuckets.draftPlans.push(name);
+      }
+    } else if (DATED_BRIEF_RE.test(name)) {
+      const hasPlans = /^\*\*Plan:\*\*[ \t]+\S+/m.test(preamble);
+      if (!hasPlans && S_SIZE_RE.test(preamble) && IMPL_STEPS_RE.test(text)) {
+        if (status === 'LOCKED') {
+          discoverLines.push(`LOCKED_S_BRIEF: ${name}`);
+          nextBuckets.readyToCode.push(name);
+        } else if (status === 'READY_FOR_REVIEW') {
+          discoverLines.push(`READY_FOR_REVIEW_S_BRIEF: ${name}`);
+          nextBuckets.readyForReview.push(name);
+        }
+      } else if (!hasPlans && status === 'LOCKED') {
+        nextBuckets.lockedBriefs.push(name);
+      }
+    }
+  }
+  return { discoverLines, nextBuckets };
+}
 
 if (cmd === 'status') {
   const dir = args[0];
@@ -141,53 +209,25 @@ if (cmd === 'status') {
   }
 } else if (cmd === 'discover') {
   if (args.length !== 1) fail(USAGE, 2);
-  const dir = args[0];
-  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-    fail(`axis: work dir not found: ${dir}`, 1);
+  const { discoverLines } = discoverEntries(args[0]);
+  console.log(discoverLines.length ? discoverLines.join('\n') : 'NONE');
+} else if (cmd === 'next') {
+  if (args.length !== 1) fail(USAGE, 2);
+  const { nextBuckets } = discoverEntries(args[0]);
+  const tiers = [
+    ['Next: /ax-code (recover markerless IN_PROGRESS)', nextBuckets.markerlessInProgress],
+    ['Next: /ax-review', nextBuckets.readyForReview],
+    ['Next: /ax-code', nextBuckets.readyToCode],
+    ['Next: /ax-resolve', nextBuckets.draftPlans],
+    ['Next: /ax-plan', nextBuckets.lockedBriefs],
+  ];
+  const hit = tiers.find(([, items]) => items.length > 0);
+  if (hit) {
+    console.log(hit[0]);
+    for (const name of hit[1]) console.log(name);
+  } else {
+    console.log('Next: /ax-grill (no active work)');
   }
-  const names = fs.readdirSync(dir).filter((n) => {
-    if (!n.endsWith('.md')) return false;
-    try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; }
-  }).sort();
-  const out = [];
-  for (const name of names) {
-    const full = path.join(dir, name);
-    const { text, status } = readStatus(full, false);
-    if (!status) continue;
-    const preamble = text.slice(0, preambleEnd(text));
-    if (DATED_PLAN_RE.test(name)) {
-      if (status === 'READY') {
-        const bm = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
-        const briefName = bm ? stripBackticks(bm[1]) : '';
-        let valid = false;
-        if (isPlainFilename(briefName)) {
-          const briefPath = path.join(dir, briefName);
-          try {
-            if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
-              const { text: bt, status: bs } = readStatus(briefPath, false);
-              if (bs === 'PLANNED') {
-                const bp = bt.slice(0, preambleEnd(bt));
-                const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
-                valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
-              }
-            }
-          } catch { valid = false; }
-        }
-        out.push(`${valid ? 'READY_PLAN' : 'STALE_READY_PLAN'}: ${name}`);
-      } else if (status === 'READY_FOR_REVIEW') {
-        out.push(`READY_FOR_REVIEW_PLAN: ${name}`);
-      } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
-        out.push(`MARKERLESS_IN_PROGRESS: ${name}`);
-      }
-    } else if (DATED_BRIEF_RE.test(name)) {
-      const hasPlans = /^\*\*Plan:\*\*[ \t]+\S+/m.test(preamble);
-      if (!hasPlans && S_SIZE_RE.test(preamble) && IMPL_STEPS_RE.test(text)) {
-        if (status === 'LOCKED') out.push(`LOCKED_S_BRIEF: ${name}`);
-        else if (status === 'READY_FOR_REVIEW') out.push(`READY_FOR_REVIEW_S_BRIEF: ${name}`);
-      }
-    }
-  }
-  console.log(out.length ? out.join('\n') : 'NONE');
 } else if (cmd === 'check-deps') {
   if (args.length !== 1) fail(USAGE, 2);
   const rootFile = args[0];

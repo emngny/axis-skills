@@ -1,0 +1,338 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, runGit } from './helpers.mjs';
+
+function guideTextElementTexts(content, tag) {
+  return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
+    .map(([, inner]) => inner.replace(/<[^>]*>/g, '').trim());
+}
+function guideSectionParagraphCounts(content) {
+  return content.split(/(?=<h2[\s>])/).map((section) => (section.match(/<p[\s>]/g) || []).length);
+}
+
+test('docs examples exist and are labeled', () => {
+  for (const name of ['example-brief.md', 'example-plan.md']) {
+    const content = fs.readFileSync(path.join(ROOT, 'docs', 'examples', name), 'utf8');
+    assert.ok(content.includes('EXAMPLE ONLY'), `${name}: example label missing`);
+  }
+  const brief = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-brief.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const plan = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-plan.md'), 'utf8').replace(/\r\n?/g, '\n');
+  assert.ok(brief.includes('**Status:** LOCKED\n**Size:** M'), 'example-brief.md: Size field missing or misplaced');
+  assert.ok(brief.includes('## Test Waiver\n- None'), 'example-brief.md: Test Waiver section missing');
+  assert.ok(!brief.includes('| -> '), 'example-brief.md: stray -> prefix in table cell');
+  assert.ok(plan.includes('**Status:** DRAFT\n**Brief:** example-brief.md'), 'example-plan.md: Status/Brief header drift');
+  assert.ok(plan.includes('**Brief:** example-brief.md\n**Size:** M'), 'example-plan.md: Size field missing or misplaced');
+  assert.ok(plan.includes('- Baseline: PASS 12/12'), 'example-plan.md: Baseline example value missing');
+  assert.ok(!plan.includes('<PASS'), 'example-plan.md: raw Baseline placeholder remains');
+  assert.ok(!plan.includes('passed/total'), 'example-plan.md: raw Baseline placeholder remains');
+});
+test('Turkish and English guides exist', () => {
+  for (const guide of ['axis-howto.tr.html', 'axis-howto.en.html']) {
+    const guidePath = path.join(ROOT, guide);
+    assert.ok(fs.existsSync(guidePath), `${guide}: missing`);
+    assert.ok(fs.readFileSync(guidePath, 'utf8').length > 0, `${guide}: is empty`);
+  }
+});
+test('gitignore re-ignores stray files in opened folders', () => {
+  const strayPaths = [
+    'assets/notes.txt',
+    '.axis/context.md',
+    '.agents/skills/ax-code/draft.md',
+    '.agents/skills/ax-grill/extra.md',
+    '.agents/skills/ax-init/x.md',
+    '.agents/skills/ax-plan/x.md',
+    '.agents/skills/ax-resolve/x.md',
+    '.agents/skills/ax-review/x.md',
+    '.agents/skills/ax-code/nested/foo.md',
+  ];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  const result = spawnSync('git', ['-C', ROOT, 'check-ignore', '-z', '--no-index', '--stdin'], { encoding: 'utf8', input: [...strayPaths, ...wantedPaths].join('\0') + '\0' });
+  assert.notEqual(result.status, null, 'git not found in PATH: cannot run git check-ignore');
+  assert.ok(result.status === 0 || result.status === 1, 'git check-ignore batch failed with exit ' + result.status + ' ' + result.stderr);
+  const ignored = new Set(result.stdout.split('\0').filter(Boolean));
+  for (const p of strayPaths) {
+    assert.ok(ignored.has(p), `${p}: expected ignored`);
+  }
+  for (const p of wantedPaths) {
+    assert.ok(!ignored.has(p), `${p}: expected not ignored`);
+  }
+});
+test('LICENSE is MIT', () => {
+  const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
+  assert.equal(license.split(/\r?\n/, 1)[0], 'MIT License');
+});
+test('README references visual workflow SVG and file exists', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('assets/axis-workflow.svg'), 'README: missing reference to assets/axis-workflow.svg');
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'axis-workflow.svg')), 'assets/axis-workflow.svg: missing');
+});
+test('README heading order and npx commands are exact', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const trimmed = readme.split(/\r?\n/).map((line) => line.trim());
+  const headings = trimmed.filter((line) => /^#{1,6}\s/.test(line));
+  assert.deepEqual(headings, ['# axis-skills', '## Workflow', '## Install', '## Update', '## Supported environments', '## Skills', '## What we did well', '## How AXIS compares', '## License'], 'README: heading sequence differs');
+  for (const command of ['npx skills add emngny/axis-skills', 'npx skills update --source emngny/axis-skills -p', 'npx skills update --source emngny/axis-skills -g']) {
+    assert.ok(trimmed.includes(command), `README: missing exact command line: ${command}`);
+  }
+});
+test('README links full guide and the guide exists', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(readme.includes('axis-howto.en.html'), 'README: missing link to axis-howto.en.html');
+  assert.ok(fs.existsSync(path.join(ROOT, 'axis-howto.en.html')), 'axis-howto.en.html: missing');
+});
+test('guides do not claim all skills are flagged', () => {
+  const guides = [
+    path.join(ROOT, 'axis-howto.en.html'),
+    path.join(ROOT, 'axis-howto.tr.html'),
+  ];
+  const ALL_RE = /\ball\b[^.]*\bskills?\b/; const EVERY_RE = /\bevery\b[^.]*\bskills?\b/; const TUM_RE = /(tüm|bütün)\s+skill/; const CLAIM_RE = /\b(flagged|marked|disable-model-invocation|updates?|updated)\b|işaretli|güncellen/;
+  const hasClaim = (s, re) => s.split('.').some((sentence) => re.test(sentence) && CLAIM_RE.test(sentence));
+  assert.ok(hasClaim('all six skills are flagged', ALL_RE)); assert.ok(hasClaim('all skills update automatically', ALL_RE)); assert.ok(hasClaim('every axis skill updates', EVERY_RE)); assert.ok(hasClaim('tüm skill işaretli', TUM_RE)); assert.ok(hasClaim('all of the six AXIS workflow skills that are currently installed are marked disable-model-invocation', ALL_RE)); assert.ok(hasClaim("bütün skill'ler işaretli", TUM_RE)); assert.ok(!hasClaim('all six skills are installed', ALL_RE)); assert.ok(!hasClaim('some skills are flagged', ALL_RE));
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8').toLowerCase().replace(/’/g, "'");
+    const normalized = content.replace(/\s+/g, ' ');
+    assert.ok(!hasClaim(normalized, ALL_RE), `${path.basename(guide)}: contains an "all ... skills" claim`);
+    assert.ok(!hasClaim(normalized, EVERY_RE), `${path.basename(guide)}: contains an "every ... skill" claim`);
+    assert.ok(!hasClaim(normalized, TUM_RE), `${path.basename(guide)}: contains a "tüm skill" claim`);
+  }
+});
+test('EN/TR guides have identical tag sequences', () => {
+  const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
+  const [en, tr] = guides.map((guide) => fs.readFileSync(guide, 'utf8'));
+  const tags = (content) => [...content.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g)]
+    .map(([match, name]) => (match.startsWith('</') ? '/' : '') + name.toLowerCase());
+  assert.deepEqual(tags(tr), tags(en), 'guide tag sequences differ');
+  assert.deepEqual(guideSectionParagraphCounts('<p>a</p><h2>x</h2><p>b</p><p>c</p>'), [1, 2]);
+  assert.deepEqual(guideTextElementTexts('<p> <strong>x</strong> </p><p> </p>', 'p'), ['x', '']);
+  for (const [i, content] of [en, tr].entries()) {
+    for (const tag of ['p', 'li', 'h1', 'h2', 'h3']) {
+      assert.ok(guideTextElementTexts(content, tag).every((text) => text.length > 0), `${path.basename(guides[i])}: empty <${tag}> text`);
+    }
+  }
+  assert.deepEqual(guideSectionParagraphCounts(tr), guideSectionParagraphCounts(en), 'guide section paragraph counts differ');
+  assert.ok(en.includes('>Auto &amp; Manual Invocation</h3>'), 'EN guide: Auto & Manual Invocation heading missing');
+  assert.ok(tr.includes('>Otomatik &amp; Manuel Çağrı</h3>'), 'TR guide: Otomatik & Manuel Çağrı heading missing');
+  assert.ok(en.includes('>Context Reset</h3>'), 'EN guide: Context Reset heading missing');
+  assert.ok(tr.includes('>Bağlam Sıfırlama (Context Reset)</h3>'), 'TR guide: Bağlam Sıfırlama heading missing');
+  assert.ok(en.includes('>Subagent Delegation</h3>'), 'EN guide: Subagent Delegation heading missing');
+  assert.ok(tr.includes('>Subagent Delegasyonu</h3>'), 'TR guide: Subagent Delegasyonu heading missing');
+  assert.ok(en.includes('>Fast Multiple-Choice Flow</h3>'), 'EN guide: Fast Multiple-Choice Flow heading missing');
+  assert.ok(tr.includes('>Hızlı Çoktan Seçmeli Akış</h3>'), 'TR guide: Hızlı Çoktan Seçmeli Akış heading missing');
+  assert.ok(en.includes('None of the six skills carry <code>disable-model-invocation: true</code>'), 'EN guide: six-skills claim missing');
+  assert.ok(tr.includes('hiçbirinde <code>disable-model-invocation: true</code>'), 'TR guide: six-skills claim missing');
+  assert.ok(en.includes('<div class="role">Audit & READY</div>'), 'EN guide: Audit & READY role missing');
+  assert.ok(en.includes('>Zero-Context Plan</div>'), 'EN guide: Zero-Context Plan role missing');
+  assert.ok(tr.includes('<div class="role">Denetim & READY</div>'), 'TR guide: Denetim & READY role missing');
+  assert.ok(tr.includes('>Zero-Context Plan</div>'), 'TR guide: Zero-Context Plan role missing');
+});
+test('guides carry exact update commands', () => {
+  const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8');
+    assert.ok(content.includes('npx skills update --source emngny/axis-skills -p'), `${path.basename(guide)}: missing update command -p`);
+    assert.ok(content.includes('npx skills update --source emngny/axis-skills -g'), `${path.basename(guide)}: missing update command -g`);
+  }
+});
+
+// shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
+// shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
+test('guides name ax-init auto/manual, axis.mjs archive and tree outputs', () => {
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(en.includes('ax-init: Auto &amp; Manual'), 'EN guide: missing ax-init auto/manual pill');
+  assert.ok(tr.includes('ax-init: Otomatik &amp; Manuel'), 'TR guide: missing ax-init auto/manual pill');
+  assert.ok(!en.includes('ax-init: Manual Only'), 'EN guide: old ax-init: Manual Only pill still present');
+  assert.ok(!tr.includes('ax-init: Manuel'), 'TR guide: old ax-init: Manuel pill still present');
+  for (const [name, content] of [['EN', en], ['TR', tr]]) {
+    assert.ok(content.includes('axis.mjs archive'), `${name} guide: missing axis.mjs archive note`);
+    assert.ok(content.includes('ax-init/axis.mjs'), `${name} guide: missing ax-init/axis.mjs tree entry`);
+  }
+  assert.ok(!en.includes('<span class="pill">Manual Trigger</span>'), 'EN guide: old Manual Trigger pill still present');
+  assert.ok(!tr.includes('<span class="pill">Manuel Tetikleme</span>'), 'TR guide: old Manuel Tetikleme pill still present');
+});
+test('guides sc-bug flows match S short path and M stay-in-chat rules', () => {
+  const guides = [
+    ['EN', fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8')],
+    ['TR', fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8')],
+  ];
+  for (const [name, content] of guides) {
+    const start = content.indexOf('<div id="sc-bug"');
+    const end = content.indexOf('<div id="sc-handoff"', start);
+    assert.ok(start >= 0 && end > start, `${name} guide: sc-bug panel not found`);
+    const panel = content.slice(start, end);
+    const flows = [...panel.matchAll(/<div class="scenario-flow">([\s\S]*?)<\/div>/g)].map(([, body]) => body);
+    assert.equal(flows.length, 3, `${name} guide: expected 3 flows in sc-bug`);
+    assert.ok(flows[0].includes('S short path') && flows[0].includes('/ax-code') && flows[0].includes('/ax-review'), `${name} guide: S short path must include /ax-review`);
+    assert.ok(flows[1].includes('M path'), `${name} guide: M path row missing`);
+    const beforeCode = flows[1].slice(0, flows[1].indexOf('/ax-code'));
+    assert.ok(!beforeCode.includes('reset-badge'), `${name} guide: M path must not recommend New Chat before /ax-code`);
+    const afterCode = flows[1].slice(flows[1].indexOf('/ax-code'));
+    assert.ok(afterCode.includes('reset-badge') && afterCode.includes('/ax-review'), `${name} guide: M path must keep New Chat before /ax-review`);
+    const lBetweenResolveAndCode = flows[2].slice(flows[2].indexOf('/ax-resolve'), flows[2].indexOf('/ax-code'));
+    assert.ok(lBetweenResolveAndCode.includes('reset-badge'), `${name} guide: L full flow must include New Chat between /ax-resolve and /ax-code`);
+    const lBetweenCodeAndReview = flows[2].slice(flows[2].indexOf('/ax-code'), flows[2].indexOf('/ax-review'));
+    assert.ok(lBetweenCodeAndReview.includes('reset-badge'), `${name} guide: L full flow must include New Chat between /ax-code and /ax-review`);
+    const tip = panel.slice(panel.indexOf('<p class="scenario-note">'));
+    assert.ok(tip.includes('LOCKED'), `${name} guide: sc-bug tip must mention LOCKED S briefs`);
+  }
+});
+test('guides align main badges, reset card M sentence and review categories', () => {
+  const guides = [
+    ['EN', fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8')],
+    ['TR', fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8')],
+  ];
+  const expected = {
+    EN: {
+      badges: ['↻ New Chat (L recommended; S/M stay)', '↻ New Chat (recommended)'],
+      mSentence: 'For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review.',
+      categories: ['fake-green test', 'missed change source'],
+    },
+    TR: {
+      badges: ['↻ Yeni Sohbet (L önerilir; S/M kalır)', '↻ Yeni Sohbet (önerilen)'],
+      mSentence: 'M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.',
+      categories: ['sahte-yeşil test', 'kaçırılan değişim kaynağı'],
+    },
+  };
+  for (const [name, content] of guides) {
+    const marker = content.indexOf('<!-- 2. GOLDEN RULES -->');
+    assert.ok(marker >= 0, `${name} guide: GOLDEN RULES marker not found`);
+    const mainRegion = content.slice(0, marker);
+    const badges = [...mainRegion.matchAll(/<span class="reset-badge">(.*?)<\/span>/g)].map(([, t]) => t);
+    assert.deepEqual(badges, expected[name].badges, `${name} guide: main-diagram badges mismatch`);
+    assert.ok(content.includes(expected[name].mSentence), `${name} guide: Context Reset card M sentence missing`);
+    for (const category of expected[name].categories) {
+      assert.ok(content.includes(category), `${name} guide: missing review category ${category}`);
+    }
+  }
+});
+test('ADR 0018 records ask-before-excluding archive behavior', () => {
+  const adr = fs.readFileSync(path.join(ROOT, 'docs', 'adr', '0018-commit-archived-artifacts-when-tracked.md'), 'utf8');
+  assert.ok(adr.includes('asks the user before commit whether tracked old paths are committed as deletions'), 'ADR 0018: ask-before-excluding clause missing');
+});
+test('guide tab targets match panel ids', () => {
+  const guides = [
+    path.join(ROOT, 'axis-howto.en.html'),
+    path.join(ROOT, 'axis-howto.tr.html'),
+  ];
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8');
+    const targets = [...content.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id);
+    const panelIds = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)]
+      .map(([tag]) => tag.match(/\bid="([^"]+)"/)?.[1])
+      .filter(Boolean);
+    assert.ok(targets.length > 0, `${path.basename(guide)}: no tab targets`);
+    assert.ok(panelIds.length > 0, `${path.basename(guide)}: no scenario panels`);
+    assert.equal(new Set(targets).size, targets.length, `${path.basename(guide)}: duplicate tab targets`);
+    assert.equal(new Set(panelIds).size, panelIds.length, `${path.basename(guide)}: duplicate panel ids`);
+    assert.deepEqual([...panelIds].sort(), [...targets].sort(), `${path.basename(guide)}: tab targets and panel ids differ`);
+    const activeButtons = [...content.matchAll(/<button[^>]*\bdata-target="[^"]+"[^>]*>/g)].filter(([tag]) => /\bclass="[^"]*\bactive\b/.test(tag));
+    assert.equal(activeButtons.length, 1, `${path.basename(guide)}: expected exactly one active tab`);
+    const activePanels = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)].filter(([tag]) => /\bclass="[^"]*\bactive\b/.test(tag));
+    assert.equal(activePanels.length, 1, `${path.basename(guide)}: expected exactly one active panel`);
+    const activeTarget = activeButtons[0][0].match(/\bdata-target="([^"]+)"/)?.[1];
+    const activePanelId = activePanels[0][0].match(/\bid="([^"]+)"/)?.[1];
+    assert.equal(activeTarget, activePanelId, `${path.basename(guide)}: active tab target (${activeTarget}) differs from active panel id (${activePanelId})`);
+    const tabs = [...content.matchAll(/<button[^>]*\brole="tab"[^>]*>/g)].map(([tag]) => tag);
+    const tabIds = tabs.map(tag => tag.match(/\bid="([^"]+)"/)?.[1]).filter(Boolean);
+    const tabControls = tabs.map(tag => tag.match(/\baria-controls="([^"]+)"/)?.[1]).filter(Boolean);
+    const selectedTabs = tabs.filter(tag => tag.match(/\baria-selected="([^"]+)"/)?.[1] === 'true');
+    assert.deepEqual([...tabControls].sort(), [...panelIds].sort(), `${path.basename(guide)}: tab controls and panel ids differ`);
+    assert.equal(selectedTabs.length, 1, `${path.basename(guide)}: expected exactly one selected tab`);
+    assert.equal(selectedTabs[0]?.match(/\baria-controls="([^"]+)"/)?.[1], activeTarget, `${path.basename(guide)}: selected tab does not control active panel`);
+    assert.equal(selectedTabs[0]?.match(/\btabindex="([^"]+)"/)?.[1], '0', `${path.basename(guide)}: selected tab must have tabindex 0`);
+    assert.ok(tabs.filter(tag => !selectedTabs.includes(tag)).every(tag => tag.match(/\btabindex="([^"]+)"/)?.[1] === '-1'), `${path.basename(guide)}: inactive tabs must have tabindex -1`);
+    const panelTags = [...content.matchAll(/<[^>]+\bclass="[^"]*\bscenario-panel\b[^"]*"[^>]*>/g)].map(([tag]) => tag);
+    const labelledBy = panelTags.map(tag => tag.match(/\baria-labelledby="([^"]+)"/)?.[1]).filter(Boolean);
+    assert.deepEqual([...labelledBy].sort(), [...tabIds].sort(), `${path.basename(guide)}: panel labels and tab ids differ`);
+    assert.equal(panelTags.filter(tag => /\brole="tabpanel"/.test(tag)).length, panelIds.length, `${path.basename(guide)}: tabpanel count differs from panel count`);
+    assert.equal(new Set(tabIds).size, tabIds.length, `${path.basename(guide)}: duplicate tab ids`);
+  }
+  const dupSample = '<button data-target="a"></button><button data-target="a"></button><div id="a" class="scenario-panel"></div>'; const dupTargets = [...dupSample.matchAll(/data-target="([^"]+)"/g)].map(([, id]) => id); assert.notDeepEqual([...dupTargets].sort(), ['a'], 'duplicate targets must not collapse');
+});
+test('guides use dated artifact names', () => {
+  const guides = [path.join(ROOT, 'axis-howto.en.html'), path.join(ROOT, 'axis-howto.tr.html')];
+  for (const guide of guides) {
+    const content = fs.readFileSync(guide, 'utf8');
+    const decoded = content.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    assert.ok(decoded.includes('01-YYYY-MM-DD-<topic>-brief.md'), `${path.basename(guide)}: dated brief pattern missing`);
+    assert.ok(decoded.includes('02-YYYY-MM-DD-<topic>-plan.md'), `${path.basename(guide)}: dated plan pattern missing`);
+  }
+});
+test('ax-init embedded ADR README matches source', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'docs', 'adr', 'README.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const syncIndex = readme.indexOf('\nSync:');
+  assert.ok(syncIndex > 0, 'docs/adr/README.md: Sync: line missing');
+  const body = readme.slice(0, syncIndex).trim();
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8').replace(/\r\n?/g, '\n');
+  const heading = '### `docs/adr/README.md`';
+  const start = init.indexOf(heading);
+  assert.ok(start >= 0, 'ax-init: embedded ADR README template heading missing');
+  const rest = init.slice(start + heading.length);
+  const next = ['\n### ', '\n## '].map((marker) => rest.indexOf(marker)).filter((index) => index >= 0);
+  const section = rest.slice(0, next.length ? Math.min(...next) : rest.length);
+  assert.ok(section.includes(body), 'ax-init embedded ADR copy stale vs docs/adr/README.md');
+});
+test('.gitattributes pins LF for md and mjs and target files use LF', () => {
+  const gitattributes = fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8');
+  assert.ok(gitattributes.includes('*.md text eol=lf'), '.gitattributes: missing *.md rule');
+  assert.ok(gitattributes.includes('*.mjs text eol=lf'), '.gitattributes: missing *.mjs rule');
+  const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
+  assert.ok(gitignore.split(/\r?\n/).includes('!/.gitattributes'), '.gitignore: missing !/.gitattributes');
+  for (const rel of [
+    '.agents/skills/ax-init/SKILL.md',
+    '.agents/skills/ax-grill/SKILL.md',
+    '.agents/skills/ax-resolve/SKILL.md',
+    '.agents/skills/ax-code/SKILL.md',
+    '.agents/skills/ax-init/axis.mjs',
+  ]) {
+    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(!content.includes('\r\n'), `${rel}: contains CRLF`);
+  }
+});
+test('guides describe READY inspection path in EN and TR', () => {
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(en.includes('status-changing review the plan must be'), 'EN guide: READY inspection sentence missing');
+  assert.ok(tr.includes('Durum değiştiren bir review için plan'), 'TR guide: READY inspection sentence missing');
+  assert.ok(en.includes('<code>READY_FOR_REVIEW</code>; to inspect a <code>READY</code> plan'), 'EN guide: READY_FOR_REVIEW requirement or inspection path missing');
+  assert.ok(en.includes('select that exact plan path explicitly'), 'EN guide: explicit selection clause missing');
+  assert.ok(tr.includes('plan <code>READY_FOR_REVIEW</code> olmalıdır'), 'TR guide: READY_FOR_REVIEW şartı eksik');
+  assert.ok(tr.includes('tam yolunu <code>/ax-review</code> ile açıkça seçin'), 'TR guide: açık seçim clause eksik');
+  assert.ok(en.includes('Audit + Approved Fixes'), 'EN guide: review badge not renamed');
+  assert.ok(!en.includes('Read-Only Audit'), 'EN guide: stale review badge remains');
+  assert.ok(tr.includes('Denetim + Onaylı Düzeltmeler'), 'TR guide: review badge not renamed');
+  assert.ok(!tr.includes('Salt Denetim'), 'TR guide: stale review badge remains');
+});
+test('ax-review missing-steps route, ax-init subdirectory root ask, and README bullet pins', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+
+  assert.ok(review.includes('explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.'), 'ax-review: missing-steps -> /ax-grill branch pin missing');
+
+  assert.ok(init.includes('If no strict-ancestor .axis/context.md match exists, the current folder is inside a Git work tree, and git rev-parse --show-toplevel resolves to a different folder'), 'ax-init: root ask condition pin missing');
+  assert.ok(init.includes('repo root (Recommended)'), 'ax-init: repo root option pin missing');
+  assert.ok(init.includes('repo root (Recommended) / current folder'), 'ax-init: root ask options pin missing');
+
+  assert.ok(init.includes('inside no Git work tree (git rev-parse --show-toplevel fails there)'), 'ax-init: step 2 unversioned condition pin missing');
+  assert.ok(init.includes('A `<axis_root>` inside no Git work tree'), 'ax-init: step 8 unversioned condition pin missing');
+  assert.ok(init.includes('only when no ancestor Git work tree contains it'), 'ax-init: multi-repo root option unversioned gate pin missing');
+  assert.ok(!init.includes('If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned'), 'ax-init: stale unversioned sentence remains');
+  assert.ok(init.includes('If the workspace root is not a Git repository, the first direct child Git repository'), 'ax-init: line ~45 detection condition must stay intact');
+
+  assert.ok(readme.includes('- **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).'), 'README: multi-repo bullet pin missing');
+  assert.ok(readme.includes('starts only from a `Status: READY` plan or an eligible `LOCKED` S brief'), 'README: ax-code LOCKED S brief entry pin missing');
+  assert.ok(readme.includes('Implement a READY plan or locked S brief'), 'README: ax-code table LOCKED S brief entry pin missing');
+
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('Question canceled or dismissed -> stop: no location selected, modify no files.'), `${name}: Locate AXIS cancel-stop pin missing`);
+  }
+  assert.ok(init.includes('Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.'), 'ax-init: location cancel-stop pin missing');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(tr.includes('<code>(Recommended)</code> (önerilen) işaretli'), 'TR guide: (Recommended) gloss pin missing');
+});

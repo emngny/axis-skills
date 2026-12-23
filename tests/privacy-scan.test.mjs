@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import test from 'node:test';
+import { Worker } from 'node:worker_threads';
+import { ROOT, SKILLS_DIR, filesRecursively, runGit } from './helpers.mjs';
+
+// Forbidden terms are stored only as [length, SHA-256 of normalized term] pairs, so this
+// public file names no employer, username, or local path. A term is found when some
+// normalized substring (tags stripped, entities decoded, five zero-width characters
+// removed, then scanned as CR/LF-removed, whitespace-collapsed, and whitespace-removed
+// NFC/lowercase copies with U+0307 dropped) matches a stored digest. Encoded tags are literal text (ADR 0010).
+const FORBIDDEN_DIGESTS = [
+  [8, 'b1fdd9fb306fcd910a30a9aa4718c710f6d7386c7ad9cf6bbc046224c2b33a47'],
+  [6, 'cc6d7cb4421504e940652a362b6f3ce48eee51a51082e08539b05bc5d6ed0812'],
+  [9, 'c024fe03b2a9d3f3cf33a8bd768314e3b3190a9e2f2f0a65ddc355b269ce8c23'],
+  [9, '490414ac86e4c55e14cef6327f283f8cfd68dfb38e5c849214e32115e1170808'],
+  [4, '1e32847769dc4a1588004a1dfdf10041407a3494ae910bc76783917fffea7789'],
+  [10, '9c1c934e33089936612ec2b89ad42da2b6b32a2bdd12e07069a4c26683f7c2d5'],
+  [3, '1836262184c1d1a391699fcbae3c32ce4a776932c2c4b1931877f2d3b4904796'],
+  [8, 'df8fb33d1f45146593070b03c053e07ba5a2c30f2b74c94360ee2ec657ec6f45'],
+];
+
+// SHA-256 of a substring does not depend on the target digest set, copy, or
+// file, so memoize it: clean text repeats most short substrings across the six
+// copies and across files, and hashing only distinct substrings finds the same hits.
+const substringSha256 = new Map();
+function sha256OfSubstring(value) {
+  let digest = substringSha256.get(value);
+  if (digest === undefined) {
+    digest = createHash('sha256').update(value, 'utf8').digest('hex');
+    substringSha256.set(value, digest);
+  }
+  return digest;
+}
+function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
+  const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', commat: '@', period: '.', semi: ';', num: '#', ast: '*', excl: '!', quest: '?', sol: '/', equals: '=', plus: '+', lpar: '(', rpar: ')', hyphen: '-', lowbar: '_' };
+  const entityPattern = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&(amp|lt|gt|quot|apos|colon|commat|period|semi|num|ast|excl|quest|sol|equals|plus|lpar|rpar|hyphen|lowbar);?/g;
+  const decodeEntities = (value) => {
+    let decoded = value;
+    for (;;) {
+      const next = decoded.replace(entityPattern, (match, dec, hex, named) => {
+        if (named) return namedEntities[named];
+        const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+        return code > 0x10FFFF ? match : String.fromCodePoint(code);
+      });
+      if (next === decoded) break;
+      decoded = next;
+    }
+    return decoded;
+  };
+  const normalize = (value) => value.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').normalize('NFC').toLowerCase().replace(/\u0307/g, '');
+  const stripped = normalize(decodeEntities(text.replace(/<\/?[a-zA-Z][^<>]*>/g, '')));
+  const unstripped = normalize(decodeEntities(text));
+  const copies = [
+    stripped.replace(/[\r\n]/g, ''),
+    stripped.replace(/\s+/g, ' '),
+    stripped.replace(/\s+/g, ''),
+    unstripped.replace(/[\r\n]/g, ''),
+    unstripped.replace(/\s+/g, ' '),
+    unstripped.replace(/\s+/g, ''),
+  ];
+  const grouped = new Map();
+  for (const [length, digest] of digests) {
+    if (!grouped.has(length)) grouped.set(length, new Set());
+    grouped.get(length).add(digest);
+  }
+  const found = new Set();
+  const totalDistinct = [...grouped.values()].reduce((total, expected) => total + expected.size, 0);
+  copiesLoop: for (const copy of [...new Set(copies)]) {
+    for (const [length, expected] of grouped) {
+      if ([...expected].every((digest) => found.has(digest))) continue;
+      for (let start = 0; start + length <= copy.length; start++) {
+        const candidate = sha256OfSubstring(copy.slice(start, start + length));
+        if (expected.has(candidate)) {
+          found.add(candidate);
+          if (found.size === totalDistinct) break copiesLoop;
+          if ([...expected].every((digest) => found.has(digest))) break;
+        }
+      }
+    }
+  }
+  return [...found].map((digest) => digest.slice(0, 8));
+}
+function scanWorkerSource() {
+  return [
+    "const { createHash } = require('node:crypto');",
+    "const { parentPort } = require('node:worker_threads');",
+    'const substringSha256 = new Map();',
+    String(sha256OfSubstring),
+    String(forbiddenDigestsInText),
+    "parentPort.on('message', (tasks) => {",
+    '  const prefixes = [];',
+    '  for (const { texts, digests } of tasks) {',
+    '    for (const text of texts) {',
+    '      if (!text) continue;',
+    '      prefixes.push(...forbiddenDigestsInText(text, digests));',
+    '    }',
+    '  }',
+    '  parentPort.postMessage(prefixes);',
+    '});',
+  ].join('\n');
+}
+function charBalancedChunks(texts, chunkCount) {
+  const nonEmpty = texts.filter(Boolean);
+  if (!nonEmpty.length) return [];
+  const totalChars = nonEmpty.reduce((total, text) => total + text.length, 0);
+  const targetChars = totalChars / chunkCount;
+  const chunks = [[]];
+  let currentChars = 0;
+  for (const text of nonEmpty) {
+    if (chunks.length < chunkCount && chunks[chunks.length - 1].length > 0 && currentChars >= targetChars) {
+      chunks.push([]);
+      currentChars = 0;
+    }
+    chunks[chunks.length - 1].push(text);
+    currentChars += text.length;
+  }
+  return chunks;
+}
+async function forbiddenDigestsInCorpus(texts, digests = FORBIDDEN_DIGESTS) {
+  const workerCount = Math.min(os.cpus().length, 8);
+  const totalChars = texts.reduce((total, text) => total + text.length, 0);
+  if (workerCount < 2 || totalChars < 10000) {
+    const found = new Set();
+    for (const text of texts) {
+      if (!text) continue;
+      for (const prefix of forbiddenDigestsInText(text, digests)) found.add(prefix);
+    }
+    return [...found].sort();
+  }
+  const grouped = new Map();
+  for (const [length, digest] of digests) {
+    if (!grouped.has(length)) grouped.set(length, new Set());
+    grouped.get(length).add(digest);
+  }
+  const tasks = [];
+  for (const length of [...grouped.keys()].sort((a, b) => b - a)) {
+    const chunkCount = length === 9 || length === 10 ? 2 : 1;
+    const lengthDigests = [...grouped.get(length)].map((digest) => [length, digest]);
+    for (const chunk of charBalancedChunks(texts, chunkCount)) {
+      tasks.push({ length, texts: chunk, digests: lengthDigests });
+    }
+  }
+  const assignments = Array.from({ length: workerCount }, () => []);
+  tasks.forEach((task, index) => assignments[index % workerCount].push(task));
+  const active = assignments.filter((assigned) => assigned.length > 0);
+  const source = scanWorkerSource();
+  const workers = [];
+  try {
+    const results = await Promise.all(active.map((assigned) => new Promise((resolve, reject) => {
+      const worker = new Worker(source, { eval: true });
+      workers.push(worker);
+      worker.once('message', resolve);
+      worker.once('error', reject);
+      worker.once('exit', (code) => {
+        if (code !== 0) reject(new Error(`scan worker exited with code ${code}`));
+      });
+      worker.postMessage(assigned.map(({ texts: taskTexts, digests: taskDigests }) => ({ texts: taskTexts, digests: taskDigests })));
+    })));
+    return [...new Set(results.flat())].sort();
+  } finally {
+    await Promise.all(workers.map((worker) => worker.terminate()));
+  }
+}
+
+test('no forbidden identifiers', async () => {
+  const skillFiles = filesRecursively(SKILLS_DIR);
+  const filesToScan = [
+    ...skillFiles,
+    path.join(ROOT, '.gitignore'),
+    path.join(ROOT, 'README.md'),
+    path.join(ROOT, 'LICENSE'),
+    path.join(ROOT, 'axis-howto.en.html'),
+    path.join(ROOT, 'axis-howto.tr.html'),
+    ...filesRecursively(path.join(ROOT, 'docs', 'adr')),
+    ...filesRecursively(path.join(ROOT, 'docs', 'examples')),
+    ...fs.readdirSync(path.join(ROOT, 'tests')).filter((n) => n.endsWith('.mjs')).sort().map((n) => path.join(ROOT, 'tests', n)),
+    path.join(ROOT, '.github', 'workflows', 'test.yml'),
+  ];
+  const texts = [];
+
+  for (const filePath of filesToScan) {
+    texts.push(fs.readFileSync(filePath, 'utf8'));
+  }
+  // Tracked filenames are scanned; untracked and ignored contents (.axis/, AGENTS.md) are not scanned.
+  const lsFiles = runGit(['-C', ROOT, 'ls-files']);
+  assert.equal(lsFiles.status, 0, 'git ls-files failed with exit ' + lsFiles.status);
+  for (const name of lsFiles.stdout.split('\n').filter(Boolean)) {
+    texts.push(name);
+  }
+
+  assert.deepEqual(await forbiddenDigestsInCorpus(texts), []);
+});
+test('forbidden scan detects a planted digest', () => {
+  const planted = createHash('sha256').update('zzz', 'utf8').digest('hex');
+  const hit = [planted.slice(0, 8)];
+  assert.deepEqual(forbiddenDigestsInText('fake zzz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('docs/zzz-note.md', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zzz line', []), []);
+  assert.deepEqual(forbiddenDigestsInText('fake zz' + 'z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake qqq line', [[3, planted]]), []);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<strong>z</strong> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&#122; line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&#x7a; line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z&#122z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z&#x7az line', [[3, planted]]), hit);
+  const plantedAt = createHash('sha256').update('z@z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&commat;z line', [[3, plantedAt]]), [plantedAt.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake z&commatz line', [[3, plantedAt]]), [plantedAt.slice(0, 8)]);
+  const plantedColon = createHash('sha256').update('z:z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&colon;z line', [[3, plantedColon]]), [plantedColon.slice(0, 8)]);
+  const plantedPeriod = createHash('sha256').update('z.z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&period;z line', [[3, plantedPeriod]]), [plantedPeriod.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake z&amp;#122;z line', [[3, planted]]), hit);
+  const plantedTurkish = createHash('sha256').update('ziz', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake Z\u0130Z line', [[3, plantedTurkish]]), [plantedTurkish.slice(0, 8)]);
+  const plantedcomposed = createHash('sha256').update('z\u00e9z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake ze\u0301z line', [[3, plantedcomposed]]), [plantedcomposed.slice(0, 8)]);
+  const plantedAccented = createHash('sha256').update('é', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake e\u200B\u0301 line', [[1, plantedAccented]]), [plantedAccented.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake z < zzz > line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake &lt;zzz&gt; line', [[3, planted]]), hit);
+  // Encoded tags are literal text (ADR 0010): a term split by one is not joined.
+  assert.deepEqual(forbiddenDigestsInText('fake zz&lt;b&gt;z line', [[3, planted]]), []);
+  assert.deepEqual(forbiddenDigestsInText('fake <zzz> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake <zzz>/x line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake <code>zzz</code> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake <zzz>x</zzz> line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z\nz\nz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z\n zz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z\tzz line', [[3, planted]]), hit);
+  for (const zeroWidth of ['\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF']) {
+    assert.deepEqual(forbiddenDigestsInText(`fake z${zeroWidth}zz line`, [[3, planted]]), hit);
+  }
+  const spaced = createHash('sha256').update('a b', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake a  b line', [[3, spaced]]), [spaced.slice(0, 8)]);
+  const plantedAmp = createHash('sha256').update('z&z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake z q z q line', [[3, planted]]), []);
+});
+test('forbidden scan parallel corpus matches synchronous scan', async () => {
+  const digests = [[3, sha256OfSubstring('zzz')], [3, sha256OfSubstring('qqq')]];
+  const filler = 'padding words only '.repeat(700);
+  const texts = ['fake zzz line', 'fake zz<strong>z</strong> line', 'fake zz z line', 'fake qq q line', 'clean line', filler];
+  const expected = [...new Set(texts.flatMap((text) => forbiddenDigestsInText(text, digests)))].sort();
+  assert.deepEqual(await forbiddenDigestsInCorpus(texts, digests), expected);
+  assert.deepEqual(await forbiddenDigestsInCorpus([], digests), []);
+  assert.deepEqual(await forbiddenDigestsInCorpus([texts[0]], digests), forbiddenDigestsInText(texts[0], digests));
+});

@@ -7,8 +7,8 @@
 
 ## Repository Facts
 - Static skill repo: Markdown skills in `.agents/skills/*/SKILL.md` plus EN/TR HTML guides. No package manifest or lint. CI (`.github/workflows/test.yml`) runs the Node.js built-in test runner on push/PR.
-- Test: `node --test tests/validate-skills.test.mjs`
-- Single test: `node --test --test-name-pattern="<name>" tests/validate-skills.test.mjs`
+- Test: `node --test tests/*.test.mjs`
+- Single test: `node --test --test-name-pattern="<name>" tests/*.test.mjs`
 - `.gitignore` is an allowlist (`/*` plus negations): unlisted files stay untracked. `AGENTS.md` is tracked via `!/AGENTS.md` negation; `.axis/` is currently ignored; `docs/adr/*.md` is tracked via explicit negations. Add explicit `!` entries before expecting Git to track other new files.
 - Tests enforce exactly six skill dirs (`ax-code`, `ax-grill`, `ax-init`, `ax-plan`, `ax-resolve`, `ax-review`); adding a dir under `.agents/skills` fails.
 - Skill frontmatter: `---` first line, closes within 10 lines, `name` equals dir, non-empty `description`; no skill sets `disable-model-invocation: true`.

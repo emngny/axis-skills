@@ -16,6 +16,14 @@ AXIS is a focused workflow of six agent skills that take a task from ambiguity t
 
 ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
 
+| Situation | Command |
+| :--- | :--- |
+| New task or ambiguous requirements | `/ax-grill` |
+| Brief is `LOCKED` and needs a technical spec | `/ax-plan` |
+| `DRAFT` plan needs pre-code audit | `/ax-resolve` |
+| Plan is `READY`, S brief is `LOCKED`, or resume `IN_PROGRESS` | `/ax-code` |
+| Implementation is `READY_FOR_REVIEW` | `/ax-review` |
+
 ## Install
 
 ```sh

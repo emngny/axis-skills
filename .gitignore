@@ -18,7 +18,11 @@
 !/.github/workflows/test.yml
 !/tests/
 /tests/*
-!/tests/validate-skills.test.mjs
+!/tests/helpers.mjs
+!/tests/axis.test.mjs
+!/tests/guides.test.mjs
+!/tests/skills.test.mjs
+!/tests/privacy-scan.test.mjs
 !/tests/lint-lines.mjs
 !/.agents/
 /.agents/*

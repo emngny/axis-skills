@@ -1,0 +1,1320 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { spawn, spawnSync } from 'node:child_process';
+import { ROOT, SKILLS_DIR, AXIS_TRANSITIONS, archiveBrief, archivePlan, quotedStatusFixture, runAxis, statusFixture, withAxisDir } from './helpers.mjs';
+
+test('axis.mjs allows every contract transition', () => {
+  for (const [from, targets] of Object.entries(AXIS_TRANSITIONS)) {
+    for (const to of targets) {
+      const fixture = statusFixture(from);
+      const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
+      assert.equal(result.status, 0, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
+      assert.equal(result.stdout, `axis: plan.md -> ${to}\n`, `${from} -> ${to}: stdout`);
+      assert.ok(files['plan.md'].includes(`**Status:** ${to}`), `${from} -> ${to}: status line not updated`);
+    }
+  }
+});
+test('axis.mjs rejects illegal transitions before writing', () => {
+  for (const [from, to] of [
+    ['DRAFT', 'DONE'],
+    ['DONE', 'DRAFT'],
+    ['LOCKED', 'IN_PROGRESS'],
+    ['READY', 'DONE'],
+    ['PLANNED', 'READY'],
+    ['IN_PROGRESS', 'DONE'],
+    ['DONE', 'IN_PROGRESS'],
+  ]) {
+    const fixture = statusFixture(from);
+    const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
+    assert.equal(result.status, 2, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
+    assert.ok(
+      result.stderr.startsWith(`axis: illegal transition ${from} -> ${to} for `),
+      `${from} -> ${to}: stderr ${JSON.stringify(result.stderr)}`,
+    );
+    assert.ok(result.stderr.includes('; legal targets: '), `${from} -> ${to}: missing legal targets`);
+    assert.equal(files['plan.md'], fixture, `${from} -> ${to}: fixture changed`);
+  }
+});
+test('axis.mjs illegal transition names legal targets', () => {
+  const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': statusFixture('DRAFT') });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('legal targets: READY'), `stderr: ${result.stderr}`);
+});
+test('axis.mjs rejects direct IN_PROGRESS -> DONE', () => {
+  const fixture = statusFixture('IN_PROGRESS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('legal targets: READY_FOR_REVIEW, READY, DRAFT'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs treats DONE as terminal', () => {
+  const fixture = statusFixture('DONE');
+  const rejected = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': fixture });
+  assert.equal(rejected.result.status, 2, rejected.result.stderr);
+  assert.ok(rejected.result.stderr.includes('axis: illegal transition DONE -> IN_PROGRESS for '), `stderr: ${rejected.result.stderr}`);
+  assert.ok(rejected.result.stderr.includes('legal targets: none'), `stderr: ${rejected.result.stderr}`);
+  assert.equal(rejected.files['plan.md'], fixture);
+  const noop = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': fixture });
+  assert.equal(noop.result.status, 0, noop.result.stderr);
+  assert.equal(noop.files['plan.md'], fixture);
+});
+test('axis.mjs unknown current status lists no legal targets', () => {
+  const fixture = statusFixture('BOGUS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('axis: illegal transition BOGUS -> READY for '), `stderr: ${result.stderr}`);
+  assert.ok(result.stderr.includes('legal targets: none'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs same-status set is a no-op', () => {
+  const fixture = statusFixture('READY');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs inserts marker-ready exactly once', () => {
+  const marker = '**Implementation started from:** READY';
+  const first = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': statusFixture('READY') });
+  assert.equal(first.result.status, 0, first.result.stderr);
+  assert.equal(first.files['plan.md'].split(marker).length - 1, 1);
+  const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': first.files['plan.md'] });
+  assert.equal(second.result.status, 2, second.result.stderr);
+  assert.ok(second.result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${second.result.stderr}`);
+  assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+});
+test('axis.mjs inserts marker-ready on a CRLF plan file', () => {
+  const marker = '**Implementation started from:** READY';
+  const crlfFixture = '# Fixture\r\n\r\n**Status:** READY\r\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+  const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': files['plan.md'] });
+  assert.equal(second.result.status, 2, second.result.stderr);
+  assert.ok(second.result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${second.result.stderr}`);
+  assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+});
+test('axis.mjs marker-ready preserves LF trailing text and inserts marker once', () => {
+  const marker = '**Implementation started from:** READY';
+  const fixture = '# P\n\n**Status:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+test('axis.mjs marker-ready preserves CRLF trailing text without bare LF', () => {
+  const marker = '**Implementation started from:** READY';
+  const crlfFixture = '# Fixture\r\n\r\n**Status:** READY (approved)\r\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS (approved)\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+test('axis.mjs marker-ready inserts standalone marker when body quotes marker phrase', () => {
+  const fixture = '# P\n\nBody quotes **Implementation started from:** READY mid-sentence.\n\n**Status:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
+});
+test('axis.mjs marker-ready accepts pre-existing marker line with trailing space and does not duplicate', () => {
+  const marker = '**Implementation started from:** READY';
+  const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+test('axis.mjs marker-ready inserts CRLF separator when CRLF status line is last line without terminator', () => {
+  const fixture = '# Fixture\r\n\r\n**Status:** READY';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY'), JSON.stringify(files['plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
+});
+test('axis.mjs marker-ready ignores standalone marker line before Status line', () => {
+  const fixture = '# P\n\n**Implementation started from:** READY\n\n**Status:** READY \n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].match(/^\*\*Status:\*\* IN_PROGRESS[^\n]*\n\*\*Implementation started from:\*\* READY$/gm).length, 1);
+});
+test('axis.mjs marker-ready inserts adjacent marker when only blank-separated marker exists', () => {
+  const fixture = '# P\n\n**Status:** READY\n\n**Implementation started from:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = files['plan.md'].split('\n');
+  const statusIndex = lines.findIndex((l) => l.startsWith('**Status:**'));
+  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['plan.md']));
+  assert.equal(lines[statusIndex + 2], '');
+  assert.equal(lines[statusIndex + 3], '**Implementation started from:** READY');
+});
+test('axis.mjs marker-ready accepts adjacent marker with trailing tab and does not duplicate', () => {
+  const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY\t\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
+});
+test('axis.mjs marker-ready inserts exact marker before adjacent annotated marker', () => {
+  const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY (manual)\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = files['plan.md'].split('\n');
+  const statusIndex = lines.findIndex((l) => l.startsWith('**Status:**'));
+  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
+  assert.ok(files['plan.md'].includes('**Implementation started from:** READY (manual)'), JSON.stringify(files['plan.md']));
+});
+test('axis.mjs marker-ready accepts adjacent CR-only marker and does not duplicate', () => {
+  const fixture = '# P\r\r**Status:** READY\r**Implementation started from:** READY\r';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
+});
+test('axis.mjs rejects unknown --marker_ready flag with usage and leaves file unchanged', () => {
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker_ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs rejects unknown flag beside --marker-ready with usage and leaves file unchanged', () => {
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready', '--bogus'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs accepts duplicate --marker-ready flag with exactly one adjacent marker', () => {
+  const marker = '**Implementation started from:** READY';
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
+  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+});
+test('axis.mjs rejects unknown flag before invalid status with usage', () => {
+  const fixture = '# P\n\n**Status:** READY\n';
+  const { result, files } = runAxis(['set-status', 'plan.md', 'BOGUS', '--bogus'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
+  assert.ok(!result.stderr.includes('axis: invalid status'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs rejects --marker-ready on READY -> READY', () => {
+  const fixture = statusFixture('READY');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+  assert.ok(!files['plan.md'].includes('Implementation started from'));
+});
+test('axis.mjs rejects --marker-ready on IN_PROGRESS -> READY_FOR_REVIEW', () => {
+  const fixture = statusFixture('IN_PROGRESS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY_FOR_REVIEW', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
+  assert.ok(!files['plan.md'].includes('Implementation started from'));
+  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS'), files['plan.md']);
+});
+test('axis.mjs rejects --marker-ready on markerless IN_PROGRESS same-status', () => {
+  const fixture = statusFixture('IN_PROGRESS');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs rejects invalid target status', () => {
+  const { result } = runAxis(['set-status', 'plan.md', 'BOGUS'], { 'plan.md': statusFixture('READY') });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('axis: invalid status: BOGUS'), `stderr: ${result.stderr}`);
+});
+test('axis.mjs rejects missing file', () => {
+  const { result } = runAxis(['set-status', 'missing.md', 'DONE']);
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+});
+test('axis.mjs rejects set-status on Status-less file', () => {
+  const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': '# P\n\nNo status here.\n' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(result.stderr.includes('axis: no Status line:'), `stderr: ${result.stderr}`);
+});
+test('axis.mjs status reports preamble Status over quoted body Status', () => {
+  const { text } = quotedStatusFixture();
+  const { result } = runAxis(['status', '.'], { 'plan.md': text });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'plan.md: READY\n');
+});
+test('axis.mjs set-status changes only preamble Status and preserves quoted body', () => {
+  const { body, text } = quotedStatusFixture('\r\n');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': text });
+  assert.equal(result.status, 0, result.stderr);
+  const expected = '# Fixture\n\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n\n' + body;
+  assert.equal(files['plan.md'], expected);
+  assert.equal(files['plan.md'].slice(files['plan.md'].indexOf('## Notes')), body);
+});
+test('axis.mjs illegal transition ignores quoted body Status', () => {
+  const { text } = quotedStatusFixture();
+  const { result, files } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': text });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.startsWith('axis: illegal transition READY -> DONE for '), result.stderr);
+  assert.equal(files['plan.md'], text);
+});
+test('axis.mjs status prints fixtures sorted by name', () => {
+  const { result } = runAxis(['status', '.'], {
+    'b.md': statusFixture('DONE'),
+    'a.md': statusFixture('READY'),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'a.md: READY\nb.md: DONE\n');
+});
+test('axis.mjs status skips files without Status line', () => {
+  const { result } = runAxis(['status', '.'], {
+    'a.md': statusFixture('DONE'),
+    'b.md': '# B\n\nNo status here.\n',
+    'c.md': statusFixture('READY'),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'a.md: DONE\nc.md: READY\n');
+});
+test('axis.mjs status skips directory named like a markdown file', () => {
+  withAxisDir({ 'a.md': statusFixture('DONE') }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, 'notes.md'));
+    const result = axis(['status', '.']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('a.md: DONE'), result.stdout);
+    assert.ok(!result.stdout.includes('notes.md'), result.stdout);
+    assert.equal(result.stderr, '');
+    const checkSkipped = (name) => {
+      const run = axis(['status', '.']);
+      assert.equal(run.status, 0, run.stderr);
+      assert.ok(run.stdout.includes('a.md: DONE'), run.stdout);
+      assert.ok(!run.stdout.includes(name), run.stdout);
+      assert.equal(run.stderr, '');
+    };
+    try {
+      fs.symlinkSync(path.join(dir, 'missing-target.md'), path.join(dir, 'broken.md'), 'file');
+    } catch { /* symlink creation unsupported on this host */ }
+    if (fs.lstatSync(path.join(dir, 'broken.md'), { throwIfNoEntry: false })) checkSkipped('broken.md');
+    try {
+      fs.symlinkSync(path.join(dir, 'notes.md'), path.join(dir, 'dirlink.md'), 'junction');
+    } catch { /* symlink creation unsupported on this host */ }
+    if (fs.lstatSync(path.join(dir, 'dirlink.md'), { throwIfNoEntry: false })) checkSkipped('dirlink.md');
+    try {
+      fs.symlinkSync(path.join(dir, 'a.md'), path.join(dir, 'link.md'), 'file');
+    } catch { /* symlink creation unsupported on this host */ }
+    if (fs.lstatSync(path.join(dir, 'link.md'), { throwIfNoEntry: false })) {
+      const run = axis(['status', '.']);
+      assert.equal(run.status, 0, run.stderr);
+      assert.ok(run.stdout.includes('link.md: DONE'), run.stdout);
+      assert.equal(run.stderr, '');
+    }
+  });
+});
+test('axis.mjs lifecycle walks brief and plan to DONE', () => {
+  let files = { 'brief.md': statusFixture('LOCKED'), 'plan.md': statusFixture('DRAFT') };
+  const step = (args) => {
+    const run = runAxis(args, files);
+    assert.equal(run.result.status, 0, `${args.join(' ')}: ${run.result.stderr}`);
+    files = run.files;
+    return run;
+  };
+  step(['set-status', 'brief.md', 'PLANNED']);
+  step(['set-status', 'plan.md', 'READY']);
+  let run = step(['status', '.']);
+  assert.ok(run.result.stdout.includes('brief.md: PLANNED'), run.result.stdout);
+  assert.ok(run.result.stdout.includes('plan.md: READY'), run.result.stdout);
+  step(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready']);
+  assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
+  step(['set-status', 'plan.md', 'READY_FOR_REVIEW']);
+  run = step(['status', '.']);
+  assert.ok(run.result.stdout.includes('brief.md: PLANNED'), run.result.stdout);
+  assert.ok(run.result.stdout.includes('plan.md: READY_FOR_REVIEW'), run.result.stdout);
+  step(['set-status', 'plan.md', 'DONE']);
+  step(['set-status', 'brief.md', 'DONE']);
+  assert.ok(files['brief.md'].includes('**Status:** DONE'));
+  assert.ok(files['plan.md'].includes('**Status:** DONE'));
+  assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
+});
+test('axis.mjs archive moves DONE plan and brief', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', planName)));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', briefName)));
+    assert.ok(!fs.existsSync(path.join(dir, planName)));
+    assert.ok(!fs.existsSync(path.join(dir, briefName)));
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', briefName), 'utf8'), brief);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: archived ') && lines[0].includes(planName), result.stdout);
+    assert.ok(lines[1].startsWith('axis: archived ') && lines[1].includes(briefName), result.stdout);
+  });
+});
+test('axis.mjs archive accepts self-referencing plan brief', () => {
+  const name = 'p.md';
+  const plan = '# Plan\n\n**Status:** DONE\n**Brief:** p.md\n**Plan:** p.md\n';
+  withAxisDir({ [name]: plan }, (dir, axis) => {
+    const result = axis(['archive', name]);
+    assert.equal(result.status, 0, result.stderr);
+    const archived = result.stdout.split(/\r?\n/).filter((line) => line.includes('axis: archived'));
+    assert.equal(archived.length, 1, result.stdout);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', name)));
+    assert.ok(!fs.existsSync(path.join(dir, name)));
+  });
+});
+test('axis.mjs archive -dry-run accepts case-variant plan name on Windows', () => {
+  if (process.platform !== 'win32') return;
+  const briefName = 'b.md';
+  const planName = 'stray.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'STRAY.md']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.includes('would archive'), result.stdout);
+    const real = axis(['archive', 'STRAY.md']);
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', planName)));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', briefName)));
+    assert.ok(!fs.existsSync(path.join(dir, planName)));
+    assert.ok(!fs.existsSync(path.join(dir, briefName)));
+    const lines = real.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, real.stdout);
+  });
+});
+test('axis.mjs archive moves brief and every listed plan', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const firstPlan = '02-2026-12-19-demo-plan.md';
+  const secondPlan = '03-2026-12-19-other-plan.md';
+  const brief = archiveBrief([firstPlan, secondPlan]);
+  const first = archivePlan(briefName);
+  const second = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [firstPlan]: first, [secondPlan]: second }, (dir, axis) => {
+    const result = axis(['archive', firstPlan]);
+    assert.equal(result.status, 0, result.stderr);
+    for (const [name, content] of [[briefName, brief], [firstPlan, first], [secondPlan, second]]) {
+      assert.ok(fs.existsSync(path.join(dir, 'archive', name)), name);
+      assert.ok(!fs.existsSync(path.join(dir, name)), name);
+      assert.equal(fs.readFileSync(path.join(dir, 'archive', name), 'utf8'), content, name);
+    }
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 3, result.stdout);
+    for (const [index, name] of [firstPlan, briefName, secondPlan].entries()) {
+      assert.ok(lines[index].startsWith('axis: archived ') && lines[index].includes(name), result.stdout);
+    }
+  });
+});
+test('axis.mjs archive moves a DONE brief with no plans alone', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const brief = archiveBrief([]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [briefName]);
+    assert.ok(!fs.existsSync(path.join(dir, briefName)));
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', briefName), 'utf8'), brief);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 1, result.stdout);
+    assert.ok(lines[0].startsWith('axis: archived ') && lines[0].includes(briefName), result.stdout);
+  });
+});
+test('axis.mjs archive refuses a plan that is not DONE', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = '# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** ' + briefName + '\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: not DONE: '), result.stderr);
+    assert.ok(result.stderr.includes(planName) && result.stderr.includes('(READY_FOR_REVIEW)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive refuses a brief that is not DONE', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = '# Brief\n\n**Status:** PLANNED\n**Plan:** ' + planName + '\n';
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: not DONE: '), result.stderr);
+    assert.ok(result.stderr.includes(briefName) && result.stderr.includes('(PLANNED)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive refuses an existing destination without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const sentinel = '# Existing archived plan\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan, [path.join('archive', planName)]: sentinel }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), sentinel);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
+  });
+});
+test('axis.mjs archive collision names only the colliding plan', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const firstPlan = '02-2026-12-19-demo-plan.md';
+  const secondPlan = '03-2026-12-19-other-plan.md';
+  const brief = archiveBrief([firstPlan, secondPlan]);
+  const first = archivePlan(briefName);
+  const second = archivePlan(briefName);
+  const sentinel = '# Existing archived second plan\n';
+  withAxisDir({ [briefName]: brief, [firstPlan]: first, [secondPlan]: second, [path.join('archive', secondPlan)]: sentinel }, (dir, axis) => {
+    const result = axis(['archive', firstPlan]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes(path.join('archive', secondPlan)), result.stderr);
+    assert.ok(!result.stderr.includes(path.join('archive', firstPlan)), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, firstPlan), 'utf8'), first);
+    assert.equal(fs.readFileSync(path.join(dir, secondPlan), 'utf8'), second);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', secondPlan), 'utf8'), sentinel);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [secondPlan]);
+  });
+});
+test('axis.mjs archive refuses a parent-relative Brief link without moving anything', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const outsideName = 'outside-brief.md';
+  const briefLink = '../' + outsideName;
+  const plan = archivePlan(briefLink);
+  const outside = '# Brief\n\n**Status:** DONE\n';
+  withAxisDir({ [path.join('work', planName)]: plan, [outsideName]: outside }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + briefLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(path.dirname(dir), outsideName), 'utf8'), outside);
+  }, { cwdSubdir: 'work' });
+});
+test('axis.mjs archive refuses a parent-relative Plan link without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const outsideName = 'outside-plan.md';
+  const planLink = '../' + outsideName;
+  const brief = archiveBrief([planLink]);
+  const outside = archivePlan('01-2026-12-19-outside-brief.md');
+  withAxisDir({ [path.join('work', briefName)]: brief, [outsideName]: outside }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(path.dirname(dir), outsideName), 'utf8'), outside);
+  }, { cwdSubdir: 'work' });
+});
+test('axis.mjs archive refuses a bare dotdot Brief link without moving anything', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const plan = archivePlan('..');
+  withAxisDir({ [path.join('work', planName)]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ..'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+  }, { cwdSubdir: 'work' });
+});
+test('axis.mjs archive refuses a backslash Plan link without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const outsideName = 'outside-plan.md';
+  const planLink = '..\\' + outsideName;
+  const brief = archiveBrief([planLink]);
+  const outside = archivePlan('01-2026-12-19-outside-brief.md');
+  withAxisDir({ [path.join('work', briefName)]: brief, [outsideName]: outside }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(path.dirname(dir), outsideName), 'utf8'), outside);
+  }, { cwdSubdir: 'work' });
+});
+test('axis.mjs archive refuses a brief whose listed plan is missing', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const missingPlan = '02-2026-12-19-missing-plan.md';
+  const brief = archiveBrief([missingPlan]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', briefName]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: '), result.stderr);
+    assert.ok(result.stderr.includes(missingPlan), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive refuses a missing given file', () => {
+  withAxisDir({}, (dir, axis) => {
+    const result = axis(['archive', 'missing.md']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive --dry-run reports would-archive for DONE plan and brief without moving', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', planName]);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.equal(lines[0], `axis: would archive ${planName} -> ${path.join('archive', planName)}`);
+    assert.equal(lines[1], `axis: would archive ${briefName} -> ${path.join('archive', briefName)}`);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive accepts extra spaces and tabs after Brief/Plan links', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const cases = [
+    {
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:**  ' + planName + '\n',
+        [planName]: '# Plan\n\n**Status:** DONE\n**Brief:**  ' + briefName + '\n',
+      },
+      given: planName,
+    },
+    {
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:**\t' + planName + '\n',
+        [planName]: archivePlan(briefName),
+      },
+      given: briefName,
+    },
+    {
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:**  ' + planName + '\n',
+        [planName]: archivePlan(briefName),
+      },
+      given: briefName,
+    },
+  ];
+  for (const { files, given } of cases) {
+    withAxisDir(files, (dir, axis) => {
+      const result = axis(['archive', given]);
+      assert.equal(result.status, 0, result.stderr);
+      for (const name of [briefName, planName]) {
+        assert.ok(fs.existsSync(path.join(dir, 'archive', name)), name);
+        assert.ok(!fs.existsSync(path.join(dir, name)), name);
+        assert.equal(fs.readFileSync(path.join(dir, 'archive', name), 'utf8'), files[name], name);
+      }
+    });
+  }
+});
+test('axis.mjs archive ignores Brief and Plan links after first ## heading', () => {
+  const briefName = '01-2026-12-23-demo-brief.md';
+  const planName = '02-2026-12-23-demo-plan.md';
+  const cases = [
+    {
+      name: 'plan with Brief link in body only',
+      files: {
+        [planName]: '# Plan\n\n**Status:** DONE\n\n## Notes\n\n**Brief:** ../escape-or-missing.md\n',
+      },
+      given: planName,
+      expectedArchived: [planName],
+    },
+    {
+      name: 'brief with Plan link in body only',
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n\n## Notes\n\n**Plan:** ../escape-or-missing.md\n',
+      },
+      given: briefName,
+      expectedArchived: [briefName],
+    },
+    {
+      name: 'brief with valid preamble Plan link and quoted body Plan link',
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:** ' + planName + '\n\n## Notes\n\n**Plan:** nonexistent-plan.md\n',
+        [planName]: '# Plan\n\n**Status:** DONE\n**Brief:** ' + briefName + '\n',
+      },
+      given: briefName,
+      expectedArchived: [briefName, planName],
+    },
+    {
+      name: 'plan-given branch ignores quoted body Plan link in linked brief',
+      files: {
+        [briefName]: '# Brief\n\n**Status:** DONE\n**Plan:** ' + planName + '\n\n## Notes\n\n**Plan:** nonexistent-plan.md\n',
+        [planName]: '# Plan\n\n**Status:** DONE\n**Brief:** ' + briefName + '\n',
+      },
+      given: planName,
+      expectedArchived: [briefName, planName],
+    },
+  ];
+  for (const { name, files, given, expectedArchived } of cases) {
+    withAxisDir(files, (dir, axis) => {
+      const result = axis(['archive', given]);
+      assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+      for (const file of expectedArchived) {
+        assert.ok(fs.existsSync(path.join(dir, 'archive', file)), `${name}: ${file} not archived`);
+        assert.ok(!fs.existsSync(path.join(dir, file)), `${name}: ${file} still in work dir`);
+      }
+    });
+  }
+});
+test('axis.mjs discover classifies active root artifacts and skips archive/DONE', () => {
+  const briefPlanned = '01-2026-12-23-a-brief.md';
+  const briefLockedOther = '01-2026-12-23-locked-other-brief.md';
+  const briefUnlisted = '01-2026-12-23-unlisted-brief.md';
+  const planReady = '02-2026-12-23-a-plan.md';
+  const planStale = '02-2026-12-23-stale-plan.md';
+  const planStaleStatus = '02-2026-12-23-stale-status-plan.md';
+  const planStaleUnlisted = '02-2026-12-23-stale-unlisted-plan.md';
+  const planStaleNonPlain = '02-2026-12-23-stale-nonplain-plan.md';
+  const planReview = '02-2026-12-23-rev-plan.md';
+  const planInProg = '02-2026-12-23-wip-plan.md';
+  const planMarkedInProg = '02-2026-12-23-wip-marked-plan.md';
+  const planDone = '02-2026-12-23-done-plan.md';
+  const sLocked = '01-2026-12-23-s1-brief.md';
+  const sExc = '01-2026-12-23-s2-brief.md';
+  const sReview = '01-2026-12-23-s3-brief.md';
+  const sWithPlan = '01-2026-12-23-s4-brief.md';
+  const sNoSteps = '01-2026-12-23-s5-brief.md';
+  withAxisDir({
+    [briefPlanned]: `# Brief\n**Status:** PLANNED\n**Plan:** ${planReady}\n`,
+    [briefLockedOther]: `# Brief\n**Status:** LOCKED\n**Size:** L\n`,
+    [briefUnlisted]: `# Brief\n**Status:** PLANNED\n**Plan:** other-plan.md\n`,
+    [planReady]: `# Plan\n**Status:** READY\n**Brief:** ${briefPlanned}\n`,
+    [planStale]: `# Plan\n**Status:** READY\n**Brief:** missing-brief.md\n`,
+    [planStaleStatus]: `# Plan\n**Status:** READY\n**Brief:** ${briefLockedOther}\n`,
+    [planStaleUnlisted]: `# Plan\n**Status:** READY\n**Brief:** ${briefUnlisted}\n`,
+    [planStaleNonPlain]: `# Plan\n**Status:** READY\n**Brief:** ../escape.md\n`,
+    [planReview]: `# Plan\n**Status:** READY_FOR_REVIEW\n`,
+    [planInProg]: `# Plan\n**Status:** IN_PROGRESS\n`,
+    [planMarkedInProg]: `# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n`,
+    [planDone]: `# Plan\n**Status:** DONE\n`,
+    [sLocked]: `# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n`,
+    [sExc]: `# Brief\n**Status:** LOCKED\n**Size:** S (approved exception)\n## Implementation Steps\n- x\n`,
+    [sReview]: `# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n`,
+    [sWithPlan]: `# Brief\n**Status:** LOCKED\n**Size:** S\n**Plan:** ${planReady}\n## Implementation Steps\n- x\n`,
+    [sNoSteps]: `# Brief\n**Status:** LOCKED\n**Size:** S\n`,
+  }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, '02-2026-12-23-dir-plan.md'));
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, 'archive', '02-2026-12-23-old-plan.md'), '# Plan\n**Status:** READY\n');
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const lines = r.stdout.trim().split(/\r?\n/);
+    assert.deepEqual(lines, [
+      `LOCKED_S_BRIEF: ${sLocked}`,
+      `LOCKED_S_BRIEF: ${sExc}`,
+      `READY_FOR_REVIEW_S_BRIEF: ${sReview}`,
+      `READY_PLAN: ${planReady}`,
+      `READY_FOR_REVIEW_PLAN: ${planReview}`,
+      `STALE_READY_PLAN: ${planStaleNonPlain}`,
+      `STALE_READY_PLAN: ${planStale}`,
+      `STALE_READY_PLAN: ${planStaleStatus}`,
+      `STALE_READY_PLAN: ${planStaleUnlisted}`,
+      `MARKERLESS_IN_PROGRESS: ${planInProg}`,
+    ]);
+    assert.equal(axis(['discover']).status, 2);
+    assert.equal(axis(['discover', path.join(dir, 'nope')]).status, 1);
+  });
+  withAxisDir({}, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'NONE');
+  });
+});
+test('axis.mjs check-deps validates missing-first, diamond DAGs, cycles, and non-DONE', () => {
+  withAxisDir({
+    'd.md': '# Plan\n**Status:** DONE\n',
+    'b.md': '# Plan\n**Status:** DONE\n**Depends-On:** d.md\n',
+    'c.md': '# Plan\n**Status:** DONE\n**Depends-On:** d.md\n',
+    'a.md': '# Plan\n**Status:** READY\n**Depends-On:** b.md\n**Depends-On:** c.md\n**Depends-On:** b.md\n',
+    'nodep.md': '# Plan\n**Status:** READY\n',
+    'self.md': '# Plan\n**Status:** READY\n**Depends-On:** self.md\n',
+    'cyc1.md': '# Plan\n**Status:** READY\n**Depends-On:** cyc2.md\n',
+    'cyc2.md': '# Plan\n**Status:** READY\n**Depends-On:** cyc1.md\n',
+    'cyc_miss_root.md': '# Plan\n**Status:** READY\n**Depends-On:** cyc1.md\n**Depends-On:** miss.md\n',
+    'miss.md': '# Plan\n**Status:** READY\n**Depends-On:** absent.md\n',
+    'badlink.md': '# Plan\n**Status:** READY\n**Depends-On:** ../escape.md\n',
+    'nostat.md': '# Plan\nNo status here\n',
+    'uses_nostat.md': '# Plan\n**Status:** READY\n**Depends-On:** nostat.md\n',
+    'notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** b.md\n',
+    'uses_notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** notdone.md\n',
+    'dup_notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** notdone.md\n**Depends-On:** notdone.md\n',
+  }, (dir, axis) => {
+    assert.equal(axis(['check-deps']).status, 2);
+    assert.equal(axis(['check-deps', path.join(dir, 'nope.md')]).status, 1);
+    assert.equal(axis(['check-deps', dir]).status, 1);
+    assert.equal(axis(['check-deps', path.join(dir, 'nodep.md')]).stdout.trim(), 'OK');
+    const diamond = axis(['check-deps', path.join(dir, 'a.md')]);
+    assert.equal(diamond.status, 0, diamond.stderr);
+    assert.equal(diamond.stdout.trim(), 'OK');
+    assert.equal(axis(['check-deps', path.join(dir, 'self.md')]).status, 2);
+    const cyc = axis(['check-deps', path.join(dir, 'cyc1.md')]);
+    assert.equal(cyc.status, 2);
+    assert.ok(cyc.stderr.includes('cycle'), cyc.stderr);
+    const cycMiss = axis(['check-deps', path.join(dir, 'cyc_miss_root.md')]);
+    assert.equal(cycMiss.status, 2);
+    assert.ok(cycMiss.stderr.includes('missing dependency: absent.md'), cycMiss.stderr);
+    const miss = axis(['check-deps', path.join(dir, 'miss.md')]);
+    assert.equal(miss.status, 2);
+    assert.ok(miss.stderr.includes('absent.md'), miss.stderr);
+    const bad = axis(['check-deps', path.join(dir, 'badlink.md')]);
+    assert.equal(bad.status, 2);
+    assert.ok(bad.stderr.includes('axis: link must be a plain filename: ../escape.md'), bad.stderr);
+    assert.equal(axis(['check-deps', path.join(dir, 'uses_nostat.md')]).status, 2);
+    const nd = axis(['check-deps', path.join(dir, 'uses_notdone.md')]);
+    assert.equal(nd.status, 2);
+    assert.ok(nd.stderr.includes('notdone.md'), nd.stderr);
+    const dupNd = axis(['check-deps', path.join(dir, 'dup_notdone.md')]);
+    assert.equal(dupNd.status, 2);
+    assert.equal((dupNd.stderr.match(/notdone\.md/g) || []).length, 1, dupNd.stderr);
+  });
+});
+test('axis.mjs sync compares normalized contents without writing', () => {
+  withAxisDir({
+    'a.mjs': 'line1\nline2\n',
+    'b.mjs': 'line1\r\nline2\r\n',
+    'c.mjs': 'line1\nline3\n',
+  }, (dir, axis) => {
+    const m = axis(['sync', path.join(dir, 'a.mjs'), path.join(dir, 'b.mjs')]);
+    assert.equal(m.status, 0, m.stderr);
+    assert.equal(m.stdout.trim(), 'MATCH');
+    const d = axis(['sync', path.join(dir, 'a.mjs'), path.join(dir, 'c.mjs')]);
+    assert.equal(d.status, 3);
+    assert.equal(d.stdout.trim(), 'DIFFER');
+    assert.equal(fs.readFileSync(path.join(dir, 'c.mjs'), 'utf8'), 'line1\nline3\n');
+    assert.equal(axis(['sync', path.join(dir, 'a.mjs')]).status, 2);
+    assert.equal(axis(['sync', path.join(dir, 'a.mjs'), path.join(dir, 'nope.mjs')]).status, 1);
+    assert.equal(axis(['sync', path.join(dir, 'a.mjs'), dir]).status, 1);
+  });
+});
+test('axis.mjs next routes by priority tier and README includes Workflow cheatsheet', () => {
+  withAxisDir({}, (dir, axis) => {
+    const empty = axis(['next', dir]);
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.equal(empty.stdout.trim(), 'Next: /ax-grill (no active work)');
+    assert.equal(axis(['next']).status, 2);
+    assert.equal(axis(['next', dir, dir]).status, 2);
+    const miss = axis(['next', path.join(dir, 'nope')]);
+    assert.equal(miss.status, 1);
+    assert.ok(miss.stderr.includes('axis: work dir not found:'), miss.stderr);
+    const filePath = path.join(dir, 'file.md');
+    fs.writeFileSync(filePath, '# Not a dir\n');
+    assert.equal(axis(['next', filePath]).status, 1);
+  });
+  withAxisDir({
+    '01-2026-12-23-lock-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
+    '01-2026-12-23-linked-brief.md': '# Brief\n**Status:** LOCKED\n**Plan:** 02-2026-12-23-other-plan.md\n**Size:** L\n',
+    '02-2026-12-23-stale-plan.md': '# Plan\n**Status:** READY\n**Brief:** absent.md\n',
+  }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, 'archive'));
+    fs.writeFileSync(path.join(dir, 'archive', '02-2026-12-23-arch-plan.md'), '# Plan\n**Status:** READY_FOR_REVIEW\n');
+    const r = axis(['next', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'Next: /ax-plan\n01-2026-12-23-lock-brief.md');
+    const disc = axis(['discover', dir]);
+    assert.ok(!disc.stdout.includes('01-2026-12-23-lock-brief.md'), disc.stdout);
+  });
+  withAxisDir({
+    '01-2026-12-23-lock-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
+    '02-2026-12-23-d1-plan.md': '# Plan\n**Status:** DRAFT\n',
+    '02-2026-12-23-d2-plan.md': '# Plan\n**Status:** DRAFT\n',
+  }, (dir, axis) => {
+    const r = axis(['next', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'Next: /ax-resolve\n02-2026-12-23-d1-plan.md\n02-2026-12-23-d2-plan.md');
+    const disc = axis(['discover', dir]);
+    assert.ok(!disc.stdout.includes('DRAFT'), disc.stdout);
+    const st = axis(['status', dir]);
+    assert.ok(!st.stdout.includes('Next:'), st.stdout);
+  });
+  withAxisDir({
+    '02-2026-12-23-d1-plan.md': '# Plan\n**Status:** DRAFT\n',
+    '01-2026-12-23-s-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n',
+  }, (dir, axis) => {
+    const r = axis(['next', dir]);
+    assert.equal(r.stdout.trim(), 'Next: /ax-code\n01-2026-12-23-s-brief.md');
+  });
+  withAxisDir({
+    '01-2026-12-23-s-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n',
+    '02-2026-12-23-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+  }, (dir, axis) => {
+    const r = axis(['next', dir]);
+    assert.equal(r.stdout.trim(), 'Next: /ax-review\n02-2026-12-23-rfr-plan.md');
+  });
+  withAxisDir({
+    '02-2026-12-23-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+    '02-2026-12-23-wip-plan.md': '# Plan\n**Status:** IN_PROGRESS\n',
+  }, (dir, axis) => {
+    const r = axis(['next', dir]);
+    assert.equal(r.stdout.trim(), 'Next: /ax-code (recover markerless IN_PROGRESS)\n02-2026-12-23-wip-plan.md');
+  });
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const wf = readme.slice(readme.indexOf('## Workflow'), readme.indexOf('## Install'));
+  assert.ok(wf.includes('| Situation | Command |'), 'README: missing cheatsheet header under ## Workflow');
+  for (const cmd of ['/ax-grill', '/ax-plan', '/ax-resolve', '/ax-code', '/ax-review']) {
+    assert.ok(wf.includes(cmd), `README: missing ${cmd} in cheatsheet`);
+  }
+});
+test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = '# Brief\n\n**Status:** PLANNED\n**Plan:** ' + planName + '\n';
+  const plan = '# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** ' + briefName + '\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', planName]);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', planName)), result.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', briefName)), result.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive refuses a given plan the brief does not list', () => {
+  const brief = archiveBrief(['other.md']);
+  const other = archivePlan('b.md');
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'other.md': other, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', 'stray.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('does not list'), result.stderr);
+    assert.ok(!result.stdout.includes('archived'), result.stdout);
+    assert.ok(!result.stdout.includes('would archive'), result.stdout);
+    for (const [name, content] of [['b.md', brief], ['other.md', other], ['stray.md', stray]]) {
+      assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), content, name);
+    }
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive refuses given plan listed with non-plain entry', () => {
+  const briefName = 'b.md';
+  const brief = archiveBrief(['./plan.md']);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, 'plan.md': plan }, (dir, axis) => {
+    const result = axis(['archive', 'plan.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: link must be a plain filename:'), result.stderr);
+    assert.ok(!result.stdout.includes('archived'), result.stdout);
+  });
+});
+test('axis.mjs archive --dry-run refuses a given plan the brief does not list', () => {
+  const brief = archiveBrief(['other.md']);
+  const other = archivePlan('b.md');
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'other.md': other, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'stray.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('does not list'), result.stderr);
+    assert.ok(!result.stdout.includes('would archive'), result.stdout);
+    for (const [name, content] of [['b.md', brief], ['other.md', other], ['stray.md', stray]]) {
+      assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), content, name);
+    }
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive accepts a given plan the brief lists', () => {
+  const brief = archiveBrief(['stray.md']);
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'stray.md': stray }, (dir, axis) => {
+    const dry = axis(['archive', '--dry-run', 'stray.md']);
+    assert.equal(dry.status, 0, dry.stderr);
+    const lines = dry.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, dry.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', 'stray.md')), dry.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', 'b.md')), dry.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, 'stray.md'), 'utf8'), stray);
+    assert.equal(fs.readFileSync(path.join(dir, 'b.md'), 'utf8'), brief);
+    const result = axis(['archive', 'stray.md']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', 'stray.md'), 'utf8'), stray);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', 'b.md'), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'stray.md')));
+    assert.ok(!fs.existsSync(path.join(dir, 'b.md')));
+  });
+});
+test('axis.mjs archive --dry-run of a brief archives its listed plans', () => {
+  const brief = archiveBrief(['other.md']);
+  const other = archivePlan('b.md');
+  const stray = archivePlan('b.md');
+  withAxisDir({ 'b.md': brief, 'other.md': other, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'b.md']);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', 'b.md')), result.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', 'other.md')), result.stdout);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive refuses a plan whose brief lists no plans', () => {
+  const brief = '# Brief\n\n**Status:** DONE\n';
+  const stray = archivePlan('z.md');
+  withAxisDir({ 'z.md': brief, 'stray.md': stray }, (dir, axis) => {
+    const result = axis(['archive', 'stray.md']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('does not list'), result.stderr);
+    assert.ok(!result.stdout.includes('archived') && !result.stdout.includes('would archive'), result.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, 'z.md'), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'stray.md'), 'utf8'), stray);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    const dry = axis(['archive', '--dry-run', 'stray.md']);
+    assert.equal(dry.status, 2, dry.stderr);
+    assert.ok(dry.stderr.includes('does not list'), dry.stderr);
+    assert.ok(!dry.stdout.includes('archived') && !dry.stdout.includes('would archive'), dry.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, 'z.md'), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'stray.md'), 'utf8'), stray);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive --dry-run refuses an existing destination without moving anything', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const sentinel = '# Existing archived plan\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan, [path.join('archive', planName)]: sentinel }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', planName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), sentinel);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
+  });
+});
+test('axis.mjs archive --dry-run refuses a brief whose listed plan is missing', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const missingPlan = '02-2026-12-19-missing-plan.md';
+  const brief = archiveBrief([missingPlan]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', briefName]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: '), result.stderr);
+    assert.ok(result.stderr.includes(missingPlan), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive --dry-run without a path prints usage', () => {
+  withAxisDir({}, (dir, axis) => {
+    const result = axis(['archive', '--dry-run']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('[--dry-run]'), result.stderr);
+  });
+});
+test('axis.mjs archive rejects trailing --dry-run after file without moving', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const plan = '# Plan\n\n**Status:** DONE\n';
+  withAxisDir({ [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', planName, '--dry-run']);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('[--dry-run]'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    const extra = axis(['archive', planName, 'extra']);
+    assert.equal(extra.status, 2, extra.stderr);
+    assert.ok(extra.stderr.includes('[--dry-run]'), extra.stderr);
+  });
+});
+test('axis.mjs archive --dry-run refuses an already archived file', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const plan = '# Plan\n\n**Status:** DONE\n';
+  withAxisDir({ [path.join('archive', planName)]: plan }, (dir, axis) => {
+    const archivedRel = path.join('archive', planName);
+    const result = axis(['archive', '--dry-run', archivedRel]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
+    assert.ok(result.stderr.includes(archivedRel), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'archive', planName), 'utf8'), plan);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
+  });
+});
+test('axis.mjs archive --dry-run refuses a parent-relative Plan link without creating archive', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planLink = '../outside-plan.md';
+  const brief = archiveBrief([planLink]);
+  withAxisDir({ [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', briefName]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.startsWith('axis: link must be a plain filename: ' + planLink), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+  });
+});
+test('axis.mjs archive --dry-run refuses a missing given file', () => {
+  withAxisDir({}, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', 'missing.md']);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive --dry-run on a DONE brief reports brief then plan', () => {
+  const briefName = '01-2026-12-19-demo-brief.md';
+  const planName = '02-2026-12-19-demo-plan.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', briefName]);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    assert.equal(lines.length, 2, result.stdout);
+    assert.ok(lines[0].startsWith('axis: would archive ') && lines[0].endsWith(path.join('archive', briefName)), result.stdout);
+    assert.ok(lines[1].startsWith('axis: would archive ') && lines[1].endsWith(path.join('archive', planName)), result.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs archive rolls back moved files when a later rename fails', async () => {
+  if (process.platform !== 'win32') return;
+  const planName = 'plan.md';
+  const briefName = 'b.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  let child;
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, planName), plan, 'utf8');
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    const lockPath = path.join(dir, 'lock.ps1');
+    fs.writeFileSync(lockPath, [
+      'param([string]$Target, [string]$Ready)',
+      "$s = [System.IO.FileStream]::new($Target, 'Open', 'Read', 'Read')",
+      "Set-Content -Path $Ready -Value 'ready'",
+      'Start-Sleep -Seconds 60',
+      '$s.Close()',
+    ].join('\n'), 'utf8');
+    const ready = path.join(dir, 'ready.txt');
+    child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', lockPath, path.join(dir, briefName), ready], { stdio: 'ignore' });
+    for (let i = 0; i < 300 && !fs.existsSync(ready); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(fs.existsSync(ready), 'helper did not signal ready in time');
+    const result = spawnSync(process.execPath, [scriptPath, 'archive', planName], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('archive failed'), result.stderr);
+    assert.ok(result.stderr.includes('rolled back 1 file(s)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), []);
+  } finally {
+    if (child) {
+      child.kill();
+      await new Promise((r) => { if (child.exitCode !== null) r(); else child.once('exit', r); });
+    }
+    let removed = false;
+    for (let i = 0; i < 5 && !removed; i++) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+        removed = !fs.existsSync(dir);
+      } catch {}
+      if (!removed && i < 4) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(removed || !fs.existsSync(dir), `temp dir still present: ${dir}`);
+  }
+});
+test('axis.mjs archive rolls back nothing when archive cannot be created', () => {
+  const planName = 'plan.md';
+  const briefName = 'b.md';
+  const brief = archiveBrief([planName]);
+  const plan = archivePlan(briefName);
+  withAxisDir({ archive: 'not a directory\n', [planName]: plan, [briefName]: brief }, (dir, axis) => {
+    const result = axis(['archive', planName]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('archive failed'), result.stderr);
+    assert.ok(result.stderr.includes('rolled back 0 file(s)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+  });
+});
+test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent marker only', () => {
+  const lf = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n**Brief:** b.md\n',
+  });
+  assert.equal(lf.result.status, 0, lf.result.stderr);
+  assert.equal(lf.files['plan.md'], '**Status:** READY\n**Brief:** b.md\n');
+
+  const crlf = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n**Brief:** b.md\r\n',
+  });
+  assert.equal(crlf.result.status, 0, crlf.result.stderr);
+  assert.equal(crlf.files['plan.md'], '**Status:** READY\r\n**Brief:** b.md\r\n');
+
+  const noEof = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY   \t',
+  });
+  assert.equal(noEof.result.status, 0, noEof.result.stderr);
+  assert.equal(noEof.files['plan.md'], '**Status:** READY');
+
+  const markerless = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n\n**Implementation started from:** READY\n**Brief:** b.md\n',
+  });
+  assert.equal(markerless.result.status, 0, markerless.result.stderr);
+  assert.equal(markerless.files['plan.md'], '**Status:** READY\n\n**Implementation started from:** READY\n**Brief:** b.md\n');
+
+  const dup = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(dup.result.status, 0, dup.result.stderr);
+  assert.equal(dup.files['plan.md'], '**Status:** READY\n');
+
+  const crOnly = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\r**Implementation started from:** READY\r**Brief:** b.md\r',
+  });
+  assert.equal(crOnly.result.status, 0, crOnly.result.stderr);
+  assert.equal(crOnly.files['plan.md'], '**Status:** READY\r**Brief:** b.md\r');
+
+  const lsSep = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\u2028**Implementation started from:** READY\u2028**Brief:** b.md\n',
+  });
+  assert.equal(lsSep.result.status, 0, lsSep.result.stderr);
+  assert.equal(lsSep.files['plan.md'], '**Status:** READY\u2028**Brief:** b.md\n');
+
+  const bogus = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker', '--bogus'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(bogus.result.status, 2);
+  assert.ok(bogus.result.stderr.includes('usage:'), bogus.result.stderr);
+  assert.equal(bogus.files['plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+
+  const both = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready', '--clear-marker'], {
+    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  });
+  assert.equal(both.result.status, 2);
+  assert.ok(both.result.stderr.includes('usage:'), both.result.stderr);
+  assert.equal(both.files['plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+
+  for (const [from, to] of [['READY', 'IN_PROGRESS'], ['IN_PROGRESS', 'IN_PROGRESS'], ['READY', 'READY'], ['IN_PROGRESS', 'READY_FOR_REVIEW']]) {
+    const content = `**Status:** ${from}\n`;
+    const bad = runAxis(['set-status', 'plan.md', to, '--clear-marker'], { 'plan.md': content });
+    assert.equal(bad.result.status, 2, `${from} -> ${to}`);
+    assert.ok(bad.result.stderr.includes('requires IN_PROGRESS -> READY'), bad.result.stderr);
+    assert.equal(bad.files['plan.md'], content);
+  }
+
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('`Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`'));
+  assert.ok(code.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`'));
+  assert.ok(code.includes('set-status <plan path> READY --clear-marker'));
+});
+test('axis.mjs archive unwraps single matching backtick pair while keeping guards', () => {
+  withAxisDir({
+    'b.md': '**Status:** DONE\n**Plan:** `p.md`\n',
+    'p.md': '**Status:** DONE\n**Brief:** `b.md`\n',
+  }, (dir, axis) => {
+    const dry = axis(['archive', '--dry-run', 'p.md']);
+    assert.equal(dry.status, 0, dry.stderr);
+    const res = axis(['archive', 'p.md']);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'b.md')));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'p.md')));
+  });
+
+  withAxisDir({
+    'b.md': '**Status:** DONE\n**Plan:** `p.md`\n',
+    'p.md': '**Status:** DONE\n**Brief:** `b.md`\n',
+  }, (dir, axis) => {
+    const res = axis(['archive', 'b.md']);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'b.md')));
+    assert.ok(fs.existsSync(path.join(dir, 'archive', 'p.md')));
+  });
+
+  const doubleBt = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** p.md\n',
+    'p.md': '**Status:** DONE\n**Brief:** ``b.md``\n',
+  });
+  assert.equal(doubleBt.result.status, 1);
+  assert.ok(doubleBt.result.stderr.includes('file not found:'), doubleBt.result.stderr);
+
+  const emptyBt = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** p.md\n',
+    'p.md': '**Status:** DONE\n**Brief:** ``\n',
+  });
+  assert.equal(emptyBt.result.status, 1);
+  assert.ok(emptyBt.result.stderr.includes('file not found:'), emptyBt.result.stderr);
+
+  const traversal = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** p.md\n**Plan:** `../evil.md`\n',
+    'p.md': '**Status:** DONE\n**Brief:** `b.md`\n',
+  });
+  assert.equal(traversal.result.status, 2);
+  assert.ok(traversal.result.stderr.includes('link must be a plain filename: ../evil.md'), traversal.result.stderr);
+
+  const unmatched = runAxis(['archive', 'p.md'], {
+    'b.md': '**Status:** DONE\n**Plan:** `p.md\n',
+    'p.md': '**Status:** DONE\n**Brief:** b.md\n',
+  });
+  assert.equal(unmatched.result.status, 2);
+  assert.ok(unmatched.result.stderr.includes('does not list plan p.md'), unmatched.result.stderr);
+});
+test('axis.mjs accepts flexible whitespace and single backticks on Status line', () => {
+  const { result: st, files: stFiles } = runAxis(['status', '.'], {
+    'a.md': '**Status:**  READY\n',
+    'b.md': '**Status:**\tDRAFT\n',
+    'c.md': '**Status:** `READY`\n',
+  });
+  assert.equal(st.status, 0, st.stderr);
+  assert.equal(st.stdout.trim(), 'a.md: READY\nb.md: DRAFT\nc.md: READY');
+  assert.equal(stFiles['c.md'], '**Status:** `READY`\n');
+
+  for (const line of ['**Status:**  READY\n', '**Status:**\tREADY\n', '**Status:** `READY`\n']) {
+    const { result, files } = runAxis(['set-status', 'p.md', 'IN_PROGRESS', '--marker-ready'], { 'p.md': line });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(files['p.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+  }
+
+  const { result: bad } = runAxis(['set-status', 'p.md', 'IN_PROGRESS'], { 'p.md': '**Status:** `READY\n' });
+  assert.equal(bad.status, 2);
+  assert.ok(bad.stderr.includes('illegal transition `READY -> IN_PROGRESS'));
+
+  const { result: arch } = runAxis(['archive', '--dry-run', 'b.md'], {
+    'b.md': '**Status:**  `DONE`\n**Plan:** p.md\n',
+    'p.md': '**Status:**\t`DONE`\n**Brief:** b.md\n',
+  });
+  assert.equal(arch.status, 0, arch.stderr);
+  assert.ok(arch.stdout.includes('would archive b.md'));
+  assert.ok(arch.stdout.includes('would archive p.md'));
+});
+test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> LOCKED -> READY_FOR_REVIEW -> DONE', () => {
+  withAxisDir({ 's-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {
+    const r1 = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
+    assert.equal(r1.status, 0, r1.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
+    const rLock = axis(['set-status', 's-brief.md', 'LOCKED']);
+    assert.equal(rLock.status, 0, rLock.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** LOCKED'));
+    const rAgain = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
+    assert.equal(rAgain.status, 0, rAgain.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
+    const r2 = axis(['set-status', 's-brief.md', 'DONE']);
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** DONE'));
+  });
+});
