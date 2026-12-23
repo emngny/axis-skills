@@ -97,6 +97,10 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - A non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
 9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.
    - Show the complete diff for every target — create `<axis_root>/AGENTS.md` if missing, or update its AXIS block; when a child repository is selected, also workspace-root `AGENTS.md` if missing or its block needs updating.
+   - Host pointers (same approval): beside each AGENTS.md target above (including the workspace-root target when a child repository is selected),
+     if `CLAUDE.md` already exists there and has no line equal to `@AGENTS.md`, include in the shown diff one appended final line `@AGENTS.md` (insert a newline first when the file does not end with one);
+     if `GEMINI.md` already exists there and does not already contain the exact pointer sentence, include one appended final line `Read and follow the instructions in AGENTS.md in this directory.` (insert a newline first when the file does not end with one).
+   - Pointer files that do not exist are not created; denied/unanswered approval leaves pointer files byte-unchanged and step 10 reports each pointer target SKIPPED.
    - Then ask via the native question tool: `Approve AGENTS.md writes (Recommended)`, `Skip AGENTS.md writes`.
    - If approved, apply exactly as shown:
      - Replace only the content between valid AXIS markers.

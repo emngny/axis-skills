@@ -71,6 +71,9 @@ Implement the selected plan exactly as specified, including unit tests and any p
 ## Workflow
 1. **Gate Check:** Apply `Locate AXIS` + `Artifact Identity`. Read exact linked brief, selected plan paths, `<axis_root>/.axis/context.md`.
    - New implementation: resolve every `**Depends-On:** <filename>` in plan header to sibling plan in `<work_dir>`.
+   - Depends-On sibling missing from `<work_dir>` root or its `**Status:**` line unreadable -> stop, report the prerequisite filename and reason, edit nothing; plan stays READY; direct the user to `/ax-resolve` to repair the plan.
+   - Depends-On cycle: walk every prerequisite edge depth-first from the selected plan, tracking the current chain;
+     a repeated filename (a plan depending on itself repeats immediately) -> stop, report the cycle chain by filename, edit nothing; plan stays READY; direct the user to `/ax-resolve`. Cycle detection runs only after every visited sibling resolved (missing-first rule).
    - Prerequisite `**Status:**` not `DONE` -> stop, report prerequisite filename/status, edit nothing; plan stays READY.
    - All prerequisites DONE -> verify `**Status:** READY`, then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS --marker-ready` before any implementation edit.
    - Before any implementation edit, run every Verification command; record as first bullet under plan `## Verification` (before `- **Commands:**`): `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.

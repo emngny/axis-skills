@@ -959,7 +959,23 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.includes('<brief-topic>-<subtopic>-plan.md'), 'ax-plan: sub-plan naming missing');
   assert.ok(plan.includes('Split as proposed (Recommended)'), 'ax-plan: split proposal missing');
   assert.ok(code.includes('NEVER start a sub-plan whose `**Depends-On:**` prerequisite is not DONE'), 'ax-code: Depends-On gate missing');
+  assert.ok(code.includes('Depends-On sibling missing from `<work_dir>` root or its `**Status:**` line unreadable'), 'ax-code: Depends-On missing/unreadable gate missing');
+  assert.ok(code.includes('a repeated filename (a plan depending on itself repeats immediately) -> stop, report the cycle chain by filename'), 'ax-code: Depends-On cycle gate missing');
   assert.ok(review.includes('if every `**Plan:**` line resolves in `<work_dir>` to a plan with `**Status:** DONE`'), 'ax-review: brief DONE rollup missing');
+});
+
+test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('Host pointers (same approval)'), 'ax-init: host pointers under same approval missing');
+  assert.ok(init.includes('`@AGENTS.md`'), 'ax-init: CLAUDE.md pointer line missing');
+  assert.ok(init.includes('Read and follow the instructions in AGENTS.md in this directory.'), 'ax-init: GEMINI.md pointer sentence missing');
+  assert.ok(init.includes('Pointer files that do not exist are not created'), 'ax-init: absent pointer files rule missing');
+  assert.ok(init.includes('leaves pointer files byte-unchanged'), 'ax-init: denied approval pointer untouched rule missing');
+  assert.ok(init.includes('has no line equal to `@AGENTS.md`'), 'ax-init: idempotence CLAUDE.md check missing');
+  assert.ok(init.includes('include in the shown diff one appended final line `@AGENTS.md`'), 'ax-init: CLAUDE.md append instruction missing');
+  assert.ok(init.includes('including the workspace-root target when a child repository is selected'), 'ax-init: workspace-root pointer target missing');
+  assert.ok(init.includes('insert a newline first when the file does not end with one'), 'ax-init: pointer newline guard missing');
+  assert.ok(init.indexOf('Host pointers (same approval)') < init.indexOf('Approve AGENTS.md writes (Recommended)'), 'ax-init: pointer diff must precede approval ask');
 });
 
 test('Locate AXIS blocks document filename-only links without legacy recovery', () => {
