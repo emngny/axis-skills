@@ -94,7 +94,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 4. **Escalate Trade-offs Only:** For gaps requiring product/architecture decisions, ask at most 3 critical decision questions per round via the native question tool.
    - Repeat rounds while critical decisions remain; patch each answered decision into the selected plan without assumptions.
    - If the user stops or leaves questions unanswered, preserve answered decisions and add an explicit list of unresolved critical issues to that plan.
-   - Retain, or set DRAFT via `set-status` on the selected plan, then STOP.
+   - Set DRAFT via `set-status` on the selected plan (same-status no-op when already DRAFT), then STOP.
 5. **Lock & Handoff:** Proceed only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains.
    - Before setting `READY`, verify the linked brief link:
      - Brief `**Status:**` is `LOCKED` and this plan's filename is absent from its `**Plan:**` lines -> repair the brief in place: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under `**Status:**` alongside existing lines.

@@ -557,6 +557,20 @@ test('EN/TR guides have identical tag sequences', () => {
     }
   }
   assert.deepEqual(guideSectionParagraphCounts(tr), guideSectionParagraphCounts(en), 'guide section paragraph counts differ');
+  assert.ok(en.includes('>Auto &amp; Manual Invocation</h3>'), 'EN guide: Auto & Manual Invocation heading missing');
+  assert.ok(tr.includes('>Otomatik &amp; Manuel Çağrı</h3>'), 'TR guide: Otomatik & Manuel Çağrı heading missing');
+  assert.ok(en.includes('>Context Reset</h3>'), 'EN guide: Context Reset heading missing');
+  assert.ok(tr.includes('>Bağlam Sıfırlama (Context Reset)</h3>'), 'TR guide: Bağlam Sıfırlama heading missing');
+  assert.ok(en.includes('>Subagent Delegation</h3>'), 'EN guide: Subagent Delegation heading missing');
+  assert.ok(tr.includes('>Subagent Delegasyonu</h3>'), 'TR guide: Subagent Delegasyonu heading missing');
+  assert.ok(en.includes('>Fast Multiple-Choice Flow</h3>'), 'EN guide: Fast Multiple-Choice Flow heading missing');
+  assert.ok(tr.includes('>Hızlı Çoktan Seçmeli Akış</h3>'), 'TR guide: Hızlı Çoktan Seçmeli Akış heading missing');
+  assert.ok(en.includes('None of the six skills carry <code>disable-model-invocation: true</code>'), 'EN guide: six-skills claim missing');
+  assert.ok(tr.includes('hiçbirinde <code>disable-model-invocation: true</code>'), 'TR guide: six-skills claim missing');
+  assert.ok(en.includes('<div class="role">Audit & READY</div>'), 'EN guide: Audit & READY role missing');
+  assert.ok(en.includes('>Zero-Context Plan</div>'), 'EN guide: Zero-Context Plan role missing');
+  assert.ok(tr.includes('<div class="role">Denetim & READY</div>'), 'TR guide: Denetim & READY role missing');
+  assert.ok(tr.includes('>Zero-Context Plan</div>'), 'TR guide: Zero-Context Plan role missing');
 });
 
 test('guides carry exact update commands', () => {
