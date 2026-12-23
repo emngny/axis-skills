@@ -34,7 +34,8 @@ Perform a high-signal code review of current changes against the selected plan a
 - Selecting non-reviewable plan -> same mapping, stop, no review, except an explicitly selected READY plan, which enters inspection mode below.
 - Inspection mode (explicit READY plan only): audit the diff and linked brief as usual, but change no status, set no DONE, and run no archive or fix-loop step.
 - Zero reviewable plans or eligible READY_FOR_REVIEW S briefs and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
-- Explicit READY_FOR_REVIEW S brief with Implementation Steps reviewable; explicit LOCKED S brief -> stop, route to `/ax-code`; invalid selection -> stop, report exact path.
+- Explicit READY_FOR_REVIEW S brief with Implementation Steps reviewable; explicit LOCKED S brief -> stop, route to `/ax-code`;
+  explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
 - Selected plan path used for all scope/handoff; linked brief read in full for step 4 Acceptance Criteria audit (plan primary scope).
 - Never rename/delete artifacts.
 

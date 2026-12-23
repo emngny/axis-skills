@@ -28,13 +28,15 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
   - Request only a concise summary of stack, manifests, directories, and relevant constraints.
 
 ## Workflow
-1. **Scan Workspace:** Treat the current directory as workspace root. Detect a root Git repository and each immediate child Git repository (`.git` file or directory). Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).
+1. **Scan Workspace:** Treat the current directory as the provisional workspace root. Detect a root Git repository and each immediate child Git repository (`.git` file or directory). Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).
 2. **Select AXIS Location:** Before any other check, collect strict-ancestor `.axis/context.md` matches only: parent folders upward to the filesystem root (current folder excluded).
    - If one or more strict-ancestor matches exist, stop before creating anything, list every exact path, and ask via the native question tool: `Reuse existing AXIS (Recommended)`, `Create separate AXIS here`, `Stop here`.
    - On `Reuse existing AXIS (Recommended)`, report the existing path, stop init, and create nothing.
    - On `Create separate AXIS here`, continue the existing step 2 flow below unmodified; never move or merge.
    - On `Stop here`, stop init and create nothing.
    - If no strict-ancestor match exists, continue the existing step 2 flow below unmodified.
+   - If no strict-ancestor .axis/context.md match exists, the current folder is inside a Git work tree, and git rev-parse --show-toplevel resolves to a different folder,
+     ask via the native question tool: repo root (Recommended) / current folder; the chosen folder becomes the workspace root for every step after this one, and the step 1 detection is re-run at the chosen root before step 3.
    - Existing check: check the workspace root and each immediate child Git repository for existing `.axis/context.md`.
    - If exactly one exists, reuse it.
    - If multiple exist, ask via the native question tool with one option per exact context path, mark the workspace-root path `(Recommended)` when present (otherwise the first listed path), and wait for selection.
@@ -43,10 +45,10 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - Ask once via the native question tool: *"Where should AXIS live for this workspace?"*
      - If the workspace root is a Git repository, options are `Workspace root (Recommended)` and one option for each direct child Git repository.
      - If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
-       - Options: that child, one option for each remaining direct child Git repository, and `Workspace root (outside version control — .axis/ and docs/adr/ stay unversioned from this folder)`.
+       - Options: that child, one option for each remaining direct child Git repository, and `Workspace root (no Git repository at this level — .axis/ and docs/adr/ stay unversioned from this folder only when no ancestor Git work tree contains it)`.
      - Wait for explicit selection; do not offer arbitrary paths or combine repositories.
    - If there are no direct child Git repositories, keep the single-repository default: use the workspace root.
-   - If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
+   - If the chosen workspace root is inside no Git work tree (git rev-parse --show-toplevel fails there), state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
    - For every choice, wait for explicit user selection. Never move or merge existing files.
 3. **Validate AGENTS Markers Before Writing:** Identify all AGENTS targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
    - Read every existing target; a missing file is also valid.
@@ -95,7 +97,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
        probe still ignored (exit 0) -> report the exact check-ignore commands/exits, offer to revert the `.gitignore` write, never claim tracked.
        any other probe exit, or the single-level sibling not ignored (exit 1) -> report the exact check-ignore commands/exits, do not claim tracked.
    - In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository.
-   - A non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
+   - A `<axis_root>` inside no Git work tree leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
 9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.
    - Show the complete diff for every target — create `<axis_root>/AGENTS.md` if missing, or update its AXIS block; when a child repository is selected, also workspace-root `AGENTS.md` if missing or its block needs updating.
    - Host pointers (same approval): beside each AGENTS.md target above (including the workspace-root target when a child repository is selected),

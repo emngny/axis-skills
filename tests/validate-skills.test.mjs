@@ -2406,3 +2406,23 @@ test('guides describe READY inspection path in EN and TR', () => {
   assert.ok(tr.includes('Denetim + Onaylı Düzeltmeler'), 'TR guide: review badge not renamed');
   assert.ok(!tr.includes('Salt Denetim'), 'TR guide: stale review badge remains');
 });
+
+test('ax-review missing-steps route, ax-init subdirectory root ask, and README bullet pins', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+
+  assert.ok(review.includes('explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.'), 'ax-review: missing-steps -> /ax-grill branch pin missing');
+
+  assert.ok(init.includes('If no strict-ancestor .axis/context.md match exists, the current folder is inside a Git work tree, and git rev-parse --show-toplevel resolves to a different folder'), 'ax-init: root ask condition pin missing');
+  assert.ok(init.includes('repo root (Recommended)'), 'ax-init: repo root option pin missing');
+  assert.ok(init.includes('repo root (Recommended) / current folder'), 'ax-init: root ask options pin missing');
+
+  assert.ok(init.includes('inside no Git work tree (git rev-parse --show-toplevel fails there)'), 'ax-init: step 2 unversioned condition pin missing');
+  assert.ok(init.includes('A `<axis_root>` inside no Git work tree'), 'ax-init: step 8 unversioned condition pin missing');
+  assert.ok(init.includes('only when no ancestor Git work tree contains it'), 'ax-init: multi-repo root option unversioned gate pin missing');
+  assert.ok(!init.includes('If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned'), 'ax-init: stale unversioned sentence remains');
+  assert.ok(init.includes('If the workspace root is not a Git repository, the first direct child Git repository'), 'ax-init: line ~45 detection condition must stay intact');
+
+  assert.ok(readme.includes('- **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).'), 'README: multi-repo bullet pin missing');
+});
