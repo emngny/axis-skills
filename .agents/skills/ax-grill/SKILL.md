@@ -63,7 +63,8 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - Ask the whole frontier in one round, with no per-round question limit.
    - A question whose answer depends on another open question belongs to a later round, never the current one.
    - Confirmed S: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 with Implementation Steps; do not run the full zero-open-points loop.
-   - Confirmed S exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally.
+   - Confirmed S without an approved S exception exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally;
+     an exception-approved S never re-stops here (triage approval already made S valid despite the numbers).
    - Confirmed M: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 (or continue to open points if the user asks).
    - M exceeds M bounds (3-5 files or <=8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
@@ -90,7 +91,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - When resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line.
    - When resuming, preserve the `**Plan:**` line exactly when present, omit it otherwise.
    - A brief is LOCKED until `/ax-plan` writes its plan.
-   - Record `**Size:** S` for confirmed S, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
+   - Record `**Size:** S (approved exception)` when the user approved an S exception at triage, `**Size:** S` for confirmed S without an exception, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
@@ -101,7 +102,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
 **Status:** LOCKED
-**Size:** <S|M|L — S when S path confirmed, M when M path confirmed, otherwise L>
+**Size:** <S|M|L — S when S path confirmed (append " (approved exception)" when the user approved an S exception), M when M path confirmed, otherwise L>
 **Plan:** <plan filename — include only when resuming a brief that already has one; omit otherwise> — one such line per sub-plan when the brief has multiple plans
 ## Goal
 <1-2 sentences>

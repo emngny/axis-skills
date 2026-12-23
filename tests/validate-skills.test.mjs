@@ -398,7 +398,7 @@ test('ax-grill triages S work and word caps are gone', () => {
   assert.ok(grill.includes('M path (Recommended)'), 'ax-grill: M triage missing');
   assert.ok(grill.includes('**Size:**'), 'ax-grill: Size field missing');
   assert.ok(plan.includes('**Size:**'), 'ax-plan: Size field missing');
-  const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M'));
+  const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M') && line.includes('without asking'));
   assert.ok(mLoad && mLoad.includes('without asking'), 'ax-plan: M auto-load condition missing');
   assert.ok(resolve.includes('Continue with ax-code in this chat (Recommended)'), 'ax-resolve: M option missing');
   assert.ok(code.includes('M criteria exceeded'), 'ax-code: M exceed bullet missing');
@@ -2038,15 +2038,26 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
 });
 
 test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside plans', () => {
-  const filterPhrase = 'Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines)';
+  const filterPhrase = 'Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)';
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.includes(filterPhrase), 'ax-code: eligible LOCKED S-brief filter missing');
   assert.ok(code.includes('same candidate pool as READY plans'), 'ax-code: combined pool wording missing');
   assert.ok(code.includes('Zero READY plans or eligible LOCKED S briefs'), 'ax-code: zero-candidate wording missing');
   assert.ok(code.includes('S brief selected (explicitly or auto-discovered eligible LOCKED S brief) -> proceed to S execution below.'), 'ax-code: Hard Gate S-brief wording missing');
   assert.ok(code.includes('S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.'), 'ax-code: explicit-selection sentence must stay intact');
+  assert.ok(code.includes('brief without `(approved exception)`'), 'ax-code: S-boundary stop marker exclusion missing');
+  assert.ok(code.includes('skip the S-boundary stop'), 'ax-code: approved-exception bypass missing');
+  assert.ok(code.includes('then load `/ax-plan` for the same brief'), 'ax-code: full-flow route to /ax-plan missing');
+  assert.ok(code.includes('otherwise **Size:** L'), 'ax-code: full-flow L size fallback missing');
+  assert.ok(code.includes('keep **Status:** LOCKED'), 'ax-code: full-flow LOCKED status preservation missing');
 
-  const reviewFilterPhrase = 'Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines)';
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('**Size:** S (approved exception)'), 'ax-grill: Record rule approved-exception marker missing');
+  assert.ok(grill.includes('append " (approved exception)"'), 'ax-grill: Output Template Size descriptor missing');
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.ok(plan.includes('strip the marker before the copy check'), 'ax-plan: approved-exception Size strip missing');
+
+  const reviewFilterPhrase = 'Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)';
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes(reviewFilterPhrase), 'ax-review: eligible READY_FOR_REVIEW S-brief filter missing');
   assert.ok(review.includes('same candidate pool as READY_FOR_REVIEW plans'), 'ax-review: combined pool wording missing');

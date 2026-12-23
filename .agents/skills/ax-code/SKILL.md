@@ -26,7 +26,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
 - Offered only when linked brief `**Status:** PLANNED`, one `**Plan:**` line resolves filename-only to plan identity, and plan `**Status:** READY`; `IN_PROGRESS` offered only when explicitly selected to resume; `READY_FOR_REVIEW`/`DONE` never offered.
-- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY plans.
+- Also enumerate eligible `LOCKED` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** LOCKED`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY plans.
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
@@ -84,7 +84,9 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - S completion: after all verification commands pass, run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
    - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
      - If the exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.
-   - S criteria exceeded mid-flight -> stop, ask full-flow vs abort via question tool.
+   - S criteria exceeded mid-flight (brief without `(approved exception)`) -> stop, ask full-flow vs abort via question tool;
+     on full-flow, before loading `/ax-plan`, rewrite the brief Size line (drop the marker, write **Size:** M when within M bounds 3-5 files / <=8 steps, otherwise **Size:** L; keep **Status:** LOCKED), then load `/ax-plan` for the same brief.
+   - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.

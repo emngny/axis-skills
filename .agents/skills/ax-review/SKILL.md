@@ -25,7 +25,8 @@ Perform a high-signal code review of current changes against the selected plan a
 - Resolve selected plan only when explicitly selected for this job and inside resolved `<work_dir>`.
 - Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`); offer only `**Status:** READY_FOR_REVIEW` (`READY`/`IN_PROGRESS`/`DONE` skipped unless explicitly selected).
-- Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S`, `## Implementation Steps`, zero `**Plan:**` lines) in the same candidate pool as READY_FOR_REVIEW plans.
+- Also enumerate eligible `READY_FOR_REVIEW` S briefs (`01-YYYY-MM-DD-<topic>-brief.md` in `<work_dir>` root, `archive/` excluded, `**Status:** READY_FOR_REVIEW`, `**Size:** S` or `**Size:** S (approved exception)`, `## Implementation Steps`, zero `**Plan:**` lines)
+  in the same candidate pool as READY_FOR_REVIEW plans.
 - Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
 - Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
 - Question canceled -> stop: no candidate, not absent, modify no files.
