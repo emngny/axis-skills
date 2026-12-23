@@ -30,8 +30,9 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
 - Destination check:
   - Check the exact destination before writing.
   - If it exists, ask with the native question tool whether to resume that exact brief or start a distinct topic/identity; recommend starting a distinct job.
+  - If the existing brief's `**Status:**` is DONE -> do not offer resume; say DONE briefs are terminal and continue with the distinct-topic path below.
   - If resuming, preserve and continue its content rather than resetting it.
-  - When resuming, preserve the brief's existing `**Status:**` and `**Plan:**` metadata; never downgrade `PLANNED` to `LOCKED`.
+  - When resuming, preserve the brief's existing `**Status:**` and `**Plan:**` metadata; never downgrade `PLANNED` to `LOCKED`. (DONE never reaches resume per the rule above.)
   - Never overwrite another task or rename existing artifacts.
   - When starting distinct identity, get a distinct title/topic and recompute the destination; repeat the existence check before writing.
 

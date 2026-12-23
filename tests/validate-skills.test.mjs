@@ -688,6 +688,21 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(!init.includes('<child-path>/.axis/work'), 'ax-init: stale child-path Work Dir remains');
   assert.ok(!init.includes('relative paths from workspace root'), 'ax-init: stale workspace-root relative resolution remains');
   assert.ok(!init.includes('For a new single-repository root setup, record `.axis/work`.'), 'ax-init: redundant root-only Work Dir bullet remains');
+  assert.ok(init.includes('git -C <axis_root> check-ignore -q -- <work_dir>'), 'ax-init: ignored work-dir check missing');
+  assert.ok(init.includes('Leave work dir ignored (Recommended)'), 'ax-init: leave ignored option missing');
+  assert.ok(init.includes('Add gitignore exception so work is tracked'), 'ax-init: gitignore exception option missing');
+  assert.ok(init.includes('Approve .gitignore write (Recommended)'), 'ax-init: gitignore write approval option missing');
+});
+
+test('ax-grill destination check rejects DONE resume', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('do not offer resume; say DONE briefs are terminal'), 'ax-grill: DONE resume rejection missing');
+  assert.ok(grill.includes('never downgrade `PLANNED` to `LOCKED`'), 'ax-grill: preserve-status metadata pin missing');
+});
+
+test('ADR 0018 records ask-before-excluding archive behavior', () => {
+  const adr = fs.readFileSync(path.join(ROOT, 'docs', 'adr', '0018-commit-archived-artifacts-when-tracked.md'), 'utf8');
+  assert.ok(adr.includes('asks the user before commit whether tracked old paths are committed as deletions'), 'ADR 0018: ask-before-excluding clause missing');
 });
 
 test('ax-review gates archive on brief DONE rollup', () => {
@@ -2076,8 +2091,9 @@ test('ax-review commit step includes tracked archived artifacts and non-ignored 
   assert.ok(review.includes('Archived artifacts (plan, linked brief, listed sibling plans, or S brief) checked in `<axis_root>` repo'), 'ax-review: archived artifact check missing');
   assert.ok(review.includes('git -C <repo> ls-files --error-unmatch -- <old-path>'), 'ax-review: tracked old-path check missing');
   assert.ok(review.includes('git -C <repo> check-ignore -q -- <archive-path>'), 'ax-review: ignored archive-path check missing');
-  assert.ok(review.includes('ignored -> skip `<archive-path>` and note it in the report'), 'ax-review: ignored archive-path report note missing');
-  assert.ok(review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion when archive ignored missing');
+  assert.ok(review.includes('Include tracked deletions, skip archive destination (Recommended)'), 'ax-review: ask-before-excluding option missing');
+  assert.ok(review.includes('ask once per commit run via native question tool before commit'), 'ax-review: ignored archive-path report note missing');
+  assert.ok(!review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion when archive ignored missing');
 });
 
 test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent marker only', () => {
@@ -2377,5 +2393,5 @@ test('workflow friction improvements are documented across skills', () => {
   assert.ok(grill.includes('Confirmed M: interrogate critical ambiguity only'), 'ax-grill: M shortcut missing');
   assert.ok(grill.includes('Skip (Recommended)'), 'ax-grill: glossary Skip (Recommended) missing');
   assert.ok(code.includes('scoped/targeted baseline command'), 'ax-code: scoped baseline option missing');
-  assert.ok(review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion missing');
+  assert.ok(!review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion missing');
 });

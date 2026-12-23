@@ -86,6 +86,13 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from `<axis_root>`.
    - If absent, use `<axis_root>/.axis/work`.
    - Create the resolved directory.
+   - If `<axis_root>` is inside a Git repository: run `git -C <axis_root> check-ignore -q -- <work_dir>` (exit 0 = ignored, exit 1 = not ignored; any other exit -> report the exact command and exit, then continue without asking).
+     - Ignored -> say plainly that briefs/plans under `<work_dir>` stay uncommitted in this repository until tracked or shared by other means, then ask via the native question tool: `Leave work dir ignored (Recommended)`, `Add gitignore exception so work is tracked`.
+     - Exception chosen -> show the exact proposed `.gitignore` diff first: replace the blanket pattern ignoring the parent chain with negations re-including only the `<work_dir>` subtree (default `.axis/work`: `/.axis/*`, `!.axis/`, `!.axis/work/`, `!.axis/work/**`);
+       add `!/<dir>/` parent re-inclusion plus one negation per intermediate directory for deeper work dirs (allowlist-style repos exclude the parent entry itself), then ask `Approve .gitignore write (Recommended)`, `Skip .gitignore write`.
+     - Approved -> write exactly as shown; then verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1 (work subtree not ignored);
+       single-level default case: a non-work sibling under the same parent (`.axis/context.md`) stays ignored (exit 0); deeper work dirs: report each intermediate negation added instead of a sibling claim; denied/unanswered -> write nothing, continue setup.
+       probe still ignored (exit 0) -> report the exact check-ignore commands/exits, offer to revert the `.gitignore` write, never claim tracked.
    - In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository.
    - A non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
 9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.
