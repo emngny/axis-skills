@@ -106,6 +106,8 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - Start fresh chat & run ax-review -> tell user open new chat and run `ax-review` there, print the handoff block (bare `/ax-review` on its own line, then the reviewed plan's selected path on the next line; for S work print the selected brief path instead), then end.
    - Fix something first -> for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED` before any fix edit (brief loses review candidacy until verification passes again);
      for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
+     At round start reset Fix attempts to 0/3 — plan work records `- Fix attempts: 0/3` in plan Verification, S work reports it in chat only; the 3-attempt cap applies per round.
    - Then apply fix, re-run every verification command from step 3; all pass -> for plan work set `READY_FOR_REVIEW`, for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`, repeat handoff question from start.
-   - Loop may repeat any times with full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`, S brief is `LOCKED` (set at fix-first choice or on failure; never READY_FOR_REVIEW with unverified edits).
+   - Loop may repeat any times, with the Fix attempts counter reset to 0/3 at each round start and the 3-attempt cap applied per round;
+     full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`, S brief is `LOCKED` (set at fix-first choice or on failure; never READY_FOR_REVIEW with unverified edits).
    - Stop here -> end.

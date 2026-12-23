@@ -721,6 +721,19 @@ test('ax-review gates archive on brief DONE rollup', () => {
 test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief'), 'ax-code: S-brief chat-only verification reporting rule missing');
+  assert.ok(code.includes('reset to 0/3 at each round start'), 'ax-code: per-round fix counter reset missing');
+  assert.ok(code.includes('3-attempt cap applied per round'), 'ax-code: per-round 3-attempt cap wording missing');
+  assert.ok(code.includes('At round start reset Fix attempts to 0/3'), 'ax-code: fix-first round-start reset missing');
+  assert.ok(!code.includes('Loop may repeat any times with full status reset + re-run'), 'ax-code: unqualified repeat loop text remains');
+});
+
+test('brief template has Test Waiver section and ax-plan reads it', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('## Test Waiver'), 'ax-grill: Test Waiver section missing');
+  assert.ok(grill.includes('- <reason unit tests are waived for this brief, or "None">'), 'ax-grill: Test Waiver placeholder missing');
+  assert.ok(plan.includes('unless the selected brief\'s `## Test Waiver` section gives a reason other than `None`'), 'ax-plan: Test Waiver gate missing');
+  assert.ok(!plan.includes('unless explicitly waived in selected brief'), 'ax-plan: stale undefined waiver phrase remains');
 });
 
 test('guide tab targets match panel ids', () => {

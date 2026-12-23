@@ -120,5 +120,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - [ ] <one observable, testable condition>
 ## Implementation Steps
 - <exact target file + change step; S briefs only>
+## Test Waiver
+- <reason unit tests are waived for this brief, or "None">
 ## ADR Needed
 - <short title & 1-line trade-off, or "None">

@@ -73,7 +73,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 - NEVER add features or refactors outside selected brief scope.
 - Apply `Artifact Identity` to select brief and resolve plan destination before drafting. Missing brief requires `/ax-grill`; creating a new dated plan does not require an existing plan.
 - Every step MUST name exact file paths, exact symbol names (functions/classes/methods), and exact existing utilities to reuse.
-- Every plan MUST include a dedicated unit test file in `File Map` and explicit step in `Atomic Steps` to write unit tests (unless explicitly waived in selected brief).
+- Every plan MUST include a dedicated unit test file in `File Map` and explicit step in `Atomic Steps` to write unit tests (unless the selected brief's `## Test Waiver` section gives a reason other than `None`).
   - Exception: for new files/interfaces whose types do not yet exist, you may place `Write Unit Tests` immediately after the creation step.
 - ALWAYS ask user questions (including handoff) via host's native question tool as multiple-choice options, exactly one marked `(Recommended)`. Plain text fallback only if no such tool exists.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to subagent if host supports it; subagent returns only concise summary (file paths, symbols, findings).
