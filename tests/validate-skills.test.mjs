@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
+import { findOversizedLines, findOversizedParagraphs, scanSkills } from './lint-lines.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
@@ -210,62 +211,6 @@ function runAxis(args, files = {}) {
   });
 }
 
-function findOversizedLines(content) {
-  const lines = content.split(/\r?\n/);
-  const oversized = [];
-  let inFence = false;
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index];
-    const trimmed = line.trim();
-    if (trimmed.startsWith('```')) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-    if (trimmed.startsWith('|')) continue;
-    if (line.length > 300) oversized.push({ line: index + 1, length: line.length });
-  }
-  return oversized;
-}
-
-function findOversizedParagraphs(content) {
-  const lines = content.split(/\r?\n/);
-  const oversized = [];
-  let current = [];
-  let startLine = 0;
-  let inFence = false;
-  const flush = () => {
-    if (!current.length) return;
-    const length = current.join('\n').length;
-    if (length > 800) oversized.push({ startLine, length });
-    current = [];
-  };
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index];
-    const trimmed = line.trim();
-    if (trimmed.startsWith('```')) {
-      flush();
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('|')) {
-      flush();
-      continue;
-    }
-    if (/^\s*(-|\d+[.)])\s/.test(line)) {
-      flush();
-      current = [line];
-      startLine = index + 1;
-      continue;
-    }
-    if (!current.length) startLine = index + 1;
-    current.push(line);
-  }
-  flush();
-  return oversized;
-}
-
 test('findOversizedLines flags only long non-table non-fence lines', () => {
   const plain = ['short', 'a'.repeat(301)].join('\n');
   assert.deepEqual(findOversizedLines(plain), [{ line: 2, length: 301 }]);
@@ -280,6 +225,20 @@ test('findOversizedParagraphs flags only long non-table non-fence blocks', () =>
   assert.deepEqual(findOversizedParagraphs(listItems), []);
   const fenced = ['```', 'a'.repeat(801), '```'].join('\n');
   assert.deepEqual(findOversizedParagraphs(fenced), []);
+});
+
+test('lint-lines scanSkills flags planted long lines', () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-lint-lines-test-'));
+  try {
+    const skillDir = path.join(fixtureRoot, '.agents', 'skills', 'ax-test');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), 'short\n' + 'a'.repeat(301) + '\n');
+    assert.deepEqual(scanSkills(fixtureRoot), [
+      { file: '.agents/skills/ax-test/SKILL.md', kind: 'line', line: 2, length: 301 },
+    ]);
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
 });
 
 function guideTextElementTexts(content, tag) {
@@ -422,6 +381,7 @@ test('no forbidden identifiers', async () => {
     ...filesRecursively(path.join(ROOT, 'docs', 'adr')),
     ...filesRecursively(path.join(ROOT, 'docs', 'examples')),
     path.join(ROOT, 'tests', 'validate-skills.test.mjs'),
+    path.join(ROOT, 'tests', 'lint-lines.mjs'),
     path.join(ROOT, '.github', 'workflows', 'test.yml'),
   ];
   const texts = [];
@@ -878,42 +838,6 @@ test('guides use dated artifact names', () => {
     assert.ok(decoded.includes('01-YYYY-MM-DD-<topic>-brief.md'), `${path.basename(guide)}: dated brief pattern missing`);
     assert.ok(decoded.includes('02-YYYY-MM-DD-<topic>-plan.md'), `${path.basename(guide)}: dated plan pattern missing`);
   }
-});
-
-test('ax-plan SKILL.md has no oversized lines or paragraphs', () => {
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  assert.deepEqual(findOversizedLines(plan), []);
-  assert.deepEqual(findOversizedParagraphs(plan), []);
-});
-
-test('ax-code SKILL.md has no oversized lines or paragraphs', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.deepEqual(findOversizedLines(code), []);
-  assert.deepEqual(findOversizedParagraphs(code), []);
-});
-
-test('ax-review SKILL.md has no oversized lines or paragraphs', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.deepEqual(findOversizedLines(review), []);
-  assert.deepEqual(findOversizedParagraphs(review), []);
-});
-
-test('ax-init SKILL.md has no oversized lines or paragraphs', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
-  assert.deepEqual(findOversizedLines(init), []);
-  assert.deepEqual(findOversizedParagraphs(init), []);
-});
-
-test('ax-resolve SKILL.md has no oversized lines or paragraphs', () => {
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  assert.deepEqual(findOversizedLines(resolve), []);
-  assert.deepEqual(findOversizedParagraphs(resolve), []);
-});
-
-test('ax-grill SKILL.md has no oversized lines or paragraphs', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  assert.deepEqual(findOversizedLines(grill), []);
-  assert.deepEqual(findOversizedParagraphs(grill), []);
 });
 
 test('skill guard coverage matches skillDirectories', () => {
@@ -2463,4 +2387,8 @@ test('guides describe READY inspection path in EN and TR', () => {
   assert.ok(en.includes('select that exact plan path explicitly'), 'EN guide: explicit selection clause missing');
   assert.ok(tr.includes('plan <code>READY_FOR_REVIEW</code> olmalıdır'), 'TR guide: READY_FOR_REVIEW şartı eksik');
   assert.ok(tr.includes('tam yolunu <code>/ax-review</code> ile açıkça seçin'), 'TR guide: açık seçim clause eksik');
+  assert.ok(en.includes('Audit + Approved Fixes'), 'EN guide: review badge not renamed');
+  assert.ok(!en.includes('Read-Only Audit'), 'EN guide: stale review badge remains');
+  assert.ok(tr.includes('Denetim + Onaylı Düzeltmeler'), 'TR guide: review badge not renamed');
+  assert.ok(!tr.includes('Salt Denetim'), 'TR guide: stale review badge remains');
 });

@@ -18,6 +18,7 @@
 !/tests/
 /tests/*
 !/tests/validate-skills.test.mjs
+!/tests/lint-lines.mjs
 !/.agents/
 /.agents/*
 !/.agents/skills/
