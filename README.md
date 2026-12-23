@@ -58,7 +58,7 @@ npx skills update --source emngny/axis-skills -g
 - **Safe, atomic archiving** — after review marks every plan and brief `DONE`, `axis.mjs archive` verifies the full chain is `DONE` and checks for `archive/` collisions before moving a single file.
 - **Adversarial inline fallback** — when a host lacks subagent tools, inline audits require a devil's-advocate section with at least 2 `file:line`-referenced challenges from different categories before `READY` or `PASSED`.
 - **Multi-repo aware** — `/ax-init` detects the root repo and each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
-- **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief explicitly waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
+- **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief's `## Test Waiver` section waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
 
 ## How AXIS compares
 

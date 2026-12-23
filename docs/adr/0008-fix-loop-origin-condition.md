@@ -9,7 +9,7 @@ This bypasses ADR 0001's gate.
 
 Decision:
 
-The loop records pre-loop status/marker and restores an origin-based exit status (`READY_FOR_REVIEW` only from `READY_FOR_REVIEW` or marked `IN_PROGRESS`; `READY` and `DONE` restored verbatim).
+The loop records pre-loop status/marker and restores an origin-based exit status (`READY_FOR_REVIEW` only from `READY_FOR_REVIEW` or marked `IN_PROGRESS`; `READY` and `DONE` restored verbatim). S briefs are the exception: a failed or stopped S fix loop exits to LOCKED, and a passing re-verification restores READY_FOR_REVIEW before re-review.
 The loop never adds the `READY` marker.
 
 Consequences:

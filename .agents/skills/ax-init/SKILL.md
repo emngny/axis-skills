@@ -93,6 +93,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - Approved -> write exactly as shown; then verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1 (work subtree not ignored);
        single-level default case: a non-work sibling under the same parent (`.axis/context.md`) stays ignored (exit 0); deeper work dirs: report each intermediate negation added instead of a sibling claim; denied/unanswered -> write nothing, continue setup.
        probe still ignored (exit 0) -> report the exact check-ignore commands/exits, offer to revert the `.gitignore` write, never claim tracked.
+       any other probe exit, or the single-level sibling not ignored (exit 1) -> report the exact check-ignore commands/exits, do not claim tracked.
    - In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository.
    - A non-repository `<axis_root>` leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
 9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.

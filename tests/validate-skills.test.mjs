@@ -738,7 +738,7 @@ test('brief template has Test Waiver section and ax-plan reads it', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   assert.ok(grill.includes('## Test Waiver'), 'ax-grill: Test Waiver section missing');
   assert.ok(grill.includes('- <reason unit tests are waived for this brief, or "None">'), 'ax-grill: Test Waiver placeholder missing');
-  assert.ok(plan.includes('unless the selected brief\'s `## Test Waiver` section gives a reason other than `None`'), 'ax-plan: Test Waiver gate missing');
+  assert.ok(plan.includes('unless the selected brief\'s `## Test Waiver` section gives a reason other than the exact `None` (case-sensitive)'), 'ax-plan: Test Waiver gate missing');
   assert.ok(!plan.includes('unless explicitly waived in selected brief'), 'ax-plan: stale undefined waiver phrase remains');
 });
 
@@ -984,6 +984,7 @@ test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () =
   assert.ok(init.includes('leaves pointer files byte-unchanged'), 'ax-init: denied approval pointer untouched rule missing');
   assert.ok(init.includes('has no line equal to `@AGENTS.md`'), 'ax-init: idempotence CLAUDE.md check missing');
   assert.ok(init.includes('include in the shown diff one appended final line `@AGENTS.md`'), 'ax-init: CLAUDE.md append instruction missing');
+  assert.ok(init.includes('include in the shown diff one appended final line `@AGENTS.md` (insert a newline first when the file does not end with one)'), 'ax-init: combined CLAUDE.md newline-guard instruction missing');
   assert.ok(init.includes('including the workspace-root target when a child repository is selected'), 'ax-init: workspace-root pointer target missing');
   assert.ok(init.includes('insert a newline first when the file does not end with one'), 'ax-init: pointer newline guard missing');
   assert.ok(init.indexOf('Host pointers (same approval)') < init.indexOf('Approve AGENTS.md writes (Recommended)'), 'ax-init: pointer diff must precede approval ask');
@@ -2112,6 +2113,7 @@ test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside pla
   assert.ok(code.includes('then load `/ax-plan` for the same brief'), 'ax-code: full-flow route to /ax-plan missing');
   assert.ok(code.includes('otherwise **Size:** L'), 'ax-code: full-flow L size fallback missing');
   assert.ok(code.includes('keep **Status:** LOCKED'), 'ax-code: full-flow LOCKED status preservation missing');
+  assert.ok(code.includes('Post-pass fix-loop verification failure or stop before re-pass'), 'ax-code: post-pass failure LOCKED sub-bullet missing');
 
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   assert.ok(grill.includes('**Size:** S (approved exception)'), 'ax-grill: Record rule approved-exception marker missing');
@@ -2125,6 +2127,8 @@ test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside pla
   assert.ok(review.includes('same candidate pool as READY_FOR_REVIEW plans'), 'ax-review: combined pool wording missing');
   assert.ok(review.includes('Zero reviewable plans or eligible READY_FOR_REVIEW S briefs'), 'ax-review: zero-candidate wording missing');
   assert.ok(review.includes('explicit LOCKED S brief -> stop, route to `/ax-code`'), 'ax-review: explicit LOCKED S-brief route missing');
+  assert.ok(review.includes('and nothing explicitly selected'), 'ax-review: zero-candidate non-explicit qualifier missing');
+  assert.ok(review.indexOf('Inspection mode: skip this handoff entirely') < review.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
 });
 
 test('ax-review commit step includes tracked archived artifacts and non-ignored destinations', () => {
