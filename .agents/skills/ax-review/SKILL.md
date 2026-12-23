@@ -30,8 +30,9 @@ Perform a high-signal code review of current changes against the selected plan a
 - Preserve resolved absolute paths; auto-select one; never choose by date or mix jobs.
 - Multiple candidates -> question tool, every exact path, include `None—provide an exact path (Recommended)`.
 - Question canceled -> stop: no candidate, not absent, modify no files.
-- Zero reviewable plans or eligible READY_FOR_REVIEW S briefs, but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
-- Selecting non-reviewable plan -> same mapping, stop, no review.
+- Zero reviewable plans or eligible READY_FOR_REVIEW S briefs and nothing explicitly selected, but ≥1 plan -> print each exact resolved path + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
+- Selecting non-reviewable plan -> same mapping, stop, no review, except an explicitly selected READY plan, which enters inspection mode below.
+- Inspection mode (explicit READY plan only): audit the diff and linked brief as usual, but change no status, set no DONE, and run no archive or fix-loop step.
 - Zero reviewable plans or eligible READY_FOR_REVIEW S briefs and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
 - Explicit READY_FOR_REVIEW S brief with Implementation Steps reviewable; explicit LOCKED S brief -> stop, route to `/ax-code`; invalid selection -> stop, report exact path.
 - Selected plan path used for all scope/handoff; linked brief read in full for step 4 Acceptance Criteria audit (plan primary scope).
@@ -125,6 +126,7 @@ Perform a high-signal code review of current changes against the selected plan a
      - Then `archive <linked brief path>`; output `PASSED: Ready to ship.`
    - Scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, never `PASSED`; ask via native question tool to confirm repo scope or exact base.
 6. **Handoff:**
+   - Inspection mode: skip this handoff entirely — report findings and stop; offer no fix options and run no status command.
    - Stale context facts flagged -> ask via native question tool with exact proposed context.md diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
    - Complete review -> ask via native question tool: *"Review complete. Next step?"*
    - Offer `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`); one `(Recommended)`: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.

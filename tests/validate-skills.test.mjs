@@ -2390,8 +2390,32 @@ test('workflow friction improvements are documented across skills', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('new files/interfaces whose types do not yet exist'), 'ax-plan: test-order exception missing');
-  assert.ok(grill.includes('Confirmed M: interrogate critical ambiguity only'), 'ax-grill: M shortcut missing');
+  assert.ok(grill.includes('Confirmed M: interrogate until zero open points remain'), 'ax-grill: M zero-open-points rule missing');
+  assert.ok(grill.includes('Eliminate all ambiguity before planning'), 'ax-grill: Objective all-ambiguity rule missing');
+  assert.ok(!grill.includes('Eliminate all critical ambiguity'), 'ax-grill: stale critical-only Objective remains');
+  assert.ok(grill.includes('Confirmed S: interrogate until zero open points remain'), 'ax-grill: S zero-open-points rule missing');
+  assert.ok(grill.includes('Once zero open points remain (or the user explicitly says lock)'), 'ax-grill: Lock Brief zero-open-points trigger missing');
+  assert.ok(!grill.includes('interrogate critical ambiguity only'), 'ax-grill: stale critical-only shortcut remains');
   assert.ok(grill.includes('Skip (Recommended)'), 'ax-grill: glossary Skip (Recommended) missing');
   assert.ok(code.includes('scoped/targeted baseline command'), 'ax-code: scoped baseline option missing');
   assert.ok(!review.includes('remove `<old-path>` from `in-scope paths`'), 'ax-review: skip old-path deletion missing');
+});
+
+test('ax-review inspection mode is explicit-READY-only', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assert.ok(review.includes('except an explicitly selected READY plan, which enters inspection mode'), 'ax-review: explicit READY inspection mode missing');
+  assert.ok(review.includes('Inspection mode: skip this handoff entirely'), 'ax-review: inspection mode commit handoff guard missing');
+  assert.ok(review.includes('offer only `**Status:** READY_FOR_REVIEW`'), 'ax-review: enumeration unchanged missing');
+  assert.ok(!review.includes('Inspection mode handoff: report findings only'), 'ax-review: stale inspection mode handoff text remains');
+});
+
+test('guides describe READY inspection path in EN and TR', () => {
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(en.includes('status-changing review the plan must be'), 'EN guide: READY inspection sentence missing');
+  assert.ok(tr.includes('Durum değiştiren bir review için plan'), 'TR guide: READY inspection sentence missing');
+  assert.ok(en.includes('<code>READY_FOR_REVIEW</code>; to inspect a <code>READY</code> plan'), 'EN guide: READY_FOR_REVIEW requirement or inspection path missing');
+  assert.ok(en.includes('select that exact plan path explicitly'), 'EN guide: explicit selection clause missing');
+  assert.ok(tr.includes('plan <code>READY_FOR_REVIEW</code> olmalıdır'), 'TR guide: READY_FOR_REVIEW şartı eksik');
+  assert.ok(tr.includes('tam yolunu <code>/ax-review</code> ile açıkça seçin'), 'TR guide: açık seçim clause eksik');
 });

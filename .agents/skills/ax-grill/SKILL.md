@@ -19,7 +19,7 @@ description: Clarify task requirements and produce a brief. Use when user asks t
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
-Eliminate all critical ambiguity before planning. Output a dated, topic-named brief under `<work_dir>`.
+Eliminate all ambiguity before planning. Output a dated, topic-named brief under `<work_dir>`.
 
 ## Artifact Identity
 - Brief identity:
@@ -63,10 +63,10 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
    - The frontier is every open decision whose prerequisites are settled.
    - Ask the whole frontier in one round, with no per-round question limit.
    - A question whose answer depends on another open question belongs to a later round, never the current one.
-   - Confirmed S: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 with Implementation Steps; do not run the full zero-open-points loop.
+   - Confirmed S: interrogate until zero open points remain, then lock via step 6 with Implementation Steps; do not lock at zero critical ambiguity alone.
    - Confirmed S without an approved S exception exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally;
      an exception-approved S never re-stops here (triage approval already made S valid despite the numbers).
-   - Confirmed M: interrogate critical ambiguity only; once zero critical ambiguity remains, lock via step 6 (or continue to open points if the user asks).
+   - Confirmed M: interrogate until zero open points remain, then lock via step 6.
    - M exceeds M bounds (3-5 files or <=8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
@@ -88,7 +88,7 @@ Eliminate all critical ambiguity before planning. Output a dated, topic-named br
       - Record the path under `ADR Needed` as `Recorded: <path>`.
       - Append one index line (path — title [keywords]) to the ## ADR Index section of <axis_root>/.axis/context.md (create the section if absent).
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
-6. **Lock Brief:** Once zero critical ambiguity remains (or user says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
+6. **Lock Brief:** Once zero open points remain (or the user explicitly says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
    - When resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line.
    - When resuming, preserve the `**Plan:**` line exactly when present, omit it otherwise.
    - A brief is LOCKED until `/ax-plan` writes its plan.
