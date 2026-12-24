@@ -97,8 +97,8 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Set DRAFT via `set-status` on the selected plan (same-status no-op when already DRAFT), then STOP.
 5. **Lock & Handoff:** Proceed only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains.
    - Before setting `READY`, verify the linked brief link:
-     - Brief `**Status:**` is `LOCKED` and this plan's filename is absent from its `**Plan:**` lines -> repair the brief in place: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under `**Status:**` alongside existing lines.
-     - Brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines -> add `**Plan:** <plan filename>` directly under `**Status:**`, then continue.
+     - Brief `**Status:**` is `LOCKED` and plan filename absent from `**Plan:**` lines -> repair brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under the `**Size:**` line beside existing `**Plan:**` lines.
+     - Brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines -> add `**Plan:** <plan filename>` directly under the `**Size:**` line alongside existing `**Plan:**` lines, then continue.
      - This plan's filename is already present among the `**Plan:**` lines -> continue without editing the brief.
      - Brief `**Status:**` is `DONE` -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the terminal brief.
      - Brief status is any other value -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch.

@@ -332,6 +332,10 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.includes('**Brief:** <selected brief filename>'), 'ax-plan: filename-only brief placeholder missing');
   assert.ok(plan.includes('**Plan:** <plan filename>'), 'ax-plan: filename-only plan placeholder missing');
   assert.ok(resolve.includes('**Plan:** <plan filename>'), 'ax-resolve: filename-only plan repair missing');
+  assert.ok(plan.includes('directly under the `**Size:**` line'), 'ax-plan: Plan line must go under Size line');
+  assert.equal(resolve.split('directly under the `**Size:**` line').length - 1, 2, 'ax-resolve: Plan line must go under Size line in both repair branches');
+  assert.ok(!plan.includes('**Plan:** <plan filename>` directly under `**Status:**`'), 'ax-plan: stale Status placement remains');
+  assert.ok(!resolve.includes('**Plan:** <plan filename>` directly under `**Status:**`'), 'ax-resolve: stale Status placement remains');
   assert.ok(!resolve.includes('legacy absolute'), 'ax-resolve: legacy absolute wording remains');
   assert.ok(plan.includes('**Depends-On:** <prerequisite plan filename'), 'ax-plan: Depends-On placeholder missing');
   assert.ok(plan.includes('<brief-topic>-<subtopic>-plan.md'), 'ax-plan: sub-plan naming missing');
