@@ -205,7 +205,8 @@ test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('Fix attempts: N/3') && code.includes('chat output'), 'ax-code: S-brief chat-only reporting missing');
   assert.ok(code.includes('0/3') && code.includes('per round'), 'ax-code: per-round fix counter reset missing');
-  assert.ok(code.includes('3-attempt cap'), 'ax-code: per-round 3-attempt cap missing');
+  assert.ok(code.includes('counter persisted as trailing'), 'ax-code: S counter persistence missing');
+  assert.ok(!code.includes('without editing the `LOCKED` S brief'), 'ax-code: stale chat-only counter rule remains');
 });
 test('brief template has Test Waiver section and ax-plan reads it', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
@@ -394,6 +395,9 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
   for (const phrase of ['refs/remotes/origin/HEAD', 'refs/heads/main', 'merge-base']) {
     assert.ok(review.includes(phrase), `ax-review: missing "${phrase}"`);
   }
+  assert.ok(review.includes('Skip scope prompt; review_scope = committed+working-tree'), 'ax-review: Commit base scope skip missing');
+  assert.ok(review.includes('Include out-of-scope files'), 'ax-review: out-of-scope include option missing');
+  assert.ok(review.includes('Leave them (Recommended)'), 'ax-review: out-of-scope leave option missing');
 });
 test('ax-grill asks frontier rounds up to the host question limit', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');

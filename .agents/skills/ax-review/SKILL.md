@@ -65,11 +65,12 @@ Perform a high-signal code review of current changes against the selected plan a
    - Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.
    | Condition | Action | Stored / Outcome |
    | :--- | :--- | :--- |
+   | `Commit:` base recorded in plan | Skip scope prompt; review_scope = committed+working-tree (Commit base flow) | Record review_scope without asking. |
    | Dirty in-scope path | ask via native question tool: Full review (committed + working tree) (Recommended) / Review working-tree changes only (excludes committed changes). | Record the choice as review_scope for this run; re-runs from step 2 reuse it without asking. |
    | Scope question canceled | Stop | Scope question canceled -> stop, report REVIEW INCOMPLETE, never PASS. |
    | No dirty in-scope path | Skip scope prompt | Branch-base flow below unchanged. |
    | review_scope = working-tree | review_scope = working-tree: skip all base verification below (show-ref, cat-file, merge-base, committed comparison) | Inspect staged, unstaged, untracked per step 3; committed excluded (note in report); never REVIEW INCOMPLETE. |
-   | review_scope = committed+working-tree: | Branch-base flow below (incl. ADR 0004 derivation) | Review `<merge-base>..HEAD` + working tree. |
+   | review_scope = committed+working-tree (Branch/Unknown base only; `Commit:` base -> Commit row below) | Branch-base flow below (incl. ADR 0004 derivation) | Review `<merge-base>..HEAD` + working tree. |
    - General: run Git in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status; branches fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`.
    - Failed required Git command -> repo incomplete (record repo/cmd/exit/error, never treat as empty, continue other repos); no Git command optional; optional only when labeled with expected result; never claim `PASSED` while incomplete.
    | Base Type | Required Checks | On Failure |
@@ -117,10 +118,11 @@ Perform a high-signal code review of current changes against the selected plan a
    | :--- | :--- | :--- |
    | `Finish review` or waived `Finish review` chosen + transitioned to `DONE` | Plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived Finish | If committable in-scope changes exist, ask *"Plan is DONE. Commit changes?"* with `Commit (Recommended)`, `Commit & Push`, `Do nothing`. Else do not ask; end. |
    | `Finish review` (incl. waived) without `DONE` transition | Findings remain or prior not `READY_FOR_REVIEW` | do not ask; end. |
-   | `Commit` | Per repo with non-empty in-scope list (skip empty; never `git commit --` without paths) | `git -C <repo> add -- <in-scope paths>` then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report. |
+   | `Commit` | Per repo with non-empty in-scope list (skip empty; never `git commit --` without paths) | `git -C <repo> add -- <in-scope paths>` then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope per check below. |
    | `Commit & Push` | Commit above, then `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push, keep commit. Default-branch guard: `main`, `master`, or matches `origin/HEAD` -> ask `Keep local commit only (Recommended)`, `Push to <branch> anyway` (keep/unanswered -> skip push, keep commit, `push=skipped: default branch`). Else `git -C <repo> push origin <branch>`. |
    | `Do nothing` | Any | End without commit/push. |
    - In-scope paths per repo = union of `diff --cached --name-only`, `diff --name-only`, `ls-files --others --exclude-standard` filtered to File Map/reviewed paths (S brief: Implementation Steps).
+   - Out-of-scope check before commit: dirty paths outside in-scope list -> ask once: `Leave them (Recommended)`, `Include out-of-scope files`; Include appends paths, Leave leaves + lists.
    - Archived artifacts (`<axis_root>` repo): if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` (`only when tracked`).
    - Include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> ask once per commit run via native question tool before commit: `Include tracked deletions, skip archive destination (Recommended)`, `Exclude old paths from this commit`).
    - Apply answer to `<old-path>` in report. Git fail -> keep `DONE`, report `commit=<short-sha|none> push=<ok|skipped|failed: reason>`.

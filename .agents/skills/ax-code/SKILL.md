@@ -27,11 +27,11 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 - Offer only if brief `PLANNED` + one filename-only `**Plan:**` link + plan `READY`; `IN_PROGRESS` resume-only; `READY_FOR_REVIEW`/`DONE` never.
 - Also enumerate eligible `LOCKED` S briefs (dated root file, no `archive/`, `Size: S`/`S (approved exception)`, `## Implementation Steps`, zero `Plan:` lines)
   via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_PLAN`, `BLOCKED_READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, `MARKERLESS_IN_PROGRESS`) in the same candidate pool as READY plans.
-- `BLOCKED_READY_PLAN` (`prerequisites not DONE`) never enter the candidate pool or auto-select; print every BLOCKED_READY_PLAN line verbatim before selection.
+- `BLOCKED_READY_PLAN` (`prerequisites not DONE`) never enter the candidate pool or auto-select; print every BLOCKED_READY_PLAN line verbatim
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
-- READY plans or eligible LOCKED S briefs also exist -> print listing first, then combined-pool selection proceeds; never silently skip markerless plans.
+- READY plans or eligible LOCKED S briefs also exist -> print listing first, then combined-pool selection proceeds; never skip markerless plans.
 - Auto-select one candidate; multiple -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
 - Blocked chain (no candidate/blocked pick): BFS `Depends-On:` in declared order (visited breaks cycles, any intermediate status); first `READY_PLAN` = sole candidate.
 - Missing/cyclic/bad-link or no launchable ancestor -> print BLOCKED lines; broken -> `/ax-resolve`, else stop. Explicit pick: no fallback; `Stop here` available.
@@ -90,7 +90,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - Crashed `IN_PROGRESS`: `Reset to READY` -> `node <axis_root>/.axis/axis.mjs set-status <plan path> READY --clear-marker`; selection itself is the no-code declaration (no git check; never auto; cancel -> no edits).
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: all pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
-   - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
+   - S verification: S briefs run baseline check + enforce 3-attempt cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output; counter persisted as trailing brief-end line (Status/Size untouched), read on fresh-chat resume.
      - If the exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.
      - Post-pass fix-loop failure / stop before re-pass (brief was READY_FOR_REVIEW at edit start) -> brief is LOCKED; S re-entry only via completion after full pass.
    - S criteria exceeded mid-flight (brief without `(approved exception)`) -> stop, ask full-flow vs abort via question tool;
@@ -99,13 +99,13 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
-   - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; only `/ax-review` sets it).
-   - Fix loop maximum 3 attempts; attempt = fix + rerun; counter increments per failed rerun, recorded as `- Fix attempts: N/3`.
+   - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`).
+   - Fix loop maximum 3 attempts; attempt = fix + rerun; counter increments per failed rerun, recorded as `- Fix attempts: N/3`. (S work: update trailing brief line)
    - Third failure -> stop, native question tool prompt `Fix loop exhausted after 3 attempts.`
      - Plan work options: `Stop here (Recommended)`, `Try one more fix`, `Return plan to DRAFT and run ax-resolve`.
      - `S` brief options: `Stop here (Recommended)`, `Try one more fix`.
    - `Return plan to DRAFT and run ax-resolve` -> set-status DRAFT --clear-marker (above), then load `ax-resolve`.
-   - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`.
+   - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`. (S work: trailing brief line -> 0/3)
 4. **Blocker Escalation:** Codebase contradicts plan -> STOP, native question tool; never silently improvise.
    - Plan work options: `Stop here (Recommended)`, `Return plan to DRAFT and run ax-resolve`, `Continue despite contradiction`.
    - `S` brief options: `Stop here (Recommended)`, `Continue despite contradiction`.
@@ -122,7 +122,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - Hosts without slash commands: print instead "open a new chat, load skill ax-review via the skill tool, then give the printed path" (explicit selection).
    - Fix something first -> for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED` before any fix edit (brief loses review candidacy until verification passes again);
      for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
-     At round start reset Fix attempts to 0/3 — plan work records `- Fix attempts: 0/3` in plan Verification, S work reports it in chat only; the 3-attempt cap applies per round.
+     At round start reset Fix attempts to 0/3 — plan work records `- Fix attempts: 0/3` in plan Verification, S work updates trailing brief line (plus chat); the 3-attempt cap applies per round.
    - Then apply fix, re-run step 3 verification; all pass -> plan work set `READY_FOR_REVIEW`, S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`, repeat handoff.
    - Loop may repeat any times, with the Fix attempts counter reset to 0/3 at each round start and the 3-attempt cap applied per round;
      full status reset + re-run; user stops before verification passes -> plan stays `IN_PROGRESS`, S brief is `LOCKED` (set at fix-first choice or on failure; never READY_FOR_REVIEW with unverified edits).
