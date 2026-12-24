@@ -99,6 +99,7 @@ test('each skill has valid frontmatter', () => {
 test('ax-code resumes only a READY-origin implementation', () => {
   const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
   assert.match(skill, /A new implementation requires `\*\*Status:\*\* READY`/);
   assert.match(skill, /An explicitly selected resume requires `\*\*Status:\*\* IN_PROGRESS` and `\*\*Implementation started from:\*\* READY`/);
   assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
@@ -107,7 +108,10 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(skill.includes('set-status <selected brief path> LOCKED'), 'ax-code: S fix-first LOCKED pullback missing');
   assert.ok(review.includes('set-status <linked brief path> LOCKED'), 'ax-review: S fix-loop LOCKED missing');
   assert.ok(review.includes('set-status <linked brief path> READY_FOR_REVIEW'), 'ax-review: S re-review READY_FOR_REVIEW missing');
-  assert.ok(review.includes('S-brief fix-loop re-reviews'), 'ax-review: S re-review delegation exception missing');
+  assert.ok(review.includes('fix-loop re-reviews (Step 6, plan and S brief)'), 'ax-review: fix-loop inline exception missing');
+  assert.ok(review.includes('| Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent'), 'ax-review: Plan row inline re-review missing');
+  assert.ok(resolve.includes('Audit again re-audits run inline by the main agent'), 'ax-resolve: Audit again inline exception missing');
+  assert.ok(resolve.includes('return to step 2 inline (no new subagent; devil\'s-advocate record mandatory)'), 'ax-resolve: Audit again inline return missing');
   assert.ok(review.includes('inline by the main agent'), 'ax-review: S re-review inline missing');
   assert.ok(review.includes("devil's-advocate record mandatory"), 'ax-review: S re-review devil\'s-advocate missing');
   assert.ok(!review.includes('For pre-loop DONE'), 'ax-review: dead pre-loop DONE branch remains');

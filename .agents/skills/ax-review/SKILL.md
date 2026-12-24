@@ -38,7 +38,7 @@ Perform a high-signal code review of current changes against the selected plan a
 - NEVER comment on formatting, whitespace, lintable style.
 - NEVER modify code during review unless user explicitly chooses handoff fixes.
 - ALWAYS DELEGATE step 3 inspection (when a subagent tool exists) — review itself + every change source in every affected repo — to subagent; NEVER inspect inline or waive step 3.
-- Exception: S-brief fix-loop re-reviews (Step 6) run inline by the main agent; the devil's-advocate record rules below apply unchanged.
+- Exception: fix-loop re-reviews (Step 6, plan and S brief) run inline by the main agent; the devil's-advocate record rules below apply unchanged.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
 - Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH (evidence=command+result in record -> covered); brief ## Test Waiver reason present -> missing-tests unreported
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent (when a subagent tool exists).
@@ -78,7 +78,7 @@ Perform a high-signal code review of current changes against the selected plan a
    | `Unknown—ask at review` (absent) | Derive + offer default branch recommended: `git symbolic-ref -q refs/remotes/origin/HEAD` -> prefer `refs/heads/<branch>`, else `refs/remotes/origin/<branch>`, else `refs/heads/main`; verify as `Branch:` above | Ask exact default branch ref only if chain fails; never infer target/invent history. |
    | `Commit: <full-object-id>` | `git rev-parse --show-object-format` (`sha1`=40 / `sha256`=64 hex); `git cat-file -t <id>` === `commit`; `git diff <id> HEAD` | Reject abbreviations/malformed/non-commit; ask full commit ID; never infer target/invent history. |
    | Root-commit exception (`git rev-parse --verify --quiet HEAD^` nonzero + user explicitly selects) | Empty tree at runtime, never hardcoded (PS: `$null \| git hash-object -t tree --stdin`, cmd: `< NUL`, POSIX: `< /dev/null`); `cat-file -t` === `tree`; `git diff <empty-tree> HEAD` | Never use when parent exists. |
-3. **Inspect Every Change Source Separately** in every affected repo (never inline, except S-brief fix-loop re-reviews per the Hard Gates exception):
+3. **Inspect Every Change Source Separately** in every affected repo (never inline, except fix-loop re-reviews per the Hard Gates exception):
    - Committed (`<base>..HEAD`), Staged (`git diff --cached`), Unstaged (`git diff`), Untracked (`git ls-files --others --exclude-standard`; read each file; directory/unreadable -> repo incomplete; never stage).
    - Every command required; nonzero = failed check (record repo/cmd/exit/error; continue others). No inspectable changes -> `REVIEW INCOMPLETE`; ask scope/base.
    - Retry -> rerun failed checks; `PASSED` only when scope, bases, checks, changes complete and zero findings remain.
@@ -110,7 +110,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Apply fixes; re-run every verification command. All `set-status` calls below use `node <axis_root>/.axis/axis.mjs`.
    | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
    | :--- | :--- | :--- | :--- |
-   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 reusing stored `review_scope` without re-asking the scope question | marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision; marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
+   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision; marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
    | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief is `LOCKED` (run `set-status <linked brief path> LOCKED` if not already), report failure, no re-review for DONE decision |
    - Post-loop: restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status; findings remain -> ask handoff again, then STOP.
    | Choice | Gate | Action / Guard |
