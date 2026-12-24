@@ -140,7 +140,7 @@ test('ax-grill triages S work and word caps are gone', () => {
   assert.ok(grill.includes('S short path (Recommended)'), 'ax-grill: S triage missing');
   assert.ok(grill.includes('## Implementation Steps'), 'ax-grill: S brief section missing');
   assert.ok(code.includes('LOCKED') && code.includes('Implementation Steps') && code.includes('proceed without a plan'), 'ax-code: S gate missing');
-  assert.ok(grill.includes('M path (Recommended)'), 'ax-grill: M triage missing');
+  assert.ok(grill.includes('M path (3-5 files, <=8 steps; plan+resolve in one chat) (Recommended)'), 'ax-grill: M triage missing');
   assert.ok(grill.includes('**Size:**'), 'ax-grill: Size field missing');
   assert.ok(plan.includes('**Size:**'), 'ax-plan: Size field missing');
   const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M') && line.includes('without asking'));

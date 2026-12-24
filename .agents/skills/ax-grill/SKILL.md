@@ -56,7 +56,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
    - Size triage: if work meets S criteria (<=2 target files, <=4 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
-   - If work is within M bounds (3-5 files and <=8 steps) with zero critical ambiguity after inspection, ask via question tool `M path (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
+   - If work is within M bounds (3-5 files and <=8 steps) with zero critical ambiguity after inspection, ask via question tool `M path (3-5 files, <=8 steps; plan+resolve in one chat) (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
    - If work exceeds the S bounds and is not M-eligible but zero critical ambiguity remains, also offer `S exception (skips ax-plan and ax-resolve)` at triage; user approval makes S valid despite the numbers.
    - Never offer S, M path, or S exception while critical ambiguity remains.
    - Critical ambiguity: an unclear data schema, API contract, auth/security boundary, or hard-to-reverse architectural decision.
