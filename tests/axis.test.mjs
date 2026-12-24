@@ -743,6 +743,129 @@ test('axis.mjs discover classifies active root artifacts and skips archive/DONE'
     assert.equal(r.stdout.trim(), 'NONE');
   });
 });
+test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside readyToCode', () => {
+  const brief = (plans, status = 'PLANNED') => `# Brief\n**Status:** ${status}\n` + plans.map((p) => `**Plan:** ${p}\n`).join('');
+  const plan = (status, extra = '') => `# Plan\n**Status:** ${status}\n${extra}`;
+  const bA = '01-2026-12-23-a-brief.md';
+  const pA = '02-2026-12-23-a-plan.md';
+  const pDep = '02-2026-12-23-dep-plan.md';
+  const bDep = '01-2026-12-23-dep-brief.md';
+  const lines = (r) => r.stdout.trim().split(/\r?\n/);
+
+  withAxisDir({
+    [bA]: brief([pA]),
+    [bDep]: brief([pDep]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+    [pDep]: plan('READY', `**Brief:** ${bDep}\n`),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [
+      `BLOCKED_READY_PLAN: ${pA} (prerequisites not DONE: ${pDep} (READY))`,
+      `READY_PLAN: ${pDep}`,
+    ]);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+    [pDep]: plan('DONE'),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [`READY_PLAN: ${pA}`]);
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code\n${pA}`);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [`BLOCKED_READY_PLAN: ${pA} (broken Depends-On: missing dependency: ${pDep})`]);
+    assert.equal(axis(['next', dir]).stdout.trim(), 'Next: /ax-grill (no active work)');
+  });
+  const pB = '02-2026-12-23-b-plan.md';
+  const bB = '01-2026-12-23-b-brief.md';
+  withAxisDir({
+    [bA]: brief([pA]),
+    [bB]: brief([pB]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pB}\n`),
+    [pB]: plan('READY', `**Brief:** ${bB}\n**Depends-On:** ${pA}\n`),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [
+      `BLOCKED_READY_PLAN: ${pA} (broken Depends-On: dependency cycle: ${pA} -> ${pB} -> ${pA})`,
+      `BLOCKED_READY_PLAN: ${pB} (broken Depends-On: dependency cycle: ${pB} -> ${pA} -> ${pB})`,
+    ]);
+  });
+  const pC = '02-2026-12-23-c-plan.md';
+  const pD = '02-2026-12-23-d-plan.md';
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pB}\n**Depends-On:** ${pC}\n**Depends-On:** ${pB}\n`),
+    [pB]: plan('DONE', `**Depends-On:** ${pD}\n`),
+    [pC]: plan('DONE', `**Depends-On:** ${pD}\n`),
+    [pD]: plan('DONE'),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [`READY_PLAN: ${pA}`]);
+  });
+  withAxisDir({
+    [pA]: plan('READY', `**Brief:** missing-brief.md\n**Depends-On:** ${pDep}\n`),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [`STALE_READY_PLAN: ${pA}`]);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+    [pDep]: '# Plan\nNo status here\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [`BLOCKED_READY_PLAN: ${pA} (broken Depends-On: unreadable status for dependency: ${pDep})`]);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ../x.md\n`),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [`BLOCKED_READY_PLAN: ${pA} (broken Depends-On: link must be a plain filename: ../x.md)`]);
+  });
+  const pDep1 = '02-2026-12-23-dep1-plan.md';
+  const pDep2 = '02-2026-12-23-dep2-plan.md';
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep2}\n**Depends-On:** ${pDep1}\n**Depends-On:** ${pDep2}\n`),
+    [pDep1]: plan('DRAFT'),
+    [pDep2]: plan('READY'),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [
+      `BLOCKED_READY_PLAN: ${pA} (prerequisites not DONE: ${pDep2} (READY), ${pDep1} (DRAFT))`,
+      `STALE_READY_PLAN: ${pDep2}`,
+    ]);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
+    [bDep]: brief([pDep]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+    [pDep]: plan('READY', `**Brief:** ${bDep}\n`),
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(lines(r), [
+      `BLOCKED_READY_PLAN: ${pA} (prerequisites not DONE: ${pDep} (READY))`,
+      `READY_PLAN: ${pDep}`,
+    ]);
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code\n${pDep}`);
+  });
+});
 test('axis.mjs check-deps validates missing-first, diamond DAGs, cycles, and non-DONE', () => {
   withAxisDir({
     'd.md': '# Plan\n**Status:** DONE\n',

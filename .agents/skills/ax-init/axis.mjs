@@ -35,22 +35,87 @@ function writeFileAtomic(file, content) {
   }
 }
 
-function ensureInsideWorkDir(workDir, target, label) {
-  if (!fs.existsSync(target)) return;
+function ensureInsideWorkDir(workDir, target, label, soft = false) {
+  if (!fs.existsSync(target)) return null;
   let realBase;
   let realTarget;
   try {
     realBase = fs.realpathSync(workDir);
     realTarget = fs.realpathSync(target);
   } catch (err) {
-    fail(`axis: link escapes work dir: ${label} (${err.code || err.message})`, 2);
+    const detail = `link escapes work dir: ${label} (${err.code || err.message})`;
+    if (soft) return detail;
+    fail(`axis: ${detail}`, 2);
   }
   const baseKey = process.platform === 'win32' ? realBase.toLowerCase() : realBase;
   const targetKey = process.platform === 'win32' ? realTarget.toLowerCase() : realTarget;
   const rel = path.relative(baseKey, targetKey);
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
-    fail(`axis: link escapes work dir: ${label}`, 2);
+    const detail = `link escapes work dir: ${label}`;
+    if (soft) return detail;
+    fail(`axis: ${detail}`, 2);
   }
+  return null;
+}
+
+const dependsOnOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+
+function classifyDeps(dir, rootName, rootText) {
+  const rootKey = dedupeKey(path.join(dir, rootName));
+  const nodes = new Map([[rootKey, { name: rootName, status: readStatus(path.join(dir, rootName), false).status, deps: [] }]]);
+  // Phase 1: resolve every reachable sibling (missing-first rule before cycle detection).
+  const queue = [{ key: rootKey, text: rootText }];
+  while (queue.length) {
+    const current = queue.shift();
+    const node = nodes.get(current.key);
+    for (const link of dependsOnOf(current.text)) {
+      if (!isPlainFilename(link)) return { kind: 'broken', detail: `link must be a plain filename: ${link}` };
+      const target = path.join(dir, link);
+      const escape = ensureInsideWorkDir(dir, target, link, true);
+      if (escape) return { kind: 'broken', detail: escape };
+      const key = dedupeKey(target);
+      node.deps.push({ key, name: link });
+      if (nodes.has(key)) continue;
+      let info;
+      try {
+        if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return { kind: 'broken', detail: `missing dependency: ${link}` };
+        info = readStatus(target, false);
+      } catch (err) {
+        if (err && err.code) return { kind: 'broken', detail: `unreadable dependency: ${link}` };
+        throw err;
+      }
+      if (!info.status) return { kind: 'broken', detail: `unreadable status for dependency: ${link}` };
+      nodes.set(key, { name: link, status: info.status, deps: [] });
+      queue.push({ key, text: info.text });
+    }
+  }
+  // Phase 2: DFS cycle detection over fully resolved graph.
+  const visited = new Set();
+  const visiting = [];
+  const nonDoneMap = new Map();
+  const visit = (key, displayName, isRoot) => {
+    if (visited.has(key)) return null;
+    const cycleIdx = visiting.findIndex((entry) => entry.key === key);
+    if (cycleIdx >= 0) {
+      const chain = [...visiting.slice(cycleIdx).map((e) => e.name), displayName].join(' -> ');
+      return `dependency cycle: ${chain}`;
+    }
+    const node = nodes.get(key);
+    if (!isRoot && node.status !== 'DONE' && !nonDoneMap.has(key)) {
+      nonDoneMap.set(key, `${displayName} (${node.status})`);
+    }
+    visiting.push({ key, name: displayName });
+    for (const dep of node.deps) {
+      const cycle = visit(dep.key, dep.name, false);
+      if (cycle) return cycle;
+    }
+    visiting.pop();
+    visited.add(key);
+    return null;
+  };
+  const cycle = visit(rootKey, rootName, true);
+  if (cycle) return { kind: 'broken', detail: cycle };
+  return nonDoneMap.size ? { kind: 'blocked', nonDone: [...nonDoneMap.values()] } : { kind: 'ok' };
 }
 
 function readStatus(file, required = true) {
@@ -266,8 +331,19 @@ function discoverEntries(dir) {
             }
           } catch { valid = false; }
         }
-        discoverLines.push(`${valid ? 'READY_PLAN' : 'STALE_READY_PLAN'}: ${name}`);
-        if (valid) nextBuckets.readyToCode.push(name);
+        if (!valid) {
+          discoverLines.push(`STALE_READY_PLAN: ${name}`);
+        } else {
+          const dep = classifyDeps(dir, name, text);
+          if (dep.kind === 'broken') {
+            discoverLines.push(`BLOCKED_READY_PLAN: ${name} (broken Depends-On: ${dep.detail})`);
+          } else if (dep.kind === 'blocked') {
+            discoverLines.push(`BLOCKED_READY_PLAN: ${name} (prerequisites not DONE: ${dep.nonDone.join(', ')})`);
+          } else {
+            discoverLines.push(`READY_PLAN: ${name}`);
+            nextBuckets.readyToCode.push(name);
+          }
+        }
       } else if (status === 'READY_FOR_REVIEW') {
         discoverLines.push(`READY_FOR_REVIEW_PLAN: ${name}`);
         nextBuckets.readyForReview.push(name);
@@ -471,56 +547,9 @@ if (cmd === 'status') {
   }
   const workDir = path.dirname(rootFile);
   ensureInsideWorkDir(workDir, rootFile, path.basename(rootFile));
-  const depsOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
-  // Phase 1: resolve every reachable sibling (missing-first rule before cycle detection).
-  const rootKey = dedupeKey(rootFile);
-  const nodes = new Map([[rootKey, { name: path.basename(rootFile), status: rootInfo.status, deps: [] }]]);
-  const queue = [{ key: rootKey, text: rootInfo.text }];
-  while (queue.length) {
-    const current = queue.shift();
-    const node = nodes.get(current.key);
-    for (const link of depsOf(current.text)) {
-      if (!isPlainFilename(link)) fail(`axis: link must be a plain filename: ${link}`, 2);
-      const target = path.join(workDir, link);
-      ensureInsideWorkDir(workDir, target, link);
-      const key = dedupeKey(target);
-      node.deps.push({ key, name: link });
-      if (nodes.has(key)) continue;
-      let info;
-      try {
-        if (!fs.existsSync(target) || !fs.statSync(target).isFile()) fail(`axis: missing dependency: ${link}`, 2);
-        info = readStatus(target, false);
-      } catch (err) {
-        if (err && err.code) fail(`axis: unreadable dependency: ${link}`, 2);
-        throw err;
-      }
-      if (!info.status) fail(`axis: unreadable status for dependency: ${link}`, 2);
-      nodes.set(key, { name: link, status: info.status, deps: [] });
-      queue.push({ key, text: info.text });
-    }
-  }
-  // Phase 2: DFS cycle detection over fully resolved graph.
-  const visited = new Set();
-  const visiting = [];
-  const nonDoneMap = new Map();
-  const visit = (key, displayName, isRoot) => {
-    if (visited.has(key)) return;
-    const cycleIdx = visiting.findIndex((entry) => entry.key === key);
-    if (cycleIdx >= 0) {
-      const chain = [...visiting.slice(cycleIdx).map((e) => e.name), displayName].join(' -> ');
-      fail(`axis: dependency cycle: ${chain}`, 2);
-    }
-    const node = nodes.get(key);
-    if (!isRoot && node.status !== 'DONE' && !nonDoneMap.has(key)) {
-      nonDoneMap.set(key, `${displayName} (${node.status})`);
-    }
-    visiting.push({ key, name: displayName });
-    for (const dep of node.deps) visit(dep.key, dep.name, false);
-    visiting.pop();
-    visited.add(key);
-  };
-  visit(rootKey, path.basename(rootFile), true);
-  if (nonDoneMap.size) fail(`axis: prerequisite not DONE: ${[...nonDoneMap.values()].join(', ')}`, 2);
+  const result = classifyDeps(workDir, path.basename(rootFile), rootInfo.text);
+  if (result.kind === 'broken') fail('axis: ' + result.detail, 2);
+  if (result.kind === 'blocked') fail(`axis: prerequisite not DONE: ${result.nonDone.join(', ')}`, 2);
   console.log('OK');
 } else if (cmd === 'sync') {
   const diff = args[0] === '--diff';

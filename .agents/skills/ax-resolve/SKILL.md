@@ -57,6 +57,8 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 - NEVER set `Status: READY` while any critical ambiguity remains.
 - Promote only a plan whose `**Status:**` is `DRAFT` (or re-audit a `READY` plan that has not started).
 - NEVER change the status of a plan that is `IN_PROGRESS`, `READY_FOR_REVIEW`, or `DONE`: implementation has started, so stop without editing and report the status.
+- Depends-On repair: on a `DRAFT` or `READY` plan, fix/delete/reorder malformed, duplicate, missing-target, or cyclic `Depends-On:` lines so `check-deps` passes; repair only the selected plan file, never set another plan's status.
+  - Only when the audit finds a broken Depends-On ring or the user routes for repair; no gating decision here.
 - After `Locate AXIS`, apply `Artifact Identity`; if no valid brief/plan pair exists, follow its prerequisite or selection blocker.
 - Never use fixed legacy paths in place of resolved artifact paths.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
