@@ -507,6 +507,21 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
   assert.ok(planLine.includes('print a 1-line note and write `**Size:** L`') && planLine.includes('; do not stop or ask.') && !planLine.includes('Continue as full flow'));
   assert.ok(resolveLine.includes('print a 1-line note, update `**Size:** L`') && resolveLine.includes('`L` handoff') && resolveLine.includes('; do not stop or ask.'));
   assert.ok(codeLine.includes('M criteria exceeded mid-flight') && codeLine.includes('continue under `L` handoff; do not stop or ask.') && !codeLine.includes('ask full-flow'));
+  for (const line of [grillLine, planLine, resolveLine, codeLine]) {
+    assert.ok(line.includes('(>5 files or >8 steps)'), 'M-bounds: canonical exceed form missing');
+  }
+  const planSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const codeSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(planSkill.includes('(3-5 files and <=8 steps)'), 'ax-plan: canonical inclusion form missing');
+  assert.ok(codeSkill.includes('(3-5 files and <=8 steps)'), 'ax-code: canonical inclusion form missing');
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('(3-5 files and <=8 steps)'), `${name}: canonical inclusion form missing`);
+  }
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(!skill.includes('3-5 files or <=8 steps'), `${name}: stale M inclusion form remains`);
+  }
 });
 test('ax-grill clarifies what S exception skips', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');

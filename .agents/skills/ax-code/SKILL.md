@@ -17,7 +17,7 @@ description: Implement a READY plan or confirmed S brief with tests and verifica
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
-Implement the selected plan exactly as specified, including unit tests (unless waived per brief) and any planned ADR, with zero scope creep.
+Implement the selected plan exactly as specified, including unit tests (unless waived) and any planned ADR, with zero scope creep.
 
 ## Artifact Identity
 - Resolve selected plan path only when explicitly selected for current job and inside resolved `<work_dir>`.
@@ -92,9 +92,9 @@ Implement the selected plan exactly as specified, including unit tests (unless w
      - If the exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.
      - Post-pass fix-loop failure / stop before re-pass (brief was READY_FOR_REVIEW at edit start) -> brief is LOCKED; S re-entry only via completion after full pass.
    - S criteria exceeded mid-flight (brief without `(approved exception)`) -> stop, ask full-flow vs abort via question tool;
-     on full-flow, before `/ax-plan`, rewrite brief Size (drop marker, write **Size:** M within M bounds 3-5 files / <=8 steps, else **Size:** L; keep **Status:** LOCKED), then load `/ax-plan` for same brief.
+     on full-flow, before `/ax-plan`, rewrite brief Size (drop marker, write **Size:** M within M bounds (3-5 files and <=8 steps), else **Size:** L; keep **Status:** LOCKED), then load `/ax-plan` for same brief.
    - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
-   - M criteria exceeded mid-flight (plan `**Size:** M` grows past 5 files or 8 steps) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
+   - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
    - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).

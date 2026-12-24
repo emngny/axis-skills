@@ -55,7 +55,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
    - Size triage: if work meets S criteria (<=2 target files, <=4 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
-   - If work is 3-5 target files and <=8 implementation steps with zero critical ambiguity after inspection, ask via question tool `M path (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
+   - If work is within M bounds (3-5 files and <=8 steps) with zero critical ambiguity after inspection, ask via question tool `M path (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
    - If work exceeds the S bounds and is not M-eligible but zero critical ambiguity remains, also offer `S exception (skips ax-plan and ax-resolve)` at triage; user approval makes S valid despite the numbers.
    - Never offer S, M path, or S exception while critical ambiguity remains.
    - Critical ambiguity: an unclear data schema, API contract, auth/security boundary, or hard-to-reverse architectural decision.
@@ -68,7 +68,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Confirmed S without an approved S exception exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally;
      an exception-approved S never re-stops here (triage approval already made S valid despite the numbers).
    - Confirmed M: interrogate until zero open points remain, then lock via step 6.
-   - M exceeds M bounds (3-5 files or <=8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
+   - M exceeds M bounds (>5 files or >8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
    - Each round: prefix the question set with remaining open points (`<N> open points remain`) and tell the user typing "lock" locks the brief with remaining ambiguity.
