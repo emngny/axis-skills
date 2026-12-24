@@ -78,6 +78,7 @@ Initialize these files -> continue at step 4; the create-if-missing steps below 
    - Seed it with 5-10 core domain terms visible in the selected repository (omit generic tech terms).
    - Format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`.
    - Always include `- **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*`.
+   - Always include `- **Explicit selection:** User-named resolved path in this chat (handoff block's bare `/ax-code` + path line counts) or a selection-question pick. *Avoid: mentioned path, implied selection*`.
 6. **Create Status Script:** Sync `<axis_root>/.axis/axis.mjs` with sibling `axis.mjs` beside this SKILL.md.
    - Sibling missing/unreadable -> stop, report exact expected path and earlier writes; never invent content.
    - Missing target -> copy sibling verbatim, report `CREATED`.

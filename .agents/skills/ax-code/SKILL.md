@@ -79,12 +79,12 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - New implementation: run `node <axis_root>/.axis/axis.mjs check-deps <selected plan path>` (validates missing/unreadable siblings, cycles, and non-`DONE` prerequisites; exit `0` = `OK`).
    - Nonzero exit -> stop, report exact stderr output, edit nothing; plan stays `READY`; broken sibling -> `/ax-resolve`; non-DONE prerequisite -> blocked chain above.
    - All prerequisites DONE -> verify `**Status:** READY`, then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS --marker-ready` before any implementation edit.
-   - Before any implementation edit, run every Verification command; record as first bullet under plan `## Verification` (before `- **Commands:**`): `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
+   - Before edits, run all Verification commands; record first bullet under plan `## Verification`: `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
      - If `## Verification` already has a non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.
      - In large repos, you may run a scoped/targeted baseline command (record the scope in `- Baseline:`); Step 3 final Verification still runs every command in `## Verification`.
    - Baseline FAIL -> record failing names; proceed; pass iff failures within baseline; fix new ones.
    - Explicitly selected resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
-   - Resume: map Atomic Steps to existing code, record unfinished steps, implement only those, run every `Verification` command; refuse `**Status:** READY_FOR_REVIEW` until all steps' code exists and commands pass.
+   - Resume: map Atomic Steps to existing code, record leftovers, do only those, run every `Verification` command; refuse `READY_FOR_REVIEW` until steps done + commands pass.
    - Crashed `IN_PROGRESS`: `Reset to READY` -> `node <axis_root>/.axis/axis.mjs set-status <plan path> READY --clear-marker`; selection itself is the no-code declaration (no git check; never automatically; canceled/stop -> no edits).
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
    - S completion: all pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
@@ -98,7 +98,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
    - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).
-   - Fix loop maximum 3 attempts; attempt = one fix edit + one full Verification rerun; counter starts 0, increments after each failed full Verification, recorded in plan Verification as `- Fix attempts: N/3`.
+   - Fix loop maximum 3 attempts; attempt = fix edit + full rerun; counter increments per failed rerun, recorded as `- Fix attempts: N/3`.
    - Third failure -> stop, native question tool prompt `Fix loop exhausted after 3 attempts.`
      - Plan work options: `Stop here (Recommended)`, `Try one more fix`, `Return plan to DRAFT and run ax-resolve`.
      - `S` brief options: `Stop here (Recommended)`, `Try one more fix`.
@@ -117,6 +117,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - For a plan: native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
    - Continue with ax-review in this chat -> load skill `ax-review` via `skill` tool, continue same chat; never ask user to re-run command.
    - Start fresh chat & run ax-review -> print handoff block (bare `/ax-review`, then selected reviewed plan path next line; for S work selected brief path), then end.
+   - Hosts without slash commands: print instead "open a new chat, load skill ax-review via the skill tool, then give the printed path" (explicit selection).
    - Fix something first -> for S work run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED` before any fix edit (brief loses review candidacy until verification passes again);
      for plan work run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
      At round start reset Fix attempts to 0/3 — plan work records `- Fix attempts: 0/3` in plan Verification, S work reports it in chat only; the 3-attempt cap applies per round.

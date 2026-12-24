@@ -165,6 +165,10 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(init.includes('template body (everything except the `## ADR Index` section) strictly under 250 tokens'), 'ax-init: body-only budget scope missing');
   assert.ok(init.includes('ADR Index growth is exempt from this budget'), 'ax-init: index growth exemption missing');
   assert.ok(!init.includes('Keep it strictly under 250 tokens;'), 'ax-init: stale unscoped budget rule remains');
+  assert.ok(init.includes('Explicit selection:** User-named resolved path in this chat'), 'ax-init: explicit selection definition missing');
+  assert.ok(init.includes('handoff block'), 'ax-init: handoff block selection clause missing');
+  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').includes('Hosts without slash commands'), 'ax-resolve: slashless fallback missing');
+  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').includes('Hosts without slash commands'), 'ax-code: slashless fallback missing');
 });
 test('ax-grill destination check rejects DONE resume', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
