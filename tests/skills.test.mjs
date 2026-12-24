@@ -566,6 +566,16 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   assert.equal(draftClear.result.status, 0, draftClear.result.stderr);
   assert.equal(draftClear.files['plan.md'], '**Status:** DRAFT\n');
 });
+test('ax-code step 4 defines blocker escalation options and DRAFT exit', () => {
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const step4 = code.slice(code.indexOf('4. **Blocker Escalation:**'), code.indexOf('5. **Report & Handoff:**'));
+  assert.ok(step4.includes('`Return plan to DRAFT and run ax-resolve`'), 'ax-code step 4: missing DRAFT return option');
+  assert.ok(step4.includes('`Continue despite contradiction`'), 'ax-code step 4: missing continue-despite-contradiction option');
+  assert.ok(step4.includes('`- Deviation: <contradiction + touched files>`'), 'ax-code step 4: missing Deviation record');
+  assert.ok(step4.includes('code stays in tree (no revert)'), 'ax-code step 4: missing no-revert rule');
+  assert.ok(step4.includes('reports the deviation in chat only (brief body unchanged)'), 'ax-code step 4: missing S brief chat-only deviation rule');
+  assert.ok(code.includes('never offer `Reset to READY`; resume it and use step 4'), 'ax-code: missing code-written reset guidance');
+});
 test('ax-review guards Commit & Push on default branch', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes('Default-branch guard:'), 'ax-review: default-branch guard missing');

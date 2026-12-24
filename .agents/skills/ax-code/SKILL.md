@@ -37,6 +37,7 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Zero READY plans or eligible LOCKED S briefs + exactly one `IN_PROGRESS` plan with `**Implementation started from:** READY` in `<work_dir>` -> ask via native question tool: `Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`.
 - Two or more such plans -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
 - Do not change status unless user explicitly selects `Reset to READY (no code written)`.
+- `IN_PROGRESS` plan with code already written -> never offer `Reset to READY`; resume it and use step 4 `Return plan to DRAFT and run ax-resolve` to exit.
 - Zero READY plans or eligible LOCKED S briefs and no plan candidates -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
 - S brief explicitly selected with `**Status:** LOCKED` and an Implementation Steps section -> proceed without a plan; invalid/missing/outside-work-dir selection -> stop, report exact path; multiple LOCKED S briefs -> question listing every exact path, never auto-select.
 - Resolve plan brief from `**Brief:**` metadata: filename-only inside `<work_dir>` root; resolved path must exist inside `<work_dir>`, matching date and sibling topic (equal or `<brief-topic>-` prefix) when both dated.
@@ -98,6 +99,13 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - `Return plan to DRAFT and run ax-resolve` -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then load skill `ax-resolve` via the `skill` tool.
    - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`.
 4. **Blocker Escalation:** Codebase contradicts plan -> STOP, native question tool; never silently improvise.
+   - Plan work options: `Stop here (Recommended)`, `Return plan to DRAFT and run ax-resolve`, `Continue despite contradiction`.
+   - `S` brief options: `Stop here (Recommended)`, `Continue despite contradiction`.
+   - `Return plan to DRAFT and run ax-resolve`:
+     - Record `- Deviation: <contradiction + touched files>` in plan Verification.
+     - Run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then load skill `ax-resolve` via the `skill` tool.
+     - Written code stays in tree (no revert); re-READY resume maps existing code to Atomic Steps.
+   - `Continue despite contradiction` -> plan work records `- Deviation: <contradiction + touched files>` in plan Verification; `S` work reports the deviation in chat only (brief body unchanged); then continue.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
    - For an `S` brief, native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
    - For a plan, native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
