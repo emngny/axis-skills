@@ -63,7 +63,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
    - Work questions in rounds over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
-   - Ask the whole frontier in one round, with no per-round question limit.
+   - Ask the frontier in rounds, up to the host question-tool limit per round; spill the remainder to the next round in decision-tree order.
    - A question whose answer depends on another open question belongs to a later round, never the current one.
    - Confirmed S: interrogate until zero open points remain, then lock via step 6 with Implementation Steps; do not lock at zero critical ambiguity alone.
    - Confirmed S without an approved S exception exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally;

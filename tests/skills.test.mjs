@@ -392,20 +392,26 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
     assert.ok(review.includes(phrase), `ax-review: missing "${phrase}"`);
   }
 });
-test('ax-grill asks frontier rounds without a per-turn cap', () => {
+test('ax-grill asks frontier rounds up to the host question limit', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   for (const phrase of [
     'frontier is every open decision',
     'belongs to a later round',
-    'no per-round question limit',
     'governs every ax-grill question',
   ]) {
     assert.ok(grill.includes(phrase), `ax-grill: missing "${phrase}"`);
   }
   assert.ok(grill.includes('<N> open points remain'), 'ax-grill: visible open-point count missing');
   assert.ok(grill.includes('typing "lock" locks the brief with remaining ambiguity'), 'ax-grill: visible lock escape missing');
-  assert.ok(!grill.includes('3-4 high-impact questions'), 'ax-grill: per-turn cap still present');
+  assert.ok(grill.includes('up to the host question-tool limit per round'), 'ax-grill: host-adaptive frontier limit missing');
+  assert.ok(!grill.includes('no per-round question limit'), 'ax-grill: stale unlimited frontier rule remains');
+  assert.ok(!grill.includes('3-4 high-impact questions'), 'ax-grill: stale fixed question count remains');
   assert.ok(!grill.includes('yes accepts the recommended answer'), 'ax-grill: stale yes-accepts rule remains');
+});
+test('ax-resolve escalation rounds follow the host question limit', () => {
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assert.ok(resolve.includes('up to the host question-tool limit per round'), 'ax-resolve: host-adaptive round limit missing');
+  assert.ok(!resolve.includes('at most 3 critical decision questions per round'), 'ax-resolve: stale fixed max-3 rule remains');
 });
 test('ax-grill specifies Turkish transliteration mapping matching ax-plan', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
