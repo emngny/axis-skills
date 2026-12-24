@@ -180,8 +180,8 @@ test('ax-review gates archive on brief DONE rollup', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>'), 'ax-review: complete --dry-run pre-check missing');
   assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>'), 'ax-review: complete command missing');
-  assert.ok(review.includes('rolls up brief `DONE` + archives when all siblings `DONE`'), 'ax-review: rollup gate missing');
-  assert.ok(review.includes('or archives S brief'), 'ax-review: S brief archive rule missing');
+  assert.ok(review.includes('rolls up brief `DONE` + archives on all-siblings/S `DONE`'), 'ax-review: rollup gate missing');
+  assert.ok(review.includes('archives on all-siblings/S `DONE`'), 'ax-review: S brief archive rule missing');
   const dryRunAt = review.indexOf('complete --dry-run <selected plan or S-brief path>');
   const completeAt = review.indexOf('complete <selected plan or S-brief path>');
   assert.ok(dryRunAt >= 0 && completeAt > dryRunAt, 'ax-review: complete --dry-run must precede complete');
@@ -195,8 +195,14 @@ test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
 test('brief template has Test Waiver section and ax-plan reads it', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(grill.includes('## Test Waiver'), 'ax-grill: Test Waiver section missing');
   assert.ok(plan.includes('## Test Waiver') && plan.includes('`None`'), 'ax-plan: Test Waiver gate missing');
+  assert.ok(code.includes('unless the linked brief') && code.includes('## Test Waiver has a reason other than exact `None`'), 'ax-code: Test Waiver gate missing');
+  assert.ok(resolve.includes('skip if linked brief') && resolve.includes('## Test Waiver has reason other than exact `None`'), 'ax-resolve: Test Waiver gate missing');
+  assert.ok(review.includes('(waived brief: missing-unit-tests HIGH suppressed)') && review.includes('waived-Test-Waiver absence is not a finding'), 'ax-review: Test Waiver suppression missing');
 });
 test('lifecycle recovery rules are documented', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
@@ -332,7 +338,7 @@ test('brief and plan links are filename-only', () => {
   assert.ok(code.includes('NEVER') && code.includes('**Depends-On:**') && code.includes('not DONE'), 'ax-code: Depends-On gate missing');
   assert.ok(code.includes('node <axis_root>/.axis/axis.mjs check-deps <selected plan path>'), 'ax-code: check-deps command missing');
   assert.ok(code.includes('Nonzero exit -> stop, report exact stderr output'), 'ax-code: check-deps nonzero gate missing');
-  assert.ok(review.includes('rolls up brief `DONE` + archives when all siblings `DONE`'), 'ax-review: brief DONE rollup missing');
+  assert.ok(review.includes('rolls up brief `DONE` + archives on all-siblings/S `DONE`'), 'ax-review: brief DONE rollup missing');
 });
 test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');

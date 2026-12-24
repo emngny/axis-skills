@@ -17,7 +17,7 @@ description: Implement a READY plan or confirmed S brief with tests and verifica
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
-Implement the selected plan exactly as specified, including unit tests and any planned ADR, with zero scope creep.
+Implement the selected plan exactly as specified, including unit tests (unless waived per brief) and any planned ADR, with zero scope creep.
 
 ## Artifact Identity
 - Resolve selected plan path only when explicitly selected for current job and inside resolved `<work_dir>`.
@@ -65,9 +65,9 @@ Implement the selected plan exactly as specified, including unit tests and any p
 - Resume only explicitly selected `IN_PROGRESS` plan with READY provenance marker.
 - NEVER start a sub-plan whose `**Depends-On:**` prerequisite is not DONE; plan stays READY.
 - NEVER add features, refactors, or architectural changes outside selected plan.
-- NEVER mark done until unit tests written and all verification commands pass.
+- NEVER mark done until unit tests written (unless the linked brief's ## Test Waiver has a reason other than exact `None`) and all verification commands pass.
 - Work on current branch; never create a branch or commit during implementation.
-- DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; subagent returns only failing test names + root-cause summaries.
+- DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; returns failing names + root causes.
 - ALWAYS ask user questions (incl. handoff) via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
 - Once per run before `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`../ax-init/axis.mjs`; skip silently if missing/unreadable; exit `0` = `MATCH`).
   - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; `Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`.
@@ -82,12 +82,12 @@ Implement the selected plan exactly as specified, including unit tests and any p
    - Before any implementation edit, run every Verification command; record as first bullet under plan `## Verification` (before `- **Commands:**`): `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
      - If `## Verification` already has a non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.
      - In large repos, you may run a scoped/targeted baseline command (record the scope in `- Baseline:`); Step 3 final Verification still runs every command in `## Verification`.
-   - Baseline FAIL -> record failing names verbatim; proceed; final pass iff failures subset of baseline failures; fix any new failure.
+   - Baseline FAIL -> record failing names; proceed; pass iff failures within baseline; fix new ones.
    - Explicitly selected resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
    - Resume: map Atomic Steps to existing code, record unfinished steps, implement only those, run every `Verification` command; refuse `**Status:** READY_FOR_REVIEW` until all steps' code exists and commands pass.
    - Crashed `IN_PROGRESS`: `Reset to READY` -> `node <axis_root>/.axis/axis.mjs set-status <plan path> READY --clear-marker`; selection itself is the no-code declaration (no git check; never automatically; canceled/stop -> no edits).
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
-   - S completion: after all verification commands pass, run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
+   - S completion: all pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
    - S verification: S briefs run the baseline check and enforce the 3-attempt fix cap, reporting `Baseline:` and `Fix attempts: N/3` in chat output without editing the `LOCKED` S brief.
      - If the exact context test commands already passed in this chat with no edits since, reuse that result as `Baseline:` instead of re-running.
      - Post-pass fix-loop failure / stop before re-pass (brief was READY_FOR_REVIEW at edit start) -> brief is LOCKED; S re-entry only via completion after full pass.
