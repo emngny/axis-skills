@@ -39,7 +39,7 @@ Perform a high-signal code review of current changes against the selected plan a
 - ALWAYS DELEGATE step 3 inspection — review itself, every change source in every affected repo — to subagent regardless of size; NEVER inspect inline as substitute, NEVER waive step 3.
 - Exception: S-brief fix-loop re-reviews (Step 6) run inline by the main agent; the devil's-advocate record rules below apply unchanged.
 - Subagent returns only concrete `file:line` findings + per-repo/source inspection record (result; failed check: exact command, exit status, error).
-- Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH.
+- Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH (evidence=command+result in record -> covered).
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent.
 - NEVER declare `PASSED` or set `DONE` without that record; no subagent or retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
   - Subagent error, timeout, or incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`. Inline fallback keeps the devil's-advocate rules below mandatory.
@@ -83,7 +83,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Retry -> rerun all failed checks; `PASSED` only when scope, bases, checks, changes complete and zero findings remain.
 4. **Audit 6 Dimensions:**
    - **Plan Fidelity:** Missing steps, wrong error codes, scope creep.
-   - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion; uncovered or failed AC -> HIGH finding.
+   - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion; uncovered or failed AC -> HIGH finding (evidence=command+result in record -> covered).
    - **Correctness:** Logic bugs, races, null/boundary failures.
    - **Security & Perf:** Injection, auth/data leaks, N+1, wasted allocations.
    - **Tests & Naming:** Missing edge-case assertions; `GLOSSARY.md` violations.
@@ -92,7 +92,7 @@ Perform a high-signal code review of current changes against the selected plan a
    - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests; `MEDIUM` performance/maintainability/glossary violation; `LOW` minor cleanup.
    - Omit empty tiers. Each finding: `- \`file:line\` — issue + 1-line fix`.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes exist, no findings remain.
-   - Complete on `PASSED`, LOW-only `Finish review`, or waived-MEDIUM `Finish review (waive MEDIUM)` (`CRITICAL`/`HIGH` never DONE) when prior `**Status:**` is `READY_FOR_REVIEW`:
+   - Complete on `PASSED`, LOW-only `Finish review`, or waived `Finish review (waive MEDIUM)` / `Finish review (waive HIGH)` (no CRITICAL; `CRITICAL` never DONE; waived listed in report, no plain `PASSED`) when prior `**Status:**` is `READY_FOR_REVIEW`:
      - Run `node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>` (validates rollup + `archive/` collisions).
      - Then run `node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>` (sets `DONE`, rolls up brief `DONE` + archives when all siblings `DONE`, or archives S brief).
    - Archived artifacts are terminal (`<work_dir>` root only; `archive/` excluded).
@@ -101,8 +101,8 @@ Perform a high-signal code review of current changes against the selected plan a
    - Never set `DONE` on incomplete/failed review; scope/base incomplete -> `REVIEW INCOMPLETE` with missing info, ask via native question tool to confirm scope or base.
 6. **Handoff:**
    - Inspection mode: skip this handoff entirely — report findings and stop; offer no fix options and run no status command.
-   - Stale context facts flagged -> ask via native question tool with exact proposed context.md diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
-   - Complete review -> ask *"Review complete. Next step?"* with `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`).
+   - Stale context facts flagged -> ask via native question tool with proposed diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit context.md (only never-edit exception), rejected -> untouched.
+   - Complete review -> ask *"Review complete. Next step?"* with `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`; or `Finish review (waive HIGH)` when no `CRITICAL` and any `HIGH`).
    - Recommended: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
    - Fix start (plan, except pre-loop DONE): record pre-loop `**Status:**` + marker presence; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
    - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies).
@@ -119,8 +119,8 @@ Perform a high-signal code review of current changes against the selected plan a
    - Post-loop: restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status; findings remain -> ask handoff again, then STOP.
    | Choice | Gate | Action / Guard |
    | :--- | :--- | :--- |
-   | `Finish review` or `Finish review (waive MEDIUM)` chosen + transitioned to `DONE` | Plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived-MEDIUM Finish | If committable in-scope changes exist, ask *"Plan is DONE. Commit changes?"* with `Commit (Recommended)`, `Commit & Push`, `Do nothing`. Else do not ask; end. |
-   | `Finish review` / `Finish review (waive MEDIUM)` without `DONE` transition | Findings remain or prior not `READY_FOR_REVIEW` | do not ask; end. |
+   | `Finish review` or waived `Finish review` chosen + transitioned to `DONE` | Plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived Finish | If committable in-scope changes exist, ask *"Plan is DONE. Commit changes?"* with `Commit (Recommended)`, `Commit & Push`, `Do nothing`. Else do not ask; end. |
+   | `Finish review` (incl. waived) without `DONE` transition | Findings remain or prior not `READY_FOR_REVIEW` | do not ask; end. |
    | `Commit` | Per repo with non-empty in-scope list (skip empty; never `git commit --` without paths) | `git -C <repo> add -- <in-scope paths>` then `git -C <repo> commit -m "<message>" -- <in-scope paths>`, message drafted from plan title so pre-staged out-of-scope files not committed; out-of-scope dirty files untouched, listed in report. |
    | `Commit & Push` | Commit above, then `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push, keep commit. Default-branch guard: `main`, `master`, or matches `origin/HEAD` -> ask `Keep local commit only (Recommended)`, `Push to <branch> anyway` (keep/unanswered -> skip push, keep commit, `push=skipped: default branch`). Else `git -C <repo> push origin <branch>`. |
    | `Do nothing` | Any | End without commit/push. |

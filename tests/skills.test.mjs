@@ -463,10 +463,15 @@ test('ax-review commit step includes tracked archived artifacts and non-ignored 
   assert.ok(review.includes('check-ignore -q'), 'ax-review: ignored archive-path check missing');
   assert.ok(review.includes('tracked deletions') && review.includes('skip archive destination') && review.includes('(Recommended)'), 'ax-review: ask-before-excluding option missing');
 });
-test('ax-review supports explicit waive for MEDIUM findings while blocking CRITICAL/HIGH', () => {
+test('ax-review supports explicit waive for MEDIUM/HIGH findings while blocking CRITICAL', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes('Finish review (waive MEDIUM)'), 'ax-review: waive MEDIUM option missing');
-  assert.ok(review.includes('`CRITICAL`/`HIGH` never DONE'), 'ax-review: CRITICAL/HIGH non-waivable rule missing');
+  assert.ok(review.includes('Finish review (waive HIGH)'), 'ax-review: waive HIGH option missing');
+  assert.ok(review.includes('when no `CRITICAL` and any `HIGH`'), 'ax-review: waive HIGH CRITICAL guard missing');
+  assert.ok(review.includes('`CRITICAL` never DONE'), 'ax-review: CRITICAL non-waivable rule missing');
+  assert.ok(!review.includes('`CRITICAL`/`HIGH` never DONE'), 'ax-review: stale CRITICAL/HIGH never DONE rule remains');
+  assert.ok(review.includes('waived listed in report, no plain `PASSED`'), 'ax-review: waived reporting rule missing');
+  assert.ok(review.includes('evidence=command+result in record -> covered'), 'ax-review: evidence-verified AC exception missing');
   assert.ok(!review.includes('`MEDIUM`+ never DONE'), 'ax-review: stale MEDIUM+ never DONE rule remains');
   assert.ok(review.includes('CRITICAL/HIGH') && review.includes('MEDIUM') && review.includes('`Finish review`'), 'ax-review: recommendation priority missing');
   assert.ok(review.includes('`Finish review`') && review.includes('waive MEDIUM') && review.includes('`DONE`'), 'ax-review: waive commit trigger missing');
