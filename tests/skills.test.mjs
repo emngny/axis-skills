@@ -421,6 +421,25 @@ test('Locate AXIS block is strictly shorter than pre-change 1645-char baseline',
   const len = locateSection('ax-grill').join('\n').length;
   assert.ok(len < 1645, `Locate AXIS length ${len} not smaller than 1645`);
 });
+test('Locate AXIS reuse line is identical across skills and follows Multiple bullet', () => {
+  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  const reuse = '- `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.';
+  for (const name of names) {
+    const block = locateSection(name);
+    assert.ok(block[2].includes('Multiple -> ask exact path'), `${name}: Multiple bullet out of place`);
+    assert.equal(block[3], reuse, `${name}: Locate AXIS reuse line missing or misplaced`);
+    assert.ok(block.join('\n').includes('already resolved earlier in this chat'), `${name}: Locate reuse phrase missing`);
+  }
+});
+test('axis.mjs sync checks ask once per chat and reuse unchanged earlier decisions', () => {
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('Once per chat'), `${name}: Once per chat missing`);
+    assert.ok(!content.includes('Once per run before'), `${name}: Once per run before remains`);
+    assert.ok(content.includes('Earlier chat decision'), `${name}: Earlier chat decision reuse missing`);
+    assert.ok(content.includes('pair changed'), `${name}: pair changed re-ask branch missing`);
+  }
+});
 test('installed ax-init carries axis.mjs beside SKILL.md', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-init-install-test-'));
   try {
