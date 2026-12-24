@@ -104,17 +104,12 @@ Perform a high-signal code review of current changes against the selected plan a
    - Stale context facts flagged -> ask wrt proposed diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit (only exception), rejected -> untouched.
    - Complete review -> ask *"Review complete. Next step?"* with `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`; or `Finish review (waive HIGH)` when no `CRITICAL` and any `HIGH`).
    - Recommended: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
-   - Fix start (plan, except pre-loop DONE): record pre-loop `**Status:**` + marker presence; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
-   - For pre-loop DONE: run no set-status command (plan stays DONE, no marker applies).
+   - Fix start (plan): record pre-loop `**Status:**` + marker presence; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
    - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED` before fixes (if not already LOCKED; no marker).
    - Apply fixes; re-run every verification command. All `set-status` calls below use `node <axis_root>/.axis/axis.mjs`.
    | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
    | :--- | :--- | :--- | :--- |
-   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 reusing stored `review_scope` without re-asking the scope question | marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
-   | Plan | `IN_PROGRESS` w/ marker | `set-status READY_FOR_REVIEW` -> re-run review from step 2 reusing stored `review_scope` without re-asking the scope question | marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision |
-   | Plan | `READY` | `set-status READY`; report that `/ax-code` is still required; no DONE | marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
-   | Plan | `DONE` | Pre-loop DONE -> set-status nothing; skip re-review; report restored status unchanged DONE | Plan stays DONE; report failure; no re-review for DONE decision |
-   | Plan | Other | `set-status` recorded value (missing -> leave `IN_PROGRESS`); skip re-review | marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
+   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 reusing stored `review_scope` without re-asking the scope question | marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision; marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
    | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief is `LOCKED` (run `set-status <linked brief path> LOCKED` if not already), report failure, no re-review for DONE decision |
    - Post-loop: restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status; findings remain -> ask handoff again, then STOP.
    | Choice | Gate | Action / Guard |

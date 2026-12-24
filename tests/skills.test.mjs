@@ -110,8 +110,9 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(review.includes('S-brief fix-loop re-reviews'), 'ax-review: S re-review delegation exception missing');
   assert.ok(review.includes('inline by the main agent'), 'ax-review: S re-review inline missing');
   assert.ok(review.includes("devil's-advocate record mandatory"), 'ax-review: S re-review devil\'s-advocate missing');
-  assert.ok(review.includes('For pre-loop DONE: run no set-status command'), 'ax-review: pre-loop DONE no-status missing');
-  assert.ok(review.includes('Pre-loop DONE -> set-status nothing'), 'ax-review: pre-loop DONE fix-loop missing');
+  assert.ok(!review.includes('For pre-loop DONE'), 'ax-review: dead pre-loop DONE branch remains');
+  assert.ok(!review.includes('Pre-loop DONE ->'), 'ax-review: dead DONE table row remains');
+  assert.ok(!review.includes('| Plan | `READY` |') && !review.includes('| Plan | `DONE` |') && !review.includes('| Plan | `Other` |') && !review.includes('IN_PROGRESS` w/ marker'), 'ax-review: dead fix-loop rows remain');
   assert.ok(skill.includes('S brief is `LOCKED`'), 'ax-code: S stop loop LOCKED missing');
   assert.ok(review.includes('S brief verification fails') && review.includes('`LOCKED`'), 'ax-review: S verification failure LOCKED missing');
   assert.ok(review.includes('explicit LOCKED S brief -> stop, route to `/ax-code`'), 'ax-review: explicit LOCKED S brief route missing');
@@ -224,7 +225,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('IN_PROGRESS -> /ax-code resume'));
   assert.ok(review.includes('DRAFT -> /ax-resolve'));
   assert.ok(review.includes('missing/unrecognized') && review.includes('owning skill'));
-  assert.ok(review.includes('report that `/ax-code` is still required'));
+  assert.ok(!review.includes('report that `/ax-code` is still required'), 'ax-review: dead READY row text remains');
   assert.ok(review.includes('Commit (Recommended)'));
   assert.ok(!review.includes('Commit & Push (Recommended)'));
   assert.ok(review.includes('Brief Acceptance Criteria') && review.includes('Acceptance Criterion'));
