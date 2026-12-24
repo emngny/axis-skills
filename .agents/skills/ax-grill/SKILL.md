@@ -72,7 +72,6 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
    - Each round: prefix the question set with remaining open points (`<N> open points remain`) and tell the user typing "lock" locks the brief with remaining ambiguity.
-   - Word each question so yes accepts the recommended answer.
    - This frontier rule governs every ax-grill question (interrogation, glossary, ADR, destination/selection).
    - Facts are found by the agent, never asked; decisions are the user's.
 4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and propose the definition to the user via the native question tool (Options: `Save to GLOSSARY`, `Edit definition`, `Skip (Recommended)`).
