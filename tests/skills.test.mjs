@@ -140,7 +140,7 @@ test('ax-grill triages S work and word caps are gone', () => {
   assert.ok(grill.includes('S short path (Recommended)'), 'ax-grill: S triage missing');
   assert.ok(grill.includes('## Implementation Steps'), 'ax-grill: S brief section missing');
   assert.ok(code.includes('LOCKED') && code.includes('Implementation Steps') && code.includes('proceed without a plan'), 'ax-code: S gate missing');
-  assert.ok(grill.includes('M path (3-5 files, <=8 steps; plan+resolve in one chat) (Recommended)'), 'ax-grill: M triage missing');
+  assert.ok(grill.includes('M path (<=5 files, <=8 steps; plan+resolve in one chat) (Recommended)'), 'ax-grill: M triage missing');
   assert.ok(grill.includes('**Size:**'), 'ax-grill: Size field missing');
   assert.ok(plan.includes('**Size:**'), 'ax-plan: Size field missing');
   const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M') && line.includes('without asking'));
@@ -548,12 +548,17 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
   }
   const planSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   const codeSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(planSkill.includes('(3-5 files and <=8 steps)'), 'ax-plan: canonical inclusion form missing');
-  assert.ok(codeSkill.includes('(3-5 files and <=8 steps)'), 'ax-code: canonical inclusion form missing');
+  assert.ok(planSkill.includes('(<=5 files and <=8 steps)'), 'ax-plan: canonical inclusion form missing');
+  assert.ok(codeSkill.includes('(<=5 files and <=8 steps)'), 'ax-code: canonical inclusion form missing');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
     const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(skill.includes('(3-5 files and <=8 steps)'), `${name}: canonical inclusion form missing`);
+    assert.ok(skill.includes('(<=5 files and <=8 steps)'), `${name}: canonical inclusion form missing`);
+    assert.ok(!skill.includes('(3-5 files and <=8 steps)'), `${name}: stale lower-bound inclusion remains`);
   }
+  const grillSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(grillSkill.includes('exceeds the S bounds but is within M bounds'), 'ax-grill: M triage must exclude S-sized work');
+  assert.ok(grillSkill.includes('`Full flow (Recommended)`'), 'ax-grill: large-branch Full flow recommendation missing');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes('(3-5 files'), 'README: stale M lower bound remains');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
     const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(!skill.includes('3-5 files or <=8 steps'), `${name}: stale M inclusion form remains`);

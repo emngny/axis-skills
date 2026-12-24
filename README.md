@@ -74,7 +74,7 @@ npx skills update --source emngny/axis-skills -g
 ## What we did well
 
 - **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan or an eligible `LOCKED` S brief; explicitly selected `IN_PROGRESS` work can resume with READY provenance (`.agents/skills/ax-code/SKILL.md`).
-- **Size-based fresh-chat handoffs** — `S` briefs continue in the same chat through `/ax-review`. `M` work (3-5 files, <=8 steps) keeps `ax-plan`, `ax-resolve`, and `ax-code` in one chat and recommends a fresh chat before `/ax-review`. `L` plans recommend a fresh chat after `/ax-resolve` and after `/ax-code`, printing a copy-pasteable handoff block (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`).
+- **Size-based fresh-chat handoffs** — `S` briefs continue in the same chat through `/ax-review`. `M` work (<=5 files, <=8 steps) keeps `ax-plan`, `ax-resolve`, and `ax-code` in one chat and recommends a fresh chat before `/ax-review`. `L` plans recommend a fresh chat after `/ax-resolve` and after `/ax-code`, printing a copy-pasteable handoff block (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`).
 - **Safe, atomic archiving** — after review marks every plan and brief `DONE`, `axis.mjs archive` verifies the full chain is `DONE` and checks for `archive/` collisions before moving a single file.
 - **Adversarial inline fallback** — when a host lacks subagent tools, inline audits require a devil's-advocate section with at least 2 `file:line`-referenced challenges from different categories before `READY` or `PASSED`.
 - **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
@@ -92,7 +92,7 @@ There are great agent skill packs out there. Here is where AXIS intentionally dr
 | **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
 | **Footprint & setup** | **6 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
 | **Token & chat hygiene** | Size-based fresh-chat handoffs (S same-chat; M before review; L before code & review) + lazy `ADR Index` + inline self-contained skills | Thorough multi-stage flow (heavier on tokens for small tasks) | Lightweight by design |
-| **Small-task escape hatch** | `S short path` (<=2 files, <=4 steps) + `M path` (3-5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
+| **Small-task escape hatch** | `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
 | **Best fit** | Teams & builders who want strict gates, clean artifacts, and serious Git review | Developers who want a full opinionated TDD ecosystem | Developers who want speed with minimal structure |
 
 *Projects evolve fast — this compares each repo's primary design focus as of December 2026.*
