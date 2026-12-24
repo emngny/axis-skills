@@ -71,7 +71,7 @@ Cancel -> write nothing from step 4 onward, report cancelled, and stop; the call
 Initialize these files -> continue at step 4; the create-if-missing steps below still skip targets that exist.
 
 4. **Create Context:** At the selected location, create `.axis/context.md` only if missing.
-   - Keep it strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints, an empty `## ADR Index` section, and `Work Dir:`.
+   - Keep the template body (everything except the `## ADR Index` section) strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints, an empty `## ADR Index` section, and `Work Dir:`. ADR Index growth is exempt from this budget.
    - For any new setup (root or child), record `Work Dir: .axis/work` (relative to `<axis_root>`).
    - Leave an existing context unchanged, including any existing `Work Dir:` value.
 5. **Create Glossary:** Create `<axis_root>/.axis/GLOSSARY.md` only if missing.

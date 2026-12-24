@@ -162,6 +162,9 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(init.includes('Leave work dir ignored (Recommended)'), 'ax-init: leave ignored option missing');
   assert.ok(init.includes('Add gitignore exception so work is tracked'), 'ax-init: gitignore exception option missing');
   assert.ok(init.includes('Approve .gitignore write (Recommended)'), 'ax-init: gitignore write approval option missing');
+  assert.ok(init.includes('template body (everything except the `## ADR Index` section) strictly under 250 tokens'), 'ax-init: body-only budget scope missing');
+  assert.ok(init.includes('ADR Index growth is exempt from this budget'), 'ax-init: index growth exemption missing');
+  assert.ok(!init.includes('Keep it strictly under 250 tokens;'), 'ax-init: stale unscoped budget rule remains');
 });
 test('ax-grill destination check rejects DONE resume', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
