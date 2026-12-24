@@ -48,7 +48,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - Dated plan without metadata, missing/out-of-directory link, identity mismatch, or conflicting current-job selection -> blocker: ask the user to select/correct the pair; never guess a path.
 - Missing brief:
   - Selected plan's linked brief is missing -> stop and direct the user to `/ax-grill`.
-  - Patch only the selected plan in place; preserve its path and all other plans.
+  - Patch only the selected plan file (sole exception: step 5 brief-link repair); preserve its path and all other plans.
   - Never rename or delete artifacts.
 
 ## Hard Gates
@@ -66,12 +66,12 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 - Once per run before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
   - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`).
     - Update -> write sibling verbatim (error -> stop, report path/error); keep/unanswered -> continue with local copy (no re-prompt).
-- ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent, regardless of plan size.
-  - NEVER inspect inline as a substitute and NEVER waive step 2.
+- ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
+  - NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.
   - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).
-  - Follow-up read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) likewise go to a subagent.
-  - NEVER set `READY` without that subagent inspection record.
-    - If no subagent is available, or after retry/fallback is declined (`Stop here`) -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
+  - Follow-up read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) likewise go to a subagent (when a subagent tool exists).
+  - NEVER set `READY` without that inspection record (subagent or inline).
+    - After retry/fallback is declined (`Stop here`) -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
     - Subagent error, timeout, or incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`. Inline fallback keeps the devil's-advocate rules below mandatory.
   - Host without a subagent tool -> audit inline yourself; inspection record remains mandatory; absent -> RESOLVE INCOMPLETE, keep DRAFT.
     - Inline audit is adversarial: before READY, the inspection record must contain a devil's-advocate section.
@@ -82,7 +82,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 ## Workflow
 1. **Load Artifacts & Gates:** Apply `Locate AXIS` and `Artifact Identity`.
    - Read only the selected linked brief and plan paths, then selected AXIS context, glossary, and relevant ADR files.
-2. **Audit Against 4 Checks:** delegated to a subagent per Hard Gates (never inline):
+2. **Audit Against 4 Checks:** delegated to a subagent per Hard Gates (never inline when a subagent tool exists):
     - **Zero-Context Test:** Can a developer execute every step without reading the selected brief or guessing inputs, outputs, error codes, or reused helpers?
     - **Scope & Criteria:** Is every Acceptance Criterion in the selected brief covered? Remove any scope creep.
     - **Codebase Reality:** Spot-check referenced paths/symbols in the codebase. Flag hidden breaking changes, security, or performance risks.
@@ -102,7 +102,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
      - This plan's filename is already present among the `**Plan:**` lines -> continue without editing the brief.
      - Brief `**Status:**` is `DONE` -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the terminal brief.
      - Brief status is any other value -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch.
-   - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
+   - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** (or inline record) may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
      - Inline audits also require the adversarial section above; absent or short -> RESOLVE INCOMPLETE, keep DRAFT.
    - Then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY`.
    - Script missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.

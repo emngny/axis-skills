@@ -230,6 +230,17 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('At least 2 counted challenges'));
   assert.ok(resolve.includes('half-specified contract'));
   assert.ok(review.includes('fake-green test'));
+  assert.ok(!resolve.includes('If no subagent is available'), 'ax-resolve: stale no-subagent INCOMPLETE rule remains');
+  assert.ok(resolve.includes('After retry/fallback is declined'), 'ax-resolve: declined-fallback rule missing');
+  assert.ok(resolve.includes('RESOLVE INCOMPLETE'), 'ax-resolve: RESOLVE INCOMPLETE missing');
+  assert.ok(!review.includes('no subagent or retry/fallback declined'), 'ax-review: stale no-subagent INCOMPLETE rule remains');
+  assert.ok(review.includes('retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`'), 'ax-review: declined-fallback rule missing');
+  assert.ok(resolve.includes('inspection record (subagent or inline)'), 'ax-resolve: generalized record rule missing');
+  assert.ok(review.includes('inspection record (subagent or inline)'), 'ax-review: generalized record rule missing');
+  assert.ok(resolve.includes('(sole exception: step 5 brief-link repair)'), 'ax-resolve: patch-only exception missing');
+  assert.ok(resolve.includes('never inline when a subagent tool exists'), 'ax-resolve: unqualified never-inline remains');
+  assert.ok(review.includes('-> subagent (when a subagent tool exists)'), 'ax-review: unqualified follow-up delegation remains');
+  assert.ok(review.includes('absent -> REVIEW INCOMPLETE'), 'ax-review: bare INCOMPLETE shorthand remains');
   assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>'));
   assert.ok(review.includes('Do nothing'));
   assert.ok(review.includes('only when tracked'));

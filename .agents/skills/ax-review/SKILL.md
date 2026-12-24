@@ -36,16 +36,16 @@ Perform a high-signal code review of current changes against the selected plan a
 ## Hard Gates
 - NEVER comment on formatting, whitespace, lintable style.
 - NEVER modify code during review unless user explicitly chooses handoff fixes.
-- ALWAYS DELEGATE step 3 inspection — review itself, every change source in every affected repo — to subagent regardless of size; NEVER inspect inline as substitute, NEVER waive step 3.
+- ALWAYS DELEGATE step 3 inspection (when a subagent tool exists) — review itself, every change source in every affected repo — to subagent; NEVER inspect inline as substitute, NEVER waive step 3.
 - Exception: S-brief fix-loop re-reviews (Step 6) run inline by the main agent; the devil's-advocate record rules below apply unchanged.
 - Subagent returns only concrete `file:line` findings + per-repo/source inspection record (result; failed check: exact command, exit status, error).
 - Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH (evidence=command+result in record -> covered).
-- Follow-up read/search/verify tasks (call-site, test coverage) -> subagent.
-- NEVER declare `PASSED` or set `DONE` without that record; no subagent or retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
+- Follow-up read/search/verify tasks (call-site, test coverage) -> subagent (when a subagent tool exists).
+- NEVER declare `PASSED` or set `DONE` without that inspection record (subagent or inline); retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
   - Subagent error, timeout, or incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`. Inline fallback keeps the devil's-advocate rules below mandatory.
-- Host without a subagent tool -> inspect inline yourself; inspection record mandatory; absent -> REVIEW INCOMPLETE.
-  - Inline inspection is adversarial: before PASSED or DONE, the inspection record must contain a devil's-advocate section.
-  - Count toward it only record lines with a file:line target and an outcome (finding or clear); a heading without referenced lines does not count.
+- Host without a subagent tool -> inspect inline yourself; record mandatory; absent -> REVIEW INCOMPLETE.
+  - Inline inspection is adversarial: before PASSED or DONE, record must contain a devil's-advocate section.
+  - Count only record lines with file:line + outcome (finding/clear); headings alone don't count.
   - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, fake-green test, missed change source.
   - Adversarial section missing or short -> REVIEW INCOMPLETE.
 - ALWAYS ask user via host native question tool, multiple-choice, exactly one `(Recommended)`; plain text fallback only if no tool.
