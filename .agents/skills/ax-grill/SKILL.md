@@ -71,6 +71,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - M exceeds M bounds (3-5 files or <=8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
+   - Each round: prefix the question set with remaining open points (`<N> open points remain`) and tell the user typing "lock" locks the brief with remaining ambiguity.
    - Word each question so yes accepts the recommended answer.
    - This frontier rule governs every ax-grill question (interrogation, glossary, ADR, destination/selection).
    - Facts are found by the agent, never asked; decisions are the user's.

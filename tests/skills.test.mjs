@@ -369,6 +369,8 @@ test('ax-grill asks frontier rounds without a per-turn cap', () => {
   ]) {
     assert.ok(grill.includes(phrase), `ax-grill: missing "${phrase}"`);
   }
+  assert.ok(grill.includes('<N> open points remain'), 'ax-grill: visible open-point count missing');
+  assert.ok(grill.includes('typing "lock" locks the brief with remaining ambiguity'), 'ax-grill: visible lock escape missing');
   assert.ok(!grill.includes('3-4 high-impact questions'), 'ax-grill: per-turn cap still present');
 });
 test('ax-grill specifies Turkish transliteration mapping matching ax-plan', () => {
