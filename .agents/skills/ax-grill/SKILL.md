@@ -29,6 +29,8 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
   - Check the exact destination before writing.
   - If it exists, ask with the native question tool whether to resume that exact brief or start a distinct topic/identity; recommend starting a distinct job.
   - If the existing brief's `**Status:**` is DONE -> do not offer resume; say DONE briefs are terminal and continue with the distinct-topic path below.
+  - Destination equals `<selected_brief_path>` carried from a step 6 `Revise brief` return in this session -> skip this check and rewrite that brief.
+  - Carried-path rewrite counts as resume for `**Status:**`/`**Plan:**` preservation and demotion.
   - If resuming, preserve and continue its content rather than resetting it.
   - When resuming, preserve the brief's existing `**Status:**` and `**Plan:**` metadata; never downgrade `PLANNED` to `LOCKED`. (DONE never reaches resume per the rule above.)
   - Never overwrite another task or rename existing artifacts.
@@ -99,7 +101,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
-   - On `Revise brief`, return to step 3; on `Stop here`, end.
+   - On `Revise brief`, return to step 3 carrying `<selected_brief_path>`; on `Stop here`, end.
    - Confirmed S -> step 6 options `Continue with ax-code in this chat (Recommended)`, `Revise brief`, `Stop here` instead of ax-plan options.
    - Use actual resolved `<work_dir>` path in the handoff.
 

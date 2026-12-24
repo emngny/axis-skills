@@ -172,6 +172,9 @@ test('ax-grill destination check rejects DONE resume', () => {
   assert.ok(grill.includes('DRAFT/DONE plans untouched'), 'ax-grill: DRAFT/DONE untouched pin missing');
   assert.ok(grill.includes('No content change -> no demotion, no warning'), 'ax-grill: no-change resume pin missing');
   assert.ok(grill.includes('capture the brief body as read at resume start'), 'ax-grill: resume body capture pin missing');
+  assert.ok(grill.includes('carrying `<selected_brief_path>`'), 'ax-grill: Revise return path carry missing');
+  assert.ok(grill.includes('skip this check and rewrite that brief'), 'ax-grill: Revise destination-check skip missing');
+  assert.ok(grill.includes('counts as resume for `**Status:**`/`**Plan:**` preservation and demotion'), 'ax-grill: carried-path resume binding missing');
 });
 test('ax-review gates archive on brief DONE rollup', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
