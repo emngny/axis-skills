@@ -126,6 +126,9 @@ test('ax-code records baseline and caps fix attempts', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('Baseline: PASS'), 'ax-code: baseline record missing');
   assert.ok(code.includes('maximum 3 attempts'), 'ax-code: retry cap missing');
+  assert.ok(code.includes('rewrite each `Unknown—ask at review` cell'), 'ax-code: starting-HEAD base recording missing');
+  assert.ok(code.includes('explicit `Branch:`/`Commit:` rows stay'), 'ax-code: explicit base rows must stay untouched');
+  assert.ok(code.includes('failure -> leave `Unknown`, report in chat'), 'ax-code: HEAD failure fallback missing');
   assert.ok(code.includes('never create a branch'), 'ax-code: no-branch gate missing');
   const stepsStart = plan.indexOf('## Atomic Steps');
   const testsAt = plan.indexOf('**Write Unit Tests**', stepsStart);

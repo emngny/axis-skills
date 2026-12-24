@@ -27,14 +27,14 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 - Offer only if brief `PLANNED` + one filename-only `**Plan:**` link + plan `READY`; `IN_PROGRESS` resume-only; `READY_FOR_REVIEW`/`DONE` never.
 - Also enumerate eligible `LOCKED` S briefs (dated root file, no `archive/`, `Size: S`/`S (approved exception)`, `## Implementation Steps`, zero `Plan:` lines)
   via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_PLAN`, `BLOCKED_READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, `MARKERLESS_IN_PROGRESS`) in the same candidate pool as READY plans.
-- `BLOCKED_READY_PLAN` (`prerequisites not DONE` / `broken Depends-On`) never enter the candidate pool or auto-select; print every BLOCKED_READY_PLAN line verbatim (one per line) before selection.
+- `BLOCKED_READY_PLAN` (`prerequisites not DONE`) never enter the candidate pool or auto-select; print every BLOCKED_READY_PLAN line verbatim before selection.
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.
 - Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
 - READY plans or eligible LOCKED S briefs also exist -> print listing first, then combined-pool selection proceeds; never silently skip markerless plans.
 - Auto-select one candidate; multiple -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
-- Blocked chain (no launchable candidate or explicit blocked pick): BFS `Depends-On:` in declared order (visited breaks cycles, any intermediate status); first `READY_PLAN` = sole candidate.
-- Missing/cyclic/bad-link on walk or no launchable ancestor -> print BLOCKED lines; broken -> `/ax-resolve`, else stop. Explicit blocked selection: no listing fallback; `Stop here` always optional.
+- Blocked chain (no candidate/blocked pick): BFS `Depends-On:` in declared order (visited breaks cycles, any intermediate status); first `READY_PLAN` = sole candidate.
+- Missing/cyclic/bad-link or no launchable ancestor -> print BLOCKED lines; broken -> `/ax-resolve`, else stop. Explicit pick: no fallback; `Stop here` available.
 - Question canceled -> stop: no candidate selected, modify no files.
 - Zero READY plans or eligible LOCKED S briefs + markerless `IN_PROGRESS` plan(s) -> list every exact path before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
   - Ask: `Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`.
@@ -60,7 +60,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
   - A new implementation requires `**Status:** READY`.
   - An explicitly selected resume requires `**Status:** IN_PROGRESS` and `**Implementation started from:** READY`.
   - `DRAFT` plan -> `/ax-resolve`.
-  - `IN_PROGRESS` plan without marker is never sent to `/ax-resolve` directly: use recovery prompt (`Stop here (Recommended)` / `Reset to READY (no code written)` / `Return plan to DRAFT and run ax-resolve`).
+  - `IN_PROGRESS` plan without marker is never sent to `/ax-resolve` directly: recovery prompt (`Stop here (Recommended)` / `Reset to READY (no code written)` / `Return plan to DRAFT and run ax-resolve`).
   - `READY_FOR_REVIEW` or `DONE` plans -> `/ax-review`.
 - Start new implementation only when one AXIS location selected, brief+plan exist, plan `READY`.
 - Resume only explicitly selected `IN_PROGRESS` plan with READY provenance marker.
@@ -77,14 +77,15 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 
 ## Workflow
 1. **Gate Check:** Apply `Locate AXIS` + `Artifact Identity`. Read exact linked brief, selected plan paths, `<axis_root>/.axis/context.md`.
-   - New implementation: run `node <axis_root>/.axis/axis.mjs check-deps <selected plan path>` (validates missing/unreadable siblings, cycles, and non-`DONE` prerequisites; exit `0` = `OK`).
+   - New implementation: run `node <axis_root>/.axis/axis.mjs check-deps <selected plan path>` (missing/cycle/non-DONE prereqs; exit `0` = `OK`).
    - Nonzero exit -> stop, report exact stderr output, edit nothing; plan stays `READY`; broken sibling -> `/ax-resolve`; non-DONE prerequisite -> blocked chain above.
    - All prerequisites DONE -> verify `**Status:** READY`, then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> IN_PROGRESS --marker-ready` before any implementation edit.
+   - Baseline step: rewrite each `Unknown—ask at review` cell in plan `Repository Review Bases` to `Commit: <HEAD>` via `git -C <repo> rev-parse HEAD` (explicit `Branch:`/`Commit:` rows stay; failure -> leave `Unknown`, report in chat).
    - Before edits, run all Verification commands; record first bullet under plan `## Verification`: `- Baseline: PASS <passed>/<total>` or `- Baseline: FAIL <test names>`.
      - If `## Verification` already has a non-placeholder `- Baseline: PASS|FAIL ...` recorded at current `HEAD` with no edits since, reuse it instead of re-running baseline.
-     - In large repos, you may run a scoped/targeted baseline command (record the scope in `- Baseline:`); Step 3 final Verification still runs every command in `## Verification`.
+     - Large repos: scoped/targeted baseline ok (note scope in `- Baseline:`); final runs every command.
    - Baseline FAIL -> record failing names; proceed; pass iff failures within baseline; fix new ones.
-   - Explicitly selected resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
+   - Explicit resume: verify `**Status:** IN_PROGRESS` + marker, retain both. Never add the marker to an existing `IN_PROGRESS` plan.
    - Resume: map Atomic Steps to existing code, record leftovers, do only those, run every `Verification` command; refuse `READY_FOR_REVIEW` until steps done + commands pass.
    - Crashed `IN_PROGRESS`: `Reset to READY` -> `node <axis_root>/.axis/axis.mjs set-status <plan path> READY --clear-marker`; selection itself is the no-code declaration (no git check; never auto; cancel -> no edits).
    - S execution: follow brief Implementation Steps; Verification = brief Acceptance Criteria + context test commands.
@@ -98,12 +99,12 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every command in `Verification` (tests, lint, build); fix failures caused by your changes, re-run until green.
-   - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; `DONE` set only by `/ax-review` after pass).
+   - All verification commands pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY_FOR_REVIEW` (never `DONE`; only `/ax-review` sets it).
    - Fix loop maximum 3 attempts; attempt = fix + rerun; counter increments per failed rerun, recorded as `- Fix attempts: N/3`.
    - Third failure -> stop, native question tool prompt `Fix loop exhausted after 3 attempts.`
      - Plan work options: `Stop here (Recommended)`, `Try one more fix`, `Return plan to DRAFT and run ax-resolve`.
      - `S` brief options: `Stop here (Recommended)`, `Try one more fix`.
-   - `Return plan to DRAFT and run ax-resolve` -> run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then load skill `ax-resolve` via the `skill` tool.
+   - `Return plan to DRAFT and run ax-resolve` -> set-status DRAFT --clear-marker (above), then load `ax-resolve`.
    - User choice of another attempt resets counter to 0, records `- Fix attempts: 0/3`.
 4. **Blocker Escalation:** Codebase contradicts plan -> STOP, native question tool; never silently improvise.
    - Plan work options: `Stop here (Recommended)`, `Return plan to DRAFT and run ax-resolve`, `Continue despite contradiction`.
