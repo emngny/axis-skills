@@ -576,6 +576,19 @@ test('ax-code step 4 defines blocker escalation options and DRAFT exit', () => {
   assert.ok(step4.includes('reports the deviation in chat only (brief body unchanged)'), 'ax-code step 4: missing S brief chat-only deviation rule');
   assert.ok(code.includes('never offer `Reset to READY`; resume it and use step 4'), 'ax-code: missing code-written reset guidance');
 });
+test('ax-code markerless recovery offers DRAFT exit, path-then-action, selection-as-declaration', () => {
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('Multiple markerless plans -> first ask which exact path'), 'ax-code: missing markerless path-then-action flow');
+  assert.ok(code.includes('Markerless `IN_PROGRESS` plan with code already written -> recovery prompt'), 'ax-code: missing markerless code-written branch');
+  assert.ok(code.includes('never resume (resume requires the marker)'), 'ax-code: missing markerless no-resume rule');
+  assert.ok(code.includes('selection itself is the no-code declaration (no git check'), 'ax-code: missing selection-as-declaration rule');
+  assert.ok(!code.includes('confirm no implementation code was written'), 'ax-code: stale confirm rule remains');
+  assert.ok(code.includes('is never sent to `/ax-resolve` directly'), 'ax-code: gate missing direct-send distinction');
+  const recovery = code.slice(code.indexOf('markerless `IN_PROGRESS` plan(s)'), code.indexOf('exactly one `IN_PROGRESS` plan with'));
+  assert.ok(recovery.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`'), 'ax-code: recovery prompt options missing');
+  assert.ok(recovery.includes('set-status <selected plan path> DRAFT --clear-marker'), 'ax-code: recovery DRAFT command missing');
+  assert.ok(recovery.includes('(no `- Deviation:` record; written code stays)'), 'ax-code: recovery no-Deviation rule missing');
+});
 test('ax-review guards Commit & Push on default branch', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes('Default-branch guard:'), 'ax-review: default-branch guard missing');
