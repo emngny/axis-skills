@@ -26,8 +26,9 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 - Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006).
 - Explicit selection by filename matches no record -> stop, report the name and `no matching entry`; no fallback offer.
 - Explicit selection matches a record with `eligible:false` -> stop, report record `reason` verbatim; do not offer that entry.
-- Candidate pool = records with kind `READY_PLAN` or `LOCKED_S_BRIEF` with `eligible:true`; present exact resolved paths. Exactly one `READY_PLAN` record -> auto-select it; multiple -> native question tool, every exact path, `None—provide an exact path (Recommended)`.
-- Never auto-select a LOCKED S brief: even a single `LOCKED_S_BRIEF` record is presented for explicit selection (an explicitly selected LOCKED S brief with Implementation Steps -> proceed without a plan); cancel/dismiss -> stop, modify no files.
+- Candidate pool = records with kind `READY_PLAN` or `LOCKED_S_BRIEF` with `eligible:true`; present exact resolved paths. Exactly one eligible record -> auto-select it, announce `Auto-selected only candidate: <exact path>`;
+  a single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`; multiple -> native question tool, every exact path, `None—provide an exact path (Recommended)`.
+- Selected `LOCKED_S_BRIEF` with Implementation Steps -> proceed without a plan; cancel/dismiss -> stop, modify no files.
 - `MARKERLESS_IN_PROGRESS` (`eligible:false`) -> never resume, recovery prompt only.
   - Before any selection, list every markerless `IN_PROGRESS` plan by exact resolved path (plain text, one per line).
   - Ask: `Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`.

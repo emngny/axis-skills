@@ -178,13 +178,19 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(init.indexOf('!.axis/') < init.indexOf('/.axis/*') && init.indexOf('/.axis/*') < init.indexOf('!.axis/context.md'), 'ax-init: gitignore pattern order missing');
   assert.ok(init.includes('Leave work dir ignored (Recommended)'), 'ax-init: leave ignored option missing');
   assert.ok(init.includes('Add gitignore exception so work is tracked'), 'ax-init: gitignore exception option missing');
-  assert.ok(init.includes('Approve .gitignore write (Recommended)'), 'ax-init: gitignore write approval option missing');
+  assert.ok(init.includes('Approve bundled init writes (Recommended)'), 'ax-init: bundled write approval option missing');
+  assert.ok(init.includes('Skip bundled init writes'), 'ax-init: bundled write skip option missing');
+  assert.ok(init.includes('CANCELLED'), 'ax-init: bundled denial CANCELLED report missing');
+  assert.ok(!init.includes('Approve .gitignore write (Recommended)'), 'ax-init: stale per-target gitignore approval remains');
+  assert.ok(!init.includes('Approve AGENTS.md writes (Recommended)'), 'ax-init: stale per-target AGENTS approval remains');
+  assert.ok(!init.includes('Initialize these files (Recommended)'), 'ax-init: stale initialize write gate remains');
   assert.ok(init.includes('template body (everything except the `## ADR Index` section) strictly under 250 tokens'), 'ax-init: body-only budget scope missing');
   assert.ok(init.includes('ADR Index growth is exempt from this budget'), 'ax-init: index growth exemption missing');
   assert.ok(!init.includes('Keep it strictly under 250 tokens;'), 'ax-init: stale unscoped budget rule remains');
   assert.ok(init.includes('Explicit selection:** User-named resolved path in this chat'), 'ax-init: explicit selection definition missing');
   assert.ok(init.includes('handoff block'), 'ax-init: handoff block selection clause missing');
   assert.ok(init.includes('cannot be committed or backed up via Git from this folder'), 'ax-init: unversioned no-commit/no-backup wording pin missing');
+  assert.ok(init.includes('report exact expected path and earlier writes'), 'ax-init: exact expected path wording pin missing');
   assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').includes('Hosts without slash commands'), 'ax-resolve: slashless fallback missing');
   assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').includes('Hosts without slash commands'), 'ax-code: slashless fallback missing');
 });
@@ -391,7 +397,7 @@ test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () =
   assert.ok(init.includes('step 10 reports each pointer target SKIPPED'), 'ax-init: denied pointer SKIPPED report pin missing');
   assert.ok(init.includes('workspace-root target'), 'ax-init: workspace-root pointer target missing');
   assert.ok(init.includes('newline'), 'ax-init: pointer newline guard missing');
-  assert.ok(init.indexOf('Host pointers') < init.indexOf('Approve AGENTS.md writes (Recommended)'), 'ax-init: pointer diff must precede approval ask');
+  assert.ok(init.includes('Host pointers') && init.includes('Add these AGENTS.md/pointer diffs to bundle before asking.'), 'ax-init: pointer diff must join bundle before ask');
 });
 test('Locate AXIS blocks document filename-only links without legacy recovery', () => {
   const block = locateSection('ax-grill').join('\n');
@@ -472,6 +478,7 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     'Else do not ask; end.',
     'Else `git -C <repo> push origin <branch>`.',
     'or correct and rerun failed Git checks (Recommended)',
+    'Count record lines with file:line + outcome',
   ]) {
     assert.ok(review.includes(phrase), `ax-review: guard phrase "${phrase}" missing`);
   }
@@ -589,7 +596,7 @@ test('ax-code and ax-review select via axis.mjs discover --json records', () => 
   assert.ok(code.includes('axis.mjs discover --json'), 'ax-code: discover --json invocation missing');
   assert.ok(code.includes('LOCKED_S_BRIEF') && code.includes('READY_PLAN'), 'ax-code: accepted kinds missing');
   assert.ok(code.includes('Candidate pool = records with kind'), 'ax-code: candidate pool phrase missing');
-  assert.ok(code.includes('never auto-select'), 'ax-code: explicit S brief rule missing');
+  assert.ok(code.includes('a single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`'), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
   assert.ok(!code.includes('(resume-only)'), 'ax-code: stale resume-only pool remains');
   assert.ok(code.includes('(approved exception)'), 'ax-code: approved-exception marker missing');
   assert.ok(code.includes('/ax-plan'), 'ax-code: full-flow route missing');
@@ -713,7 +720,7 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.includes('Update ADR README (Recommended)'), 'ax-init: missing ADR README sync prompt');
   assert.ok(init.includes('approved `<axis_root>/docs/adr/README.md` update'), 'ax-init: missing ADR README Hard Gate exception');
-  assert.ok(init.includes('Initialize these files (Recommended)'), 'ax-init: missing create-if-missing approval option');
+  assert.ok(init.includes('Approve bundled init writes (Recommended)'), 'ax-init: missing bundled approval option');
   assert.ok(init.includes('Cancel -> write nothing from step 4 onward'), 'ax-init: missing create-if-missing Cancel semantics');
   assert.ok(init.includes('compute the missing set'), 'ax-init: missing create-if-missing set computation');
   assert.ok(init.includes('If that set is non-empty, list it'), 'ax-init: missing create-if-missing listing condition');
@@ -852,4 +859,29 @@ test('skills honor persistent preferences from context.md', () => {
   for (const key of ['review-scope', 'commit', 'push-default-branch']) {
     assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
   }
+});
+test('ax-init bundled init approval shows one combined diff and denies cleanly', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('Approve bundled init writes (Recommended)'), 'ax-init: bundled approval option missing');
+  assert.ok(init.includes('Skip bundled init writes'), 'ax-init: bundled skip option missing');
+  assert.ok(init.includes('CREATED DIR <path>'), 'ax-init: created Work Dir bundle line missing');
+  assert.ok(init.includes('CANCELLED'), 'ax-init: bundled denial CANCELLED missing');
+  assert.ok(init.includes('step 10 reports each pointer target SKIPPED'), 'ax-init: pointer SKIPPED pin missing');
+  assert.ok(init.includes('the calling skill does not proceed'), 'ax-init: cancel regression pin missing');
+  assert.ok(init.includes('compute the missing set') && init.includes('If that set is non-empty, list it'), 'ax-init: missing-set listing pins missing');
+  assert.ok(!init.includes('Approve .gitignore write (Recommended)'), 'ax-init: stale per-target gitignore approval remains');
+  assert.ok(!init.includes('Approve AGENTS.md writes (Recommended)'), 'ax-init: stale per-target AGENTS approval remains');
+  assert.ok(!init.includes('Initialize these files (Recommended)'), 'ax-init: stale initialize write gate remains');
+  assert.ok(init.includes('Step 8 verification probes') || init.includes('verification probes immediately after'), 'ax-init: post-write probe ordering missing');
+});
+test('single-candidate auto-select announces only candidate in plan resolve code review', () => {
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('Auto-selected only candidate: <exact path>'), `${name}: single-candidate announcement missing`);
+  }
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('a single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`'), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
+  assert.ok(!code.includes('even a single `LOCKED_S_BRIEF`'), 'ax-code: stale explicit LOCKED_S_BRIEF must-ask rule remains');
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  assert.ok(grill.includes('1 match -> `<axis_root>`'), 'ax-grill: single location auto-select wording missing');
 });

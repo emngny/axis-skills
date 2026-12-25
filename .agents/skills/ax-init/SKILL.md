@@ -36,16 +36,16 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      ask via the native question tool: repo root (Recommended) / current folder / Stop here; chosen root used thereafter; re-run step 1 before step 3.
    - Existing check: workspace root + immediate child Git repos for `.axis/context.md`.
    - If exactly one exists, reuse it.
-   - If multiple exist, ask with one option per exact context path, mark workspace-root `(Recommended)` when present (else first listed), plus `Stop here`.
+   - If multiple exist, ask one option per exact context path, mark workspace-root `(Recommended)` when present (else first listed), plus `Stop here`.
    - If none exists and direct child Git repos exist -> multi-repo even if workspace root is also a Git repo.
      - Ask once: *"Where should AXIS live for this workspace?"*
      - Root is Git repo -> options `Workspace root (Recommended)` + one per direct child Git repo.
      - If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
        - Options: that child, one per remaining direct child Git repo, and `Workspace root (no Git repository at this level — .axis/ and docs/adr/ stay unversioned from this folder only when no ancestor Git work tree contains it)`.
-     - Await explicit selection; include `Stop here` last; no arbitrary paths or combined repos.
+     - Await explicit selection; `Stop here` last; no arbitrary paths or combined repos.
      - Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.
    - No direct child Git repos -> workspace root.
-   - If the chosen workspace root is inside no Git work tree (git rev-parse --show-toplevel fails there), state plainly that AXIS files stay unversioned and cannot be committed or backed up via Git from this folder (ancestor check in step 2).
+   - Chosen root inside no Git work tree (git rev-parse --show-toplevel fails there) -> say plainly AXIS files stay unversioned, cannot be committed or backed up via Git from this folder (ancestor check in step 2).
    - After `<axis_root>` resolution, read `<axis_root>/.axis/context.md` `## Preferences`:
      - `- **axis-sync:** ask|update|keep`
      - `- **review-scope:** ask|full|working-tree`
@@ -54,95 +54,99 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - `- **auto-continue:** ask|on|off`
      - `- **grill-triage:** ask|S|M|L`
      - Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.
-     - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat instruction wins for the run (stored unchanged unless always); safety stops (S-boundary exceeded, recovery prompts, blocker escalation, illegal transitions) win and ask; preference ignored that gate.
+     - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat instruction wins for the run (stored unchanged unless always); safety stops (S-boundary exceeded, recovery prompts, blocker escalation, illegal transitions) win and ask (preference ignored).
      - Write procedure (all skills): on remember-variant or always/never for a core decision, update/insert one key line under `## Preferences` after `Work Dir:`, before `## ADR Index` (create heading if absent; without `Work Dir:`, before `## ADR Index`; never rewrite other lines),
      announce `Preference saved: <key>=<value>`. One-off ("this once") -> apply once, write nothing.
-3. **Validate AGENTS Markers Before Writing:** Identify all AGENTS targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
-   - Read every existing target; a missing file is also valid.
-   - Do this before creating or editing context, workdir, ADR, or AGENTS files.
-   - Existing target cannot be read or its markers cannot be reliably validated -> report its exact path and error and stop before any write; do not treat it as missing or invent marker contents.
-   - Zero exact AXIS markers is valid and the block is appended in step 9 only if the user approves the exact proposed diff.
-   - Exactly one `<!-- AXIS:START -->` followed by exactly one `<!-- AXIS:END -->` is valid.
+3. **Validate AGENTS Markers Before Writing:** Targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
+   - Read every existing target before creating/editing context, workdir, ADR, or AGENTS files; missing file is valid.
+   - Unreadable target or markers not reliably validatable -> report exact path/error, stop before any write; never treat as missing or invent marker contents.
+   - Zero exact AXIS markers is valid; block appends in step 9 only if user approves exact proposed diff.
+   - Exactly one `<!-- AXIS:START -->` and one `<!-- AXIS:END -->` is valid.
    - Any orphan, reversed, or duplicate marker is malformed.
-   - Any target malformed -> stop normal setup; show the complete proposed repair diff for all affected AGENTS files and ask for explicit approval via the native question tool (`Approve exact repair (Recommended)`, `Cancel initialization`).
-     - Denied or unanswered -> stop without changing files.
-     - Approved -> change only the shown AGENTS files and exactly as approved; preserve all other bytes, then validate markers in every target again.
-     - On filesystem error, stop and report the error and any partial approved repair; do not claim transactional rollback.
+   - Any malformed target -> stop normal setup; show complete repair diff for all affected AGENTS files; ask native question tool (`Approve exact repair (Recommended)`, `Cancel initialization`).
+     - Denied/unanswered -> stop, change no files.
+     - Approved -> change only shown AGENTS files exactly as approved; preserve all other bytes; re-validate markers in every target.
+     - Filesystem error -> stop, report error and partial approved repair; never claim transactional rollback.
 
-**Create-If-Missing Approval Gate:** Before step 4, compute the missing set among `<axis_root>/.axis/context.md`, `<axis_root>/.axis/GLOSSARY.md`, `<axis_root>/.axis/axis.mjs`, and `<axis_root>/docs/adr/README.md`.
-Resolve the work dir first (step 8 rules; default `<axis_root>/.axis/work` when context.md is missing); it joins the missing set only if that folder does not exist.
-If that set is non-empty, list it and ask via the native question tool: `Initialize these files (Recommended)` / `Cancel`.
-Cancel -> write nothing from step 4 onward, report cancelled, and stop; the calling skill does not proceed in that run.
-Initialize these files -> continue at step 4; the create-if-missing steps below still skip targets that exist.
+**Bundled Approval Gate:** Before step 4, compute the missing set among `<axis_root>/.axis/{context.md,GLOSSARY.md,axis.mjs}` and `<axis_root>/docs/adr/README.md`; work dir first (step 8; default `<axis_root>/.axis/work` if context.md missing), joined if absent.
+- If that set is non-empty, list it. 4-9 propose only (no write before bundle approval; approved Step 3 malformed repair applies immediately, excluded); location/root, sync (`Show diff`), ADR README, Step 8 exceptions pre-bundle.
+- Step 2 preference writes (incl. pre-bundle axis-sync remember variants) land only after bundle approval; Skip/denial lands no preference.
+- After Step 9: ONE combined diff per target in write order; ask `Approve bundled init writes (Recommended)`, `Skip bundled init writes`; created -> `CREATED <path> (<source/template summary; axis.mjs: byte size + canonical sibling path, never full body>)`;
+  modified -> unified diff; Work Dir -> `CREATED DIR <path>` line only.
+- Uncomputable target diff -> excluded, `SKIPPED` + reason; rest asked once.
+- Approved -> apply: (1) created/updated init files, (2) axis.mjs sync, (3) ADR README update, (4) Work Dir, (5) .gitignore, (6) AGENTS.md + host pointers.
+  Step 8 verification probes after (5), before (6) resumes; mismatch offers `.gitignore`-only revert, other landed writes stay.
+  Write failure -> stop further writes, report exact path/error + landed; never claim unlanded done.
+- Denied/unanswered: Cancel -> write nothing from step 4 onward; print `CANCELLED` + per-target `SKIPPED`; stop before step 10 (auto-loaded/direct); the calling skill does not proceed.
 
-4. **Create Context:** At the selected location, create `.axis/context.md` only if missing.
+4. **Create Context:** At selected `<axis_root>`, create `.axis/context.md` if missing.
    - Keep the template body (everything except the `## ADR Index` section) strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints,
    - an empty `## ADR Index` section, `Work Dir:`, empty `## Preferences` after it. ADR Index growth is exempt from this budget.
-   - For any new setup (root or child), record `Work Dir: .axis/work` (relative to `<axis_root>`).
-   - Leave an existing context unchanged, including any existing `Work Dir:` value.
+   - New setup (root or child): record `Work Dir: .axis/work` (relative to `<axis_root>`).
+   - Leave existing context unchanged, incl. existing `Work Dir:` value.
 5. **Create Glossary:** Create `<axis_root>/.axis/GLOSSARY.md` only if missing.
-   - Seed it with 5-10 core domain terms visible in the selected repository (omit generic tech terms).
+   - Seed 5-10 core domain terms visible in selected repository (omit generic tech terms).
    - Format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`.
    - Always include `- **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*`.
    - Always include `- **Explicit selection:** User-named resolved path in this chat (handoff block's bare `/ax-code` + path line counts) or a selection-question pick. *Avoid: mentioned path, implied selection*`.
-6. **Create Status Script:** Sync `<axis_root>/.axis/axis.mjs` with sibling `axis.mjs` beside this SKILL.md.
+6. **Status Script:** Sync `<axis_root>/.axis/axis.mjs` with sibling `axis.mjs` beside SKILL.md.
    - Sibling missing/unreadable -> stop, report exact expected path and earlier writes; never invent content.
    - Missing target -> copy sibling verbatim, report `CREATED`.
-   - Existing target -> compare after normalizing `\r\n` -> `\n`; match -> no prompt, report `SKIPPED`.
-   - `axis-sync=update` / `Update axis.mjs*` -> write sibling verbatim unasked, `UPDATED` (error -> stop, report path/error); remember -> `axis-sync=update`.
-   - Differ at `ask` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`.
-   - `Show diff` -> print unified diff, re-ask the same option list with `Keep existing (once)` replacing `Show diff`.
-   - Host cap <4 -> drop remember variants first: `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (after diff: same minus `Show diff`); always/never writes.
+   - Existing target -> normalize compare `\r\n` -> `\n`; match -> no prompt, `SKIPPED`.
+   - `axis-sync=update` / `Update axis.mjs*` -> bundle sibling verbatim, `UPDATED` (error -> stop, report path/error); remember -> `axis-sync=update`.
+   - Differ at `ask` -> summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`.
+   - `Show diff` -> print unified diff, re-ask same list with `Keep existing (once)` replacing `Show diff`.
+   - Host cap <4 -> drop remember variants first: `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (after diff: minus `Show diff`); always/never writes.
    - `axis-sync=keep` / `Keep existing*` or unanswered -> local copy, `SKIPPED`; remember -> `axis-sync=keep`.
-7. **Create ADR Guide:** Sync `<axis_root>/docs/adr/README.md` with the ADR template below.
-   - Missing target -> create from the template below, report `CREATED`.
-   - Existing target -> same normalize compare as step 6; match -> no prompt, report `SKIPPED`.
-   - Differ -> short summary + options `Update ADR README (Recommended)`, `Show diff`, `Keep existing`.
+7. **ADR Guide:** Sync `<axis_root>/docs/adr/README.md` with ADR template below.
+   - Missing target -> bundle create from template below, report `CREATED`.
+   - Existing target -> same normalize compare as step 6; match -> no prompt, `SKIPPED`.
+   - Differ -> summary + `Update ADR README (Recommended)`, `Show diff`, `Keep existing`.
    - `Show diff` -> print unified diff, re-ask `Update ADR README (Recommended)` / `Keep existing`.
-   - `Update ADR README` -> write template verbatim, report `UPDATED` (error -> stop, report path/error).
-   - `Keep existing` or unanswered -> leave untouched, report `SKIPPED`, continue setup.
-8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from `<axis_root>`.
-   - If absent, use `<axis_root>/.axis/work`.
-   - Create the resolved directory.
-   - If `<axis_root>` is inside a Git repository:
+   - `Update ADR README` -> bundle template verbatim, `UPDATED` (write error -> stop, report path/error).
+   - `Keep existing` or unanswered -> untouched, `SKIPPED`, continue setup.
+8. **Work Directory:** Preserve existing `Work Dir:` value; absolute as-is, relative paths from `<axis_root>`.
+   - Absent -> `<axis_root>/.axis/work`.
+   - Bundle directory creation (`CREATED DIR <path>`).
+   - `<axis_root>` inside a Git repository:
    - Probe mismatch -> report exact check-ignore commands/exits, offer `.gitignore` revert, never claim tracked.
-     - Shared files: check `git -C <axis_root> check-ignore -q -- .axis/context.md` (exit 0 = ignored, exit 1 = not ignored; other exit -> report exact command/exit, continue without asking).
-       - Ignored -> say plainly `context.md`/`GLOSSARY.md`/`axis.mjs` stay uncommitted and unshared with the team until tracked; ask `Add gitignore exception for shared AXIS files (Recommended)`, `Leave shared AXIS files ignored`.
-         Declined/unanswered -> write nothing; the plain uncommitted/unshared message above stands; continue setup.
-       - Exception chosen -> show exact proposed `.gitignore` diff first, fixed order: `!.axis/`, `/.axis/*`, `!.axis/context.md`, `!.axis/GLOSSARY.md`, `!.axis/axis.mjs`; ask `Approve .gitignore write (Recommended)`, `Skip .gitignore write`.
-       - Approved -> write exactly as shown; verify `git -C <axis_root> check-ignore -q -- .axis/context.md` and `-- .axis/axis.mjs` exit 1, and `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 0 (work not opted in yet; a later work opt-in re-probes it).
-     - Work dir: `<work_dir>` outside `.axis/` -> say plainly the work-dir exception is unavailable for paths outside `.axis/`, then continue setup. Under `.axis/` -> check `git -C <axis_root> check-ignore -q -- <work_dir>` (same exit handling).
-       - Ignored -> say plainly briefs/plans under `<work_dir>` stay uncommitted until tracked or shared by other means; ask `Leave work dir ignored (Recommended)`, `Add gitignore exception so work is tracked`.
-       - Work exception chosen -> show exact diff first (appended at the end of `.gitignore`): `!.axis/`, `/.axis/*` only when the shared-files block was not already written, then `!.axis/work/`, `!.axis/work/**`;
-         deeper work dirs: pair each intermediate negation with its blanket re-ignore: `!.axis/<a>/`, `/.axis/<a>/*`, `!.axis/<a>/<b>/`, `/.axis/<a>/<b>/*`, then
-         `!.axis/<work_rel>/`, `!.axis/<work_rel>/**`; immediate re-ignore keeps non-work siblings ignored; ask Approve/Skip as above.
-       - Approved -> write exactly as shown; verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1.
-   - A `<axis_root>` inside no Git work tree leaves `.axis/` (including work dir) and `docs/adr/` unversioned from this folder; say so plainly instead of claiming committability.
-9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.
-   - Show the complete diff for every target: create `<axis_root>/AGENTS.md` if missing or update its AXIS block; child repo selected -> also workspace-root `AGENTS.md` if missing or block needs updating.
-   - Host pointers (same approval): beside each target above (incl. workspace-root target),
-     if `CLAUDE.md` already exists there and has no line equal to `@AGENTS.md`, include in the shown diff one appended final line `@AGENTS.md` (insert a newline first when the file does not end with one);
-     if `GEMINI.md` already exists there and does not already contain the exact pointer sentence, include one appended final line `Read and follow the instructions in AGENTS.md in this directory.` (newline first if needed).
-   - Pointer files that do not exist are not created; denied/unanswered approval leaves pointer files byte-unchanged and step 10 reports each pointer target SKIPPED.
-   - Then ask via the native question tool: `Approve AGENTS.md writes (Recommended)`, `Skip AGENTS.md writes`.
+     - Shared files: check `git -C <axis_root> check-ignore -q -- .axis/context.md` (exit 0 = ignored, 1 = not ignored; other -> report exact command/exit, continue without asking).
+       - Ignored -> say plainly `context.md`/`GLOSSARY.md`/`axis.mjs` stay uncommitted and unshared with team until tracked; ask `Add gitignore exception for shared AXIS files (Recommended)`, `Leave shared AXIS files ignored`.
+         Declined/unanswered -> write nothing; uncommitted/unshared message stands; continue setup.
+       - Exception chosen -> bundle exact proposed `.gitignore` diff, fixed order: `!.axis/`, `/.axis/*`, `!.axis/context.md`, `!.axis/GLOSSARY.md`, `!.axis/axis.mjs`.
+       - After bundle write (5), verify: `git -C <axis_root> check-ignore -q -- .axis/context.md` and `-- .axis/axis.mjs` exit 1, and `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 0 (work not opted in yet; later work opt-in re-probes).
+     - Work dir: `<work_dir>` outside `.axis/` -> say work-dir exception unavailable there, continue setup. Under `.axis/` -> check `git -C <axis_root> check-ignore -q -- <work_dir>` (same exit handling).
+       - Ignored -> say plainly briefs/plans under `<work_dir>` stay uncommitted until tracked or shared otherwise; ask `Leave work dir ignored (Recommended)`, `Add gitignore exception so work is tracked`.
+       - Work exception chosen -> bundle exact diff (appended at end of `.gitignore`): `!.axis/`, `/.axis/*` only if shared-files block not already written, then `!.axis/work/`, `!.axis/work/**`;
+         deeper work dirs: pair each intermediate negation with blanket re-ignore: `!.axis/<a>/`, `/.axis/<a>/*`, `!.axis/<a>/<b>/`, `/.axis/<a>/<b>/*`, then
+         `!.axis/<work_rel>/`, `!.axis/<work_rel>/**`; immediate re-ignore keeps non-work siblings ignored.
+       - After bundle write (5), verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1.
+   - A `<axis_root>` inside no Git work tree leaves `.axis/` (including work dir) and `docs/adr/` unversioned from this folder; say so plainly; never claim committability.
+9. **AGENTS.md (Bundled):** Write no AGENTS.md until bundle approval of exact proposed diff.
+   - Bundle complete diff per target: create `<axis_root>/AGENTS.md` if missing or update AXIS block; child repo -> also workspace-root `AGENTS.md` if missing or block needs update.
+   - Host pointers (same bundle): beside each target above (incl. workspace-root target),
+     if `CLAUDE.md` already exists there and has no line equal to `@AGENTS.md`, include in shown diff one appended final line `@AGENTS.md` (insert newline first if file lacks one);
+     if `GEMINI.md` already exists there and lacks the exact pointer sentence, include one appended final line `Read and follow the instructions in AGENTS.md in this directory.` (newline first if needed).
+   - Pointer files that do not exist are not created; denial leaves them byte-unchanged; normally step 10 reports each pointer target SKIPPED (denial prints these instead).
+   - Add these AGENTS.md/pointer diffs to bundle before asking.
    - If approved, apply exactly as shown:
      - Replace only the content between valid AXIS markers.
-     - If markers are absent, append a complete marked block.
-     - Repeating the operation must not add another block.
-     - Make AXIS paths relative to that AGENTS.md file.
-   - If denied or unanswered, write no AGENTS file, continue to step 10, and report each target as `SKIPPED`.
-   - If a malformed-marker repair was already approved in step 3, the diff shown here covers only the remaining block write.
-10. **Report & Handoff:** Print a 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with its path.
-   - Determine calling skill from this chat: the skill that auto-loaded ax-init, if any (direct /ax-init: none; unidentifiable: unknown).
-   - `auto-continue=on` -> known caller loads `<caller>`, direct loads `ax-grill`, unasked (`Preference applied: auto-continue=on`); unknown caller asks which skill.
+     - Markers absent -> append complete marked block.
+     - Repeating operation must not add another block.
+     - Make AXIS paths relative to AGENTS.md file.
+   - Denied/unanswered follows bundle denial rule (no AGENTS write, stop before step 10).
+   - If malformed-marker repair already approved in step 3, the diff shown here covers only the remaining block write.
+10. **Report & Handoff:** Print 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with path.
+   - Determine calling skill from chat: skill auto-loaded ax-init, if any (direct /ax-init: none; unidentifiable: unknown).
+   - `auto-continue=on` -> known caller loads `<caller>`, direct loads `ax-grill`, unasked (`Preference applied: auto-continue=on`); unknown asks which skill.
    - At `ask`, known/direct gain `and remember auto-continue` if cap allows (saves `auto-continue=on`).
    - Known caller: ask *"AXIS is initialized. Continue with `<caller>` in this chat?"* (Options: `Continue with <caller> in this chat (Recommended)`,
-     `Continue with ax-grill in this chat`, `Stop here`; if `<caller>` is ax-grill omit the duplicate ax-grill option).
-   - Continue with `<caller>` (or `ax-grill` when chosen) -> load via `skill` tool, continue same chat; it re-runs Locate/selection from the top; never ask user to re-run a command.
+     `Continue with ax-grill in this chat`, `Stop here`; if `<caller>` is ax-grill omit duplicate option).
+   - Continue with `<caller>` (or `ax-grill` when chosen) -> load via `skill` tool same chat; it re-runs Locate/selection from top; never ask user to re-run a command.
    - Direct invocation: ask *"AXIS is initialized. Continue with `ax-grill` in this chat?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`).
    - Unknown caller: ask *"AXIS is initialized. Which skill should continue?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Continue with ax-plan in this chat`,
-     `Continue with ax-resolve in this chat`, `Continue with ax-code in this chat`, `Continue with ax-review in this chat`, `Stop here`); load chosen skill same chat.
-   - Reload loop: if a reloaded caller auto-loads ax-init again for the same missing target, stop and report the exact missing path/root mismatch.
+     `Continue with ax-resolve in this chat`, `Continue with ax-code in this chat`, `Continue with ax-review in this chat`, `Stop here`); load chosen same chat.
+   - Reload loop: reloaded caller auto-loads ax-init again for same missing target -> stop, report exact missing path/root mismatch.
    - On `Stop here`, end.
 
 ## Templates

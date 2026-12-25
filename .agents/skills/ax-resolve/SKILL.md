@@ -24,7 +24,8 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 ## Artifact Identity
 - Plan selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
 - Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; record `eligible:false` -> report `reason` verbatim, never offer.
-- Resolvable plans = records with kind `DRAFT_PLAN` and `eligible:true`; present selected candidates by resolved absolute path; multiple -> ask user to select one (include `None—provide an exact path (Recommended)`); never choose by date or mix jobs.
+- Resolvable plans = records with kind `DRAFT_PLAN` and `eligible:true`; present selected candidates by resolved absolute path; exactly one -> auto-select, announce `Auto-selected only candidate: <exact path>`;
+  multiple -> ask user to select one (include `None—provide an exact path (Recommended)`); never choose by date or mix jobs.
 - Zero `DRAFT_PLAN` records -> if any `READY_FOR_REVIEW_PLAN` or `READY_FOR_REVIEW_S_BRIEF` record exists (`READY_FOR_REVIEW` → `/ax-review`), stop and report `/ax-review` (or `/ax-code` when review handoff needs code fixes), never offer `/ax-plan`; else direct user to `/ax-plan`.
 - Cancel or unresolved selection -> stop, modify no files.
 - Brief pairing:

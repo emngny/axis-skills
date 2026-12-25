@@ -25,7 +25,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 - Brief selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
 - Explicit selection path missing or outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; record `eligible:false` -> report `reason` verbatim, never offer.
 - An explicit `PLANNED` brief may gain missing sub-plans.
-- Plannable briefs = records with kind `LOCKED_BRIEF` and `eligible:true`; multiple -> ask user to select one (names only); cancel -> stop, modify no files.
+- Plannable briefs = `LOCKED_BRIEF` `eligible:true`; one -> auto-select, announce `Auto-selected only candidate: <exact path>`; multiple -> ask names only; cancel -> stop, modify no files.
 - Zero `LOCKED_BRIEF` records -> if `PLANNED` briefs exist in `<work_dir>` root, list every `**Plan:**` path and direct user to that plan's next workflow step (e.g. `/ax-resolve` when `DRAFT`) or to explicitly selecting the brief.
   - `PLANNED` brief without `**Plan:**` line -> list by brief path, note no plan linked, direct user to explicitly select it in `/ax-plan`.
   - No briefs exist -> direct user to `/ax-grill` only then.

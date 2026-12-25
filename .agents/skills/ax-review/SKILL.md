@@ -24,7 +24,7 @@ Review current changes against the selected plan and project constraints.
 ## Artifact Identity
 - Run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
 - Explicit path missing/outside `<work_dir>` -> stop, report path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; `eligible:false` -> report `reason` verbatim, never offer.
-- Review pool = `READY_FOR_REVIEW_PLAN`/`READY_FOR_REVIEW_S_BRIEF` with `eligible:true`; present exact paths, auto-select one, multiple -> question tool (`None—provide an exact path (Recommended)`); cancel -> stop, modify no files.
+- Review pool = `READY_FOR_REVIEW_PLAN`/`READY_FOR_REVIEW_S_BRIEF` `eligible:true`; present paths; one -> auto-select, announce `Auto-selected only candidate: <exact path>`; multiple -> ask (`None—provide an exact path (Recommended)`); cancel -> stop, modify no files.
 - An explicit LOCKED S brief -> stop, route to `/ax-code` (record kind `LOCKED_S_BRIEF`).
 - For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
 - Explicitly selected READY plan (`READY_PLAN`) -> inspection mode: audit diff and brief, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` stays in pool.
@@ -44,11 +44,11 @@ Review current changes against the selected plan and project constraints.
 - No `PASSED`/`DONE` without that inspection record (subagent or inline); retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
   - Subagent error, timeout, incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`; inline fallback keeps devil's-advocate rules below mandatory.
 - Host without a subagent tool -> inspect inline yourself; record mandatory; absent -> REVIEW INCOMPLETE.
-  - Inline inspection is adversarial: before PASSED or DONE, record must contain a devil's-advocate section.
+  - Inline inspection is adversarial: before PASSED/DONE, record must contain a devil's-advocate section.
   - Count record lines with file:line + outcome (finding/clear); headings alone don't count.
   - At least 2 counted challenges from 2 categories: boundary value, error path, test gap, broken assumption, scope leak, fake-green test, missed change source.
-  - Adversarial section missing or short -> REVIEW INCOMPLETE.
-- ALWAYS ask via host native question tool, multiple-choice, one `(Recommended)` (except stored preferences); plain text fallback only if no tool.
+  - Adversarial section missing/short -> REVIEW INCOMPLETE.
+- ALWAYS ask via host native question tool, multiple-choice, one `(Recommended)` (except stored preferences); plain text only if no tool.
 - Once per chat before `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
   - `axis-sync`: `update` -> sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
     Exit `3` at `ask` -> `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`; `Show diff` -> unified diff + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Keep existing (once)`.
