@@ -1723,6 +1723,53 @@ test('axis.mjs set-status atomic write leaves no leftover temp files', () => {
     assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file after complete: ${entries.join(', ')}`);
   });
 });
+test('axis.mjs complete rolls back plan when brief status write fails', () => {
+  // shortcut: tmp ".<brief>.<pid>.<ms>.tmp" exceeds the 255-byte filename component cap even at minimum 9-byte overhead (1-digit pid/ms)
+  const briefName = 'a'.repeat(240) + '-brief.md'; // 249 chars + >=9 = >=258 > 255
+  const p1 = '02-2026-12-23-split-a-plan.md';
+  const p2 = '02-2026-12-23-split-b-plan.md';
+  const brief = `# Brief\n**Status:** PLANNED\n**Plan:** ${p1}\n**Plan:** ${p2}\n`;
+  const plan1 = `# Plan\n**Status:** DONE\n**Brief:** ${briefName}\n`;
+  const plan2 = `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`;
+  withAxisDir({
+    [briefName]: brief,
+    [p1]: plan1,
+    [p2]: plan2,
+  }, (dir, axis) => {
+    const original = fs.readFileSync(path.join(dir, p2));
+    const res = axis(['complete', p2]);
+    assert.equal(res.status, 1, res.stderr);
+    assert.ok(res.stderr.includes('axis: complete failed ('), res.stderr);
+    assert.ok(res.stderr.includes(`failed to restore: ${briefName}`), res.stderr);
+    assert.deepEqual(fs.readFileSync(path.join(dir, p2)), original);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    const entries = fs.readdirSync(dir);
+    assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file: ${entries.join(', ')}`);
+  });
+});
+test('axis.mjs complete restores both status writes when archive creation fails', () => {
+  const briefName = '01-2026-12-23-split-brief.md';
+  const p1 = '02-2026-12-23-split-a-plan.md';
+  const p2 = '02-2026-12-23-split-b-plan.md';
+  const brief = `# Brief\n**Status:** PLANNED\n**Plan:** ${p1}\n**Plan:** ${p2}\n`;
+  const plan1 = `# Plan\n**Status:** DONE\n**Brief:** ${briefName}\n`;
+  const plan2 = `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`;
+  withAxisDir({
+    [briefName]: brief,
+    [p1]: plan1,
+    [p2]: plan2,
+    // existsSync(archive/<name>) is false, so dry-run passes; mkdirSync fails after both status writes
+    archive: 'blocking file',
+  }, (dir, axis) => {
+    const res = axis(['complete', p2]);
+    assert.equal(res.status, 1, res.stderr);
+    assert.ok(res.stderr.includes('restored 2 status write(s)'), res.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, p2), 'utf8'), plan2);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    const entries = fs.readdirSync(dir);
+    assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file: ${entries.join(', ')}`);
+  });
+});
 test('axis.mjs allows ..notes.md inside workDir and rejects escaping symlinks', () => {
   withAxisDir({
     '..notes.md': '# Brief\n**Status:** DONE\n**Plan:** p-dot.md\n',

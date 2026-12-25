@@ -442,7 +442,7 @@ if (cmd === 'status') {
   const restoreSnapshots = (snapshots, cause) => {
     const failed = [];
     for (const [targetPath, content] of [...snapshots].reverse()) {
-      try { fs.writeFileSync(targetPath, content, 'utf8'); } catch { failed.push(targetPath); }
+      try { writeFileAtomic(targetPath, content); } catch { failed.push(targetPath); }
     }
     if (failed.length) {
       fail(`axis: complete failed (${cause}); failed to restore: ${failed.join(', ')}`, 1);
