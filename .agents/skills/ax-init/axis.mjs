@@ -226,23 +226,25 @@ function archiveChain(chain, dryRun) {
   }
 }
 
-function completePlan(file, dryRun) {
+function restoreSnapshots(snapshots, cause) {
+  const failed = [];
+  for (const [targetPath, content] of [...snapshots].reverse()) {
+    try { writeFileAtomic(targetPath, content); } catch { failed.push(targetPath); }
+  }
+  if (failed.length) {
+    fail(`axis: complete failed (${cause}); failed to restore: ${failed.join(', ')}`, 1);
+  }
+  fail(`axis: complete failed (${cause}); restored ${snapshots.length} status write(s)`, 1);
+}
+
+function computeCompletePlan(file, dryRun) {
   const { status: givenStatus } = readStatus(file);
   if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
   if (givenStatus !== 'READY_FOR_REVIEW') {
     fail(`axis: complete requires READY_FOR_REVIEW: ${file} (${givenStatus})`, 2);
   }
   const { workDir, chain, briefEntry, listedPlans } = collectArchiveChain(file);
-  const restoreSnapshots = (snapshots, cause) => {
-    const failed = [];
-    for (const [targetPath, content] of [...snapshots].reverse()) {
-      try { writeFileAtomic(targetPath, content); } catch { failed.push(targetPath); }
-    }
-    if (failed.length) {
-      fail(`axis: complete failed (${cause}); failed to restore: ${failed.join(', ')}`, 1);
-    }
-    fail(`axis: complete failed (${cause}); restored ${snapshots.length} status write(s)`, 1);
-  };
+  const verb = dryRun ? 'would complete' : 'completed';
   if (briefEntry) {
     if (briefEntry.status !== 'PLANNED') {
       fail(`axis: brief is not PLANNED: ${briefEntry.path} (${briefEntry.status})`, 2);
@@ -255,60 +257,48 @@ function completePlan(file, dryRun) {
       return sibling && sibling.status === 'DONE';
     });
     if (!completesRollup) {
-      if (dryRun) {
-        console.log(`axis: would complete ${file} -> DONE (brief stays PLANNED)`);
-      } else {
-        writeStatusRaw(file, 'DONE');
-        console.log(`axis: completed ${file} -> DONE (brief stays PLANNED)`);
-      }
-    } else {
-      const check = archiveChain(chain, true);
-      if (!check.ok) fail(check.message, check.code);
-      if (dryRun) {
-        console.log(`axis: would complete ${file} -> DONE`);
-        console.log(`axis: would complete ${briefEntry.path} -> DONE`);
-        for (const line of check.lines) console.log(line);
-      } else {
-        const snapshots = [];
-        try {
-          snapshots.push([file, fs.readFileSync(file, 'utf8')]);
-          writeStatusRaw(file, 'DONE');
-          if (dedupeKey(briefEntry.path) !== targetKey) {
-            snapshots.push([briefEntry.path, fs.readFileSync(briefEntry.path, 'utf8')]);
-            writeStatusRaw(briefEntry.path, 'DONE');
-          }
-        } catch (err) {
-          restoreSnapshots(snapshots, err.message);
-        }
-        const res = archiveChain(chain, false);
-        if (!res.ok) restoreSnapshots(snapshots, res.message);
-        console.log(`axis: completed ${file} -> DONE`);
-        console.log(`axis: completed ${briefEntry.path} -> DONE`);
-        for (const line of res.lines) console.log(line);
-      }
+      return { statusWrites: [file], moves: [], completeLines: [`axis: ${verb} ${file} -> DONE (brief stays PLANNED)`], dryRunArchiveLines: [] };
     }
+    const check = archiveChain(chain, true);
+    if (!check.ok) fail(check.message, check.code);
+    const statusWrites = [file];
+    if (dedupeKey(briefEntry.path) !== targetKey) statusWrites.push(briefEntry.path);
+    return { statusWrites, moves: chain, completeLines: [`axis: ${verb} ${file} -> DONE`, `axis: ${verb} ${briefEntry.path} -> DONE`], dryRunArchiveLines: check.lines };
   } else if (listedPlans.length > 0) {
     fail(`axis: complete expects a plan or S brief without Plan lines: ${file}`, 2);
   } else {
     const check = archiveChain(chain, true);
     if (!check.ok) fail(check.message, check.code);
-    if (dryRun) {
-      console.log(`axis: would complete ${file} -> DONE`);
-      for (const line of check.lines) console.log(line);
-    } else {
-      const snapshots = [];
-      try {
-        snapshots.push([file, fs.readFileSync(file, 'utf8')]);
-        writeStatusRaw(file, 'DONE');
-      } catch (err) {
-        restoreSnapshots(snapshots, err.message);
-      }
-      const res = archiveChain(chain, false);
-      if (!res.ok) restoreSnapshots(snapshots, res.message);
-      console.log(`axis: completed ${file} -> DONE`);
-      for (const line of res.lines) console.log(line);
-    }
+    return { statusWrites: [file], moves: chain, completeLines: [`axis: ${verb} ${file} -> DONE`], dryRunArchiveLines: check.lines };
   }
+}
+
+function executeCompletePlan(plan) {
+  const snapshots = [];
+  try {
+    for (const file of plan.statusWrites) snapshots.push([file, fs.readFileSync(file, 'utf8')]);
+    for (const file of plan.statusWrites) writeStatusRaw(file, 'DONE');
+  } catch (err) {
+    restoreSnapshots(snapshots, err.message);
+  }
+  if (plan.moves.length) {
+    const res = archiveChain(plan.moves, false);
+    if (!res.ok) restoreSnapshots(snapshots, res.message);
+    return res.lines;
+  }
+  return [];
+}
+
+function completePlan(file, dryRun) {
+  const plan = computeCompletePlan(file, dryRun);
+  if (dryRun) {
+    for (const line of plan.completeLines) console.log(line);
+    for (const line of plan.dryRunArchiveLines) console.log(line);
+    return;
+  }
+  const archiveLines = executeCompletePlan(plan);
+  for (const line of plan.completeLines) console.log(line);
+  for (const line of archiveLines) console.log(line);
 }
 
 // --- discovery ---

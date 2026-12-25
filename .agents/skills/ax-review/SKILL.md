@@ -93,12 +93,11 @@ Perform a high-signal code review of current changes against the selected plan a
    - Omit empty tiers. Each finding: `- \`file:line\` — issue + 1-line fix`.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes exist, no findings remain (waived-Test-Waiver absence is not a finding).
    - Complete on `PASSED`, LOW-only `Finish review`, or waived `Finish review (waive MEDIUM)` / `Finish review (waive HIGH)` (no CRITICAL; `CRITICAL` never DONE; waived listed in report, no plain `PASSED`) when prior `**Status:**` is `READY_FOR_REVIEW`:
-     - Run `node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>` (validates rollup + `archive/` collisions).
-     - Then run `node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>` (sets `DONE`; rolls up brief `DONE` + archives on all-siblings/S `DONE`).
-   - Archived artifacts are terminal (`<work_dir>` root only; `archive/` excluded).
+     - Run `node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>`.
+     - Then run `node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>`.
    - Prior `DONE` -> unchanged; output `PASSED: status already DONE. Next step for new work: /ax-grill.`
-   - Other prior status -> unchanged; output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW. Next step: READY -> /ax-code to implement; IN_PROGRESS -> /ax-code resume; DRAFT -> /ax-resolve; missing/unrecognized -> report the exact status and direct to the artifact's owning skill.`
-   - Never set `DONE` on incomplete/failed review; scope/base incomplete -> `REVIEW INCOMPLETE` (missing info), ask via native question tool to confirm scope/base.
+   - Other prior status -> unchanged; output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.`; route by status: READY/IN_PROGRESS -> `/ax-code`, DRAFT -> `/ax-resolve`, missing/unrecognized -> report exact status, direct to owning skill.
+   - Never set `DONE` on incomplete/failed review; scope/base incomplete -> `REVIEW INCOMPLETE`, ask via native question tool.
 6. **Handoff:**
    - Inspection mode: skip this handoff entirely — report findings and stop; offer no fix options and run no status command.
    - Stale context facts flagged -> ask wrt proposed diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit (only exception), rejected -> untouched.

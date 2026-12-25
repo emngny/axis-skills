@@ -2009,6 +2009,92 @@ test('axis.mjs complete restores both status writes when archive creation fails'
     assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file: ${entries.join(', ')}`);
   });
 });
+test('axis.mjs complete rolls back moves when a later archive rename fails', async () => {
+  if (process.platform !== 'win32') return;
+  const briefName = '01-2026-12-23-roll-brief.md';
+  const target = '02-2026-12-23-roll-a-plan.md';
+  const sibling = '02-2026-12-23-roll-b-plan.md';
+  const brief = `# Brief\n**Status:** PLANNED\n**Plan:** ${target}\n**Plan:** ${sibling}\n`;
+  const targetText = `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`;
+  const siblingText = `# Plan\n**Status:** DONE\n**Brief:** ${briefName}\n`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  let child;
+  try {
+    const scriptPath = path.join(dir, 'axis.mjs');
+    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
+    fs.writeFileSync(path.join(dir, briefName), brief, 'utf8');
+    fs.writeFileSync(path.join(dir, target), targetText, 'utf8');
+    fs.writeFileSync(path.join(dir, sibling), siblingText, 'utf8');
+    const lockPath = path.join(dir, 'lock.ps1');
+    fs.writeFileSync(lockPath, [
+      'param([string]$Target, [string]$Ready)',
+      "$s = [System.IO.FileStream]::new($Target, 'Open', 'Read', 'Read')",
+      "Set-Content -Path $Ready -Value 'ready'",
+      'Start-Sleep -Seconds 60',
+      '$s.Close()',
+    ].join('\n'), 'utf8');
+    const ready = path.join(dir, 'ready.txt');
+    child = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', lockPath, path.join(dir, sibling), ready], { stdio: 'ignore' });
+    for (let i = 0; i < 300 && !fs.existsSync(ready); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(fs.existsSync(ready), 'helper did not signal ready in time');
+    const result = spawnSync(process.execPath, [scriptPath, 'complete', target], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.includes('axis: complete failed (axis: archive failed'), result.stderr);
+    assert.ok(result.stderr.includes('rolled back 2 file(s)'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, target), 'utf8'), targetText);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.equal(fs.readFileSync(path.join(dir, sibling), 'utf8'), siblingText);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), []);
+  } finally {
+    if (child) {
+      child.kill();
+      await new Promise((r) => { if (child.exitCode !== null) r(); else child.once('exit', r); });
+    }
+    let removed = false;
+    for (let i = 0; i < 5 && !removed; i++) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+        removed = !fs.existsSync(dir);
+      } catch {}
+      if (!removed && i < 4) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(removed || !fs.existsSync(dir), `temp dir still present: ${dir}`);
+  }
+});
+test('axis.mjs complete reports uniform failure on partial-branch status write error', () => {
+  // shortcut: tmp ".<plan>.<pid>.<ms>.tmp" exceeds the 255-byte filename component cap even at minimum 9-byte overhead (1-digit pid/ms)
+  const planName = '02-2026-12-23-' + 'a'.repeat(227) + '-plan.md'; // 249 chars + >=9 = >=258 > 255
+  const briefName = '01-2026-12-23-partial-brief.md';
+  const sibling = '02-2026-12-23-partial-draft-plan.md';
+  const brief = `# Brief\n**Status:** PLANNED\n**Plan:** ${planName}\n**Plan:** ${sibling}\n`;
+  const plan = `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`;
+  const siblingText = `# Plan\n**Status:** DRAFT\n**Brief:** ${briefName}\n`;
+  withAxisDir({
+    [briefName]: brief,
+    [planName]: plan,
+    [sibling]: siblingText,
+  }, (dir, axis) => {
+    const res = axis(['complete', planName]);
+    assert.equal(res.status, 1, res.stderr);
+    assert.ok(res.stderr.startsWith('axis: complete failed ('), res.stderr);
+    assert.ok(res.stderr.includes(`failed to restore: ${planName}`), res.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    const entries = fs.readdirSync(dir);
+    assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file: ${entries.join(', ')}`);
+  });
+});
+test('axis.mjs complete rejects self-referencing plan brief', () => {
+  const name = 'p.md';
+  const plan = '# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** p.md\n**Plan:** p.md\n';
+  withAxisDir({ [name]: plan }, (dir, axis) => {
+    const result = axis(['complete', name]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('brief is not PLANNED'), result.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), plan);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
 test('axis.mjs allows ..notes.md inside workDir and rejects escaping symlinks', () => {
   withAxisDir({
     '..notes.md': '# Brief\n**Status:** DONE\n**Plan:** p-dot.md\n',

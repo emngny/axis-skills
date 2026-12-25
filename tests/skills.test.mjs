@@ -195,10 +195,9 @@ test('ax-grill destination check rejects DONE resume', () => {
 });
 test('ax-review gates archive on brief DONE rollup', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>'), 'ax-review: complete --dry-run pre-check missing');
-  assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>'), 'ax-review: complete command missing');
-  assert.ok(review.includes('rolls up brief `DONE` + archives on all-siblings/S `DONE`'), 'ax-review: rollup gate missing');
-  assert.ok(review.includes('archives on all-siblings/S `DONE`'), 'ax-review: S brief archive rule missing');
+  assert.ok(review.includes('- Run `node <axis_root>/.axis/axis.mjs complete --dry-run <selected plan or S-brief path>`.'), 'ax-review: complete --dry-run pre-check missing');
+  assert.ok(review.includes('- Then run `node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>`.'), 'ax-review: complete command missing');
+  assert.ok(!review.includes('(validates rollup') && !review.includes('rolls up brief') && !review.includes('archives on all-siblings') && !review.includes('Archived artifacts are terminal'), 'ax-review: stale complete prose remains');
   const dryRunAt = review.indexOf('complete --dry-run <selected plan or S-brief path>');
   const completeAt = review.indexOf('complete <selected plan or S-brief path>');
   assert.ok(dryRunAt >= 0 && completeAt > dryRunAt, 'ax-review: complete --dry-run must precede complete');
@@ -235,12 +234,11 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>'));
   assert.ok(review.includes('when prior `**Status:**` is `READY_FOR_REVIEW`'));
   assert.ok(review.includes('PASSED: DONE not set') && review.includes('READY_FOR_REVIEW'));
-  assert.ok(review.includes('`DONE` → `/ax-grill`'));
+  assert.ok(review.includes('output `PASSED: status already DONE. Next step for new work: /ax-grill.`'));
   assert.ok(review.includes('PASSED: status already DONE.'));
   assert.ok(review.includes('Next step for new work:'));
-  assert.ok(review.includes('READY -> /ax-code to implement'));
-  assert.ok(review.includes('IN_PROGRESS -> /ax-code resume'));
-  assert.ok(review.includes('DRAFT -> /ax-resolve'));
+  assert.ok(review.includes('route by status: READY/IN_PROGRESS -> `/ax-code`, DRAFT -> `/ax-resolve`, missing/unrecognized -> report exact status, direct to owning skill.'));
+  assert.ok(review.includes('DRAFT -> `/ax-resolve`'));
   assert.ok(review.includes('missing/unrecognized') && review.includes('owning skill'));
   assert.ok(!review.includes('report that `/ax-code` is still required'), 'ax-review: dead READY row text remains');
   assert.ok(review.includes('Commit (Recommended)'));
@@ -363,7 +361,7 @@ test('brief and plan links are filename-only', () => {
   assert.ok(code.includes('NEVER') && code.includes('**Depends-On:**') && code.includes('not DONE'), 'ax-code: Depends-On gate missing');
   assert.ok(code.includes('node <axis_root>/.axis/axis.mjs check-deps <selected plan path>'), 'ax-code: check-deps command missing');
   assert.ok(code.includes('Nonzero exit -> stop, report exact stderr output'), 'ax-code: check-deps nonzero gate missing');
-  assert.ok(review.includes('rolls up brief `DONE` + archives on all-siblings/S `DONE`'), 'ax-review: brief DONE rollup missing');
+  assert.ok(review.includes('- Then run `node <axis_root>/.axis/axis.mjs complete <selected plan or S-brief path>`.'), 'ax-review: complete command missing');
 });
 test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
