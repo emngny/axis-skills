@@ -182,7 +182,7 @@ function archiveChain(chain, dryRun) {
   const destDir = path.join(workDir, 'archive');
   for (const entry of chain) entry.dest = path.join(destDir, path.basename(entry.path));
   const collisions = chain.map((entry) => entry.dest).filter((dest) => fs.existsSync(dest));
-  if (collisions.length) return { ok: false, message: `axis: archive destination exists: ${collisions.join(', ')}`, code: 2 };
+  if (collisions.length) return { ok: false, message: `axis: archive destination exists: ${collisions.join(', ')} (archived artifacts are terminal; choose a distinct dated topic)`, code: 2 };
   if (dryRun) {
     return { ok: true, lines: chain.map((entry) => `axis: would archive ${entry.path} -> ${entry.dest}`) };
   }

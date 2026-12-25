@@ -477,6 +477,7 @@ test('axis.mjs archive refuses an existing destination without moving anything',
     const result = axis(['archive', planName]);
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes('axis: archive destination exists: '), result.stderr);
+    assert.ok(result.stderr.includes('archived artifacts are terminal; choose a distinct dated topic'), result.stderr);
     assert.ok(result.stderr.includes(path.join('archive', planName)), result.stderr);
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
     assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
@@ -1681,6 +1682,7 @@ test('axis.mjs complete handles partial plan, rollup, S brief, dry-run, and guar
     const dry = axis(['complete', '--dry-run', p2]);
     assert.equal(dry.status, 2);
     assert.ok(dry.stderr.includes('archive destination exists:'), dry.stderr);
+    assert.ok(dry.stderr.includes('archived artifacts are terminal; choose a distinct dated topic'), dry.stderr);
     const res = axis(['complete', p2]);
     assert.equal(res.status, 2);
     assert.ok(res.stderr.includes('archive destination exists:'), res.stderr);

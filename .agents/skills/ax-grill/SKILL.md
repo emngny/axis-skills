@@ -27,7 +27,8 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
   - Derive `<topic>` from the final brief title as concise lowercase ASCII kebab-case (max 50 chars); transliterate Turkish characters (ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u).
   - These placeholders describe the pattern and are never written literally.
 - Destination check:
-  - Check the exact destination before writing.
+  - Check the exact destination before writing, in both `<work_dir>` root and `<work_dir>/archive/<filename>`.
+  - If `<work_dir>/archive/<filename>` exists -> treat it as a DONE brief: do not offer resume; continue with the distinct-topic path below, repeating the root+archive check for the recomputed destination.
   - If it exists, ask with the native question tool whether to resume that exact brief or start a distinct topic/identity; recommend starting a distinct job.
   - If the existing brief's `**Status:**` is DONE -> do not offer resume; say DONE briefs are terminal and continue with the distinct-topic path below.
   - Destination equals `<selected_brief_path>` carried from a step 6 `Revise brief` return in this session -> skip this check and rewrite that brief.
@@ -35,7 +36,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
   - If resuming, preserve and continue its content rather than resetting it.
   - When resuming, preserve the brief's existing `**Status:**` and `**Plan:**` metadata; never downgrade `PLANNED` to `LOCKED`. (DONE never reaches resume per the rule above.)
   - Never overwrite another task or rename existing artifacts.
-  - When starting distinct identity, get a distinct title/topic and recompute the destination; repeat the existence check before writing.
+  - When starting distinct identity, get a distinct title/topic and recompute the destination; repeat the root+archive existence check before writing.
 
 ## Hard Gates
 - NEVER write implementation code or an execution plan.

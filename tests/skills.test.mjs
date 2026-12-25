@@ -190,6 +190,8 @@ test('ax-grill destination check rejects DONE resume', () => {
   assert.ok(grill.includes('carrying `<selected_brief_path>`'), 'ax-grill: Revise return path carry missing');
   assert.ok(grill.includes('skip this check and rewrite that brief'), 'ax-grill: Revise destination-check skip missing');
   assert.ok(grill.includes('counts as resume for `**Status:**`/`**Plan:**` preservation and demotion'), 'ax-grill: carried-path resume binding missing');
+  assert.ok(grill.includes('`<work_dir>/archive/<filename>`'), 'ax-grill: archive destination check missing');
+  assert.ok(grill.includes('treat it as a DONE brief'), 'ax-grill: archive DONE treatment missing');
 });
 test('ax-review gates archive on brief DONE rollup', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
@@ -355,6 +357,9 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.includes('**Depends-On:** <prerequisite plan filename'), 'ax-plan: Depends-On placeholder missing');
   assert.ok(plan.includes('<brief-topic>-<subtopic>-plan.md'), 'ax-plan: sub-plan naming missing');
   assert.ok(plan.includes('Split as proposed (Recommended)'), 'ax-plan: split proposal missing');
+  assert.ok(plan.includes('`<work_dir>/archive/<target-filename>`'), 'ax-plan: archive target check missing');
+  assert.ok(plan.includes('`<work_dir>/archive/<selected-brief-filename>`'), 'ax-plan: archive brief check missing');
+  assert.ok(plan.includes('do not offer resume; start a distinct job via `/ax-grill`'), 'ax-plan: archive-only no-resume rule missing');
   assert.ok(code.includes('NEVER') && code.includes('**Depends-On:**') && code.includes('not DONE'), 'ax-code: Depends-On gate missing');
   assert.ok(code.includes('node <axis_root>/.axis/axis.mjs check-deps <selected plan path>'), 'ax-code: check-deps command missing');
   assert.ok(code.includes('Nonzero exit -> stop, report exact stderr output'), 'ax-code: check-deps nonzero gate missing');

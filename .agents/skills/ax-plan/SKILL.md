@@ -43,7 +43,8 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
   - Sub-plan target: `<work_dir>/02-<brief-date>-<brief-topic>-<subtopic>-plan.md`.
   - Sibling topic rule: plan topic equals brief topic or starts with `<brief-topic>-`.
 - Existing target and resume:
-  - Before writing, check target existence.
+  - Before writing, check target existence in both `<work_dir>` root and `<work_dir>/archive/<target-filename>`; also check `<work_dir>/archive/<selected-brief-filename>`.
+  - If an archive copy exists for the plan target or the linked brief -> treat it as DONE/terminal: do not offer resume; start a distinct job via `/ax-grill`.
   - Target exists -> native question tool: resume that exact plan or start distinct job via `/ax-grill`; recommend distinct job.
   - Resume only selected plan, preserving valid content.
   - Before resuming existing plan with `**Brief:**` metadata, resolve its `**Brief:**` (filename-only) and selected brief path to one identity.
