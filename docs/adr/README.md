@@ -6,5 +6,3 @@ Create an ADR (`NNNN-short-title.md`) ONLY when a decision meets ALL 3 criteria:
 3. Involves a real trade-off between viable alternatives.
 
 Template: `# NNNN: <Title>` / `Status:` / `Context:` (2 lines) / `Decision:` (2 lines) / `Consequences:` (bullets).
-
-Sync: keep the embedded copy in `.agents/skills/ax-init/SKILL.md` in sync with this file (source of truth).

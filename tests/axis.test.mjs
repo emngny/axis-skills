@@ -246,9 +246,10 @@ test('axis.mjs rejects set-status on Status-less file', () => {
 });
 test('axis.mjs status reports preamble Status over quoted body Status', () => {
   const { text } = quotedStatusFixture();
-  const { result } = runAxis(['status', '.'], { 'plan.md': text });
+  const planName = '02-2026-12-23-fixture-plan.md';
+  const { result } = runAxis(['status', '.'], { [planName]: text });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'plan.md: READY\n');
+  assert.equal(result.stdout, `${planName}: READY\n`);
 });
 test('axis.mjs set-status changes only preamble Status and preserves quoted body', () => {
   const { body, text } = quotedStatusFixture('\r\n');
@@ -267,79 +268,86 @@ test('axis.mjs illegal transition ignores quoted body Status', () => {
 });
 test('axis.mjs status prints fixtures sorted by name', () => {
   const { result } = runAxis(['status', '.'], {
-    'b.md': statusFixture('DONE'),
-    'a.md': statusFixture('READY'),
+    '02-2026-12-23-b-plan.md': statusFixture('DONE'),
+    '02-2026-12-23-a-plan.md': statusFixture('READY'),
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'a.md: READY\nb.md: DONE\n');
+  assert.equal(result.stdout, '02-2026-12-23-a-plan.md: READY\n02-2026-12-23-b-plan.md: DONE\n');
 });
 test('axis.mjs status skips files without Status line', () => {
   const { result } = runAxis(['status', '.'], {
-    'a.md': statusFixture('DONE'),
-    'b.md': '# B\n\nNo status here.\n',
-    'c.md': statusFixture('READY'),
+    '02-2026-12-23-a-plan.md': statusFixture('DONE'),
+    '02-2026-12-23-b-plan.md': '# B\n\nNo status here.\n',
+    '02-2026-12-23-c-plan.md': statusFixture('READY'),
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, 'a.md: DONE\nc.md: READY\n');
+  assert.equal(result.stdout, '02-2026-12-23-a-plan.md: DONE\n02-2026-12-23-c-plan.md: READY\n');
 });
 test('axis.mjs status skips directory named like a markdown file', () => {
-  withAxisDir({ 'a.md': statusFixture('DONE') }, (dir, axis) => {
-    fs.mkdirSync(path.join(dir, 'notes.md'));
+  const a = '02-2026-12-23-a-plan.md';
+  const dirName = '02-2026-12-23-notes-plan.md';
+  const broken = '02-2026-12-23-broken-plan.md';
+  const dirlink = '02-2026-12-23-dirlink-plan.md';
+  const link = '02-2026-12-23-link-plan.md';
+  withAxisDir({ [a]: statusFixture('DONE') }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, dirName));
     const result = axis(['status', '.']);
     assert.equal(result.status, 0, result.stderr);
-    assert.ok(result.stdout.includes('a.md: DONE'), result.stdout);
-    assert.ok(!result.stdout.includes('notes.md'), result.stdout);
+    assert.ok(result.stdout.includes(`${a}: DONE`), result.stdout);
+    assert.ok(!result.stdout.includes(dirName), result.stdout);
     assert.equal(result.stderr, '');
     const checkSkipped = (name) => {
       const run = axis(['status', '.']);
       assert.equal(run.status, 0, run.stderr);
-      assert.ok(run.stdout.includes('a.md: DONE'), run.stdout);
+      assert.ok(run.stdout.includes(`${a}: DONE`), run.stdout);
       assert.ok(!run.stdout.includes(name), run.stdout);
       assert.equal(run.stderr, '');
     };
     try {
-      fs.symlinkSync(path.join(dir, 'missing-target.md'), path.join(dir, 'broken.md'), 'file');
+      fs.symlinkSync(path.join(dir, 'missing-target.md'), path.join(dir, broken), 'file');
     } catch { /* symlink creation unsupported on this host */ }
-    if (fs.lstatSync(path.join(dir, 'broken.md'), { throwIfNoEntry: false })) checkSkipped('broken.md');
+    if (fs.lstatSync(path.join(dir, broken), { throwIfNoEntry: false })) checkSkipped(broken);
     try {
-      fs.symlinkSync(path.join(dir, 'notes.md'), path.join(dir, 'dirlink.md'), 'junction');
+      fs.symlinkSync(path.join(dir, dirName), path.join(dir, dirlink), 'junction');
     } catch { /* symlink creation unsupported on this host */ }
-    if (fs.lstatSync(path.join(dir, 'dirlink.md'), { throwIfNoEntry: false })) checkSkipped('dirlink.md');
+    if (fs.lstatSync(path.join(dir, dirlink), { throwIfNoEntry: false })) checkSkipped(dirlink);
     try {
-      fs.symlinkSync(path.join(dir, 'a.md'), path.join(dir, 'link.md'), 'file');
+      fs.symlinkSync(path.join(dir, a), path.join(dir, link), 'file');
     } catch { /* symlink creation unsupported on this host */ }
-    if (fs.lstatSync(path.join(dir, 'link.md'), { throwIfNoEntry: false })) {
+    if (fs.lstatSync(path.join(dir, link), { throwIfNoEntry: false })) {
       const run = axis(['status', '.']);
       assert.equal(run.status, 0, run.stderr);
-      assert.ok(run.stdout.includes('link.md: DONE'), run.stdout);
+      assert.ok(run.stdout.includes(`${link}: DONE`), run.stdout);
       assert.equal(run.stderr, '');
     }
   });
 });
 test('axis.mjs lifecycle walks brief and plan to DONE', () => {
-  let files = { 'brief.md': statusFixture('LOCKED'), 'plan.md': statusFixture('DRAFT') };
+  const briefName = '01-2026-12-23-demo-brief.md';
+  const planName = '02-2026-12-23-demo-plan.md';
+  let files = { [briefName]: statusFixture('LOCKED'), [planName]: statusFixture('DRAFT') };
   const step = (args) => {
     const run = runAxis(args, files);
     assert.equal(run.result.status, 0, `${args.join(' ')}: ${run.result.stderr}`);
     files = run.files;
     return run;
   };
-  step(['set-status', 'brief.md', 'PLANNED']);
-  step(['set-status', 'plan.md', 'READY']);
+  step(['set-status', briefName, 'PLANNED']);
+  step(['set-status', planName, 'READY']);
   let run = step(['status', '.']);
-  assert.ok(run.result.stdout.includes('brief.md: PLANNED'), run.result.stdout);
-  assert.ok(run.result.stdout.includes('plan.md: READY'), run.result.stdout);
-  step(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready']);
-  assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
-  step(['set-status', 'plan.md', 'READY_FOR_REVIEW']);
+  assert.ok(run.result.stdout.includes(`${briefName}: PLANNED`), run.result.stdout);
+  assert.ok(run.result.stdout.includes(`${planName}: READY`), run.result.stdout);
+  step(['set-status', planName, 'IN_PROGRESS', '--marker-ready']);
+  assert.equal(files[planName].split('**Implementation started from:** READY').length - 1, 1);
+  step(['set-status', planName, 'READY_FOR_REVIEW']);
   run = step(['status', '.']);
-  assert.ok(run.result.stdout.includes('brief.md: PLANNED'), run.result.stdout);
-  assert.ok(run.result.stdout.includes('plan.md: READY_FOR_REVIEW'), run.result.stdout);
-  step(['set-status', 'plan.md', 'DONE']);
-  step(['set-status', 'brief.md', 'DONE']);
-  assert.ok(files['brief.md'].includes('**Status:** DONE'));
-  assert.ok(files['plan.md'].includes('**Status:** DONE'));
-  assert.equal(files['plan.md'].split('**Implementation started from:** READY').length - 1, 1);
+  assert.ok(run.result.stdout.includes(`${briefName}: PLANNED`), run.result.stdout);
+  assert.ok(run.result.stdout.includes(`${planName}: READY_FOR_REVIEW`), run.result.stdout);
+  step(['set-status', planName, 'DONE']);
+  step(['set-status', briefName, 'DONE']);
+  assert.ok(files[briefName].includes('**Status:** DONE'));
+  assert.ok(files[planName].includes('**Status:** DONE'));
+  assert.equal(files[planName].split('**Implementation started from:** READY').length - 1, 1);
 });
 test('axis.mjs archive moves DONE plan and brief', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
@@ -742,6 +750,49 @@ test('axis.mjs discover classifies active root artifacts and skips archive/DONE'
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout.trim(), 'NONE');
   });
+});
+test('axis.mjs discover ignores stray note with duplicate Status and lists READY plan', () => {
+  const briefName = '01-2026-12-23-a-brief.md';
+  const planName = '02-2026-12-23-a-plan.md';
+  const { result } = runAxis(['discover', '.'], {
+    [briefName]: `# Brief\n**Status:** PLANNED\n**Plan:** ${planName}\n`,
+    [planName]: `# Plan\n**Status:** READY\n**Brief:** ${briefName}\n`,
+    'notes-two-status.md': '# Notes\n\n**Status:** DONE\n**Status:** DRAFT\n',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), `READY_PLAN: ${planName}`);
+});
+test('axis.mjs discover ignores dated suffixless file with duplicate Status', () => {
+  const { result } = runAxis(['discover', '.'], {
+    '01-2026-01-01-inspection.md': '# Inspection\n\n**Status:** DONE\n**Status:** DRAFT\n',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'NONE');
+});
+test('axis.mjs discover fails on dated brief with duplicate Status', () => {
+  const { result } = runAxis(['discover', '.'], {
+    '01-2026-12-23-dup-brief.md': '# Brief\n\n**Status:** LOCKED\n**Status:** DRAFT\n',
+  });
+  assert.equal(result.status, 2);
+  assert.ok(result.stderr.includes('axis: multiple Status lines:'), result.stderr);
+});
+test('axis.mjs status omits stray note with single Status line', () => {
+  const planName = '02-2026-12-23-a-plan.md';
+  const { result } = runAxis(['status', '.'], {
+    [planName]: statusFixture('READY'),
+    'notes-one-status.md': '# Notes\n\n**Status:** DONE\n',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${planName}: READY\n`);
+});
+test('axis.mjs status ignores stray note with duplicate Status', () => {
+  const planName = '02-2026-12-23-a-plan.md';
+  const { result } = runAxis(['status', '.'], {
+    [planName]: statusFixture('READY'),
+    'notes-two-status.md': '# Notes\n\n**Status:** DONE\n**Status:** DRAFT\n',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `${planName}: READY\n`);
 });
 test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside readyToCode', () => {
   const brief = (plans, status = 'PLANNED') => `# Brief\n**Status:** ${status}\n` + plans.map((p) => `**Plan:** ${p}\n`).join('');
@@ -1398,14 +1449,17 @@ test('axis.mjs archive unwraps single matching backtick pair while keeping guard
   assert.ok(unmatched.result.stderr.includes('does not list plan p.md'), unmatched.result.stderr);
 });
 test('axis.mjs accepts flexible whitespace and single backticks on Status line', () => {
+  const a = '02-2026-12-23-a-plan.md';
+  const b = '02-2026-12-23-b-plan.md';
+  const c = '02-2026-12-23-c-plan.md';
   const { result: st, files: stFiles } = runAxis(['status', '.'], {
-    'a.md': '**Status:**  READY\n',
-    'b.md': '**Status:**\tDRAFT\n',
-    'c.md': '**Status:** `READY`\n',
+    [a]: '**Status:**  READY\n',
+    [b]: '**Status:**\tDRAFT\n',
+    [c]: '**Status:** `READY`\n',
   });
   assert.equal(st.status, 0, st.stderr);
-  assert.equal(st.stdout.trim(), 'a.md: READY\nb.md: DRAFT\nc.md: READY');
-  assert.equal(stFiles['c.md'], '**Status:** `READY`\n');
+  assert.equal(st.stdout.trim(), `${a}: READY\n${b}: DRAFT\n${c}: READY`);
+  assert.equal(stFiles[c], '**Status:** `READY`\n');
 
   for (const line of ['**Status:**  READY\n', '**Status:**\tREADY\n', '**Status:** `READY`\n']) {
     const { result, files } = runAxis(['set-status', 'p.md', 'IN_PROGRESS', '--marker-ready'], { 'p.md': line });

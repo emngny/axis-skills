@@ -309,6 +309,7 @@ function discoverEntries(dir) {
     lockedBriefs: [],
   };
   for (const name of names) {
+    if (!DATED_PLAN_RE.test(name) && !DATED_BRIEF_RE.test(name)) continue;
     const full = path.join(dir, name);
     const { text, status } = readStatus(full, false);
     if (!status) continue;
@@ -377,6 +378,7 @@ if (cmd === 'status') {
     fail(`axis: work dir not found: ${dir}`, 1);
   }
   for (const name of fs.readdirSync(dir).filter((n) => { if (!n.endsWith('.md')) return false; try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; } }).sort()) {
+    if (!DATED_PLAN_RE.test(name) && !DATED_BRIEF_RE.test(name)) continue;
     const { status } = readStatus(path.join(dir, name), false);
     if (status) console.log(`${name}: ${status}`);
   }
