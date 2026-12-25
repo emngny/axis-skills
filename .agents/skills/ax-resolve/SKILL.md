@@ -52,12 +52,10 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 - Never use fixed legacy paths in place of resolved artifact paths.
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)` (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked).
   - Fall back to plain text only if no such tool exists.
-- Once per chat before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write). (per unchanged local/sibling pair)
-  - `axis-sync`: `update` -> write sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
-  - At `ask`, exit `3` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`; `Show diff` prints unified diff,
-  re-asks `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Keep existing (once)`.
-  - Host cap <4 -> drop remember variants first (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; after diff `Update axis.mjs (Recommended)` / `Keep existing`); always/never wording still writes.
-    - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember variant saves `axis-sync=update|keep` (`Preference saved: <key>=<value>` per ax-init); one-off writes nothing. Earlier chat decision (same pair, unchanged) -> reuse; pair changed -> re-ask.
+- Once per chat before `axis.mjs`: `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`../ax-init/axis.mjs`).
+  Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
+- Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
+  update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
 - ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
   - Exception: Audit again re-audits run inline by the main agent; the devil's-advocate record rules below apply unchanged.
   - NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.
@@ -67,10 +65,8 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
     - After retry/fallback is declined (`Stop here`) -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
     - Subagent error, timeout, or incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`. Inline fallback keeps the devil's-advocate rules below mandatory.
   - Host without a subagent tool -> audit inline yourself; inspection record remains mandatory; absent -> RESOLVE INCOMPLETE, keep DRAFT.
-    - Inline audit is adversarial: before READY, the inspection record must contain a devil's-advocate section.
-    - Count toward it only record lines with a file:line target and an outcome (finding or clear); a heading without referenced lines does not count.
-    - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, skipped step, half-specified contract.
-    - Adversarial section missing or short -> RESOLVE INCOMPLETE, keep DRAFT.
+    - Adversarial audit: `../ax-init/shared.md` §Adversarial audit once; reuse in chain, never re-read; missing/unreadable/§Adversarial audit absent -> fallback+warn `shared.md missing; using embedded audit core`.
+    - Fallback: devil's-advocate section mandatory; counted lines file:line+outcome; >=2 challenges from >=2 categories; missing/short -> RESOLVE INCOMPLETE, keep DRAFT.
 
 ## Workflow
 1. **Load Artifacts & Gates:** Apply `Locate AXIS` and `Artifact Identity`.

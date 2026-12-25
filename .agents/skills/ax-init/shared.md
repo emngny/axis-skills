@@ -11,3 +11,17 @@
 - `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
+## Sync gate
+- Once per chat per unchanged local/sibling pair, run the skill's `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = sibling `axis.mjs`; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
+- `axis-sync`: `update` -> write sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
+- Exit `3` at `ask` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`;
+  `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
+- Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); always/never writes.
+- Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
+
+## Adversarial audit
+- Inline audit is adversarial: before READY/PASSED/DONE, the record must contain a devil's-advocate section.
+- Count record lines with file:line + outcome (finding/clear); headings alone do not count.
+- At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, skipped step, half-specified contract, fake-green test, missed change source.
+- Adversarial section missing/short -> incomplete (skill reports its status label: ax-resolve `RESOLVE INCOMPLETE, keep DRAFT`; ax-review `REVIEW INCOMPLETE`).
+

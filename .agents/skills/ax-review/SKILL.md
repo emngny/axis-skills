@@ -45,16 +45,13 @@ Review current changes against the selected plan and project constraints.
 - No `PASSED`/`DONE` without that inspection record (subagent or inline); retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
   - Subagent error, timeout, incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`; inline fallback keeps devil's-advocate rules below mandatory.
 - Host without a subagent tool -> inspect inline yourself; record mandatory; absent -> REVIEW INCOMPLETE.
-  - Inline inspection is adversarial: before PASSED/DONE, record must contain a devil's-advocate section.
-  - Count record lines with file:line + outcome (finding/clear); headings alone don't count.
-  - At least 2 counted challenges from 2 categories: boundary value, error path, test gap, broken assumption, scope leak, fake-green test, missed change source.
-  - Adversarial section missing/short -> REVIEW INCOMPLETE.
+  - Adversarial audit: `../ax-init/shared.md` §Adversarial audit once; reuse in chain, never re-read; missing/unreadable/§Adversarial audit absent -> fallback+warn `shared.md missing; using embedded audit core`.
+  - Fallback: devil's-advocate section mandatory; counted lines file:line+outcome; >=2 challenges from >=2 categories; missing/short -> REVIEW INCOMPLETE.
 - ALWAYS ask via host native question tool, multiple-choice, one `(Recommended)` (except stored preferences); plain text only if no tool.
-- Once per chat before `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
-  - `axis-sync`: `update` -> sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
-    Exit `3` at `ask` -> `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`; `Show diff` -> unified diff + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Keep existing (once)`.
-    Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); always/never writes.
-    - Update -> sibling verbatim; keep/unanswered -> local copy. Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
+- Once per chat before `axis.mjs`: `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`../ax-init/axis.mjs`).
+  Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
+- Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
+  update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
 - `axis.mjs` missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow

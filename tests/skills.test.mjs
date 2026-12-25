@@ -270,12 +270,6 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(review.includes('Brief Acceptance Criteria') && review.includes('Acceptance Criterion'));
   assert.ok(review.includes('Host without a subagent tool -> inspect inline yourself'));
   assert.ok(resolve.includes('Host without a subagent tool -> audit inline yourself'));
-  assert.ok(resolve.includes("devil's-advocate section"));
-  assert.ok(review.includes("devil's-advocate section"));
-  assert.ok(resolve.includes('At least 2 counted challenges'));
-  assert.ok(review.includes('At least 2 counted challenges'));
-  assert.ok(resolve.includes('half-specified contract'));
-  assert.ok(review.includes('fake-green test'));
   assert.ok(!resolve.includes('If no subagent is available'), 'ax-resolve: stale no-subagent INCOMPLETE rule remains');
   assert.ok(resolve.includes('After retry/fallback is declined'), 'ax-resolve: declined-fallback rule missing');
   assert.ok(resolve.includes('RESOLVE INCOMPLETE'), 'ax-resolve: RESOLVE INCOMPLETE missing');
@@ -565,7 +559,6 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     'no status change/DONE/archive/fix-loop',
     'list exact paths with kinds and route by status',
     'still failing/incomplete',
-    'skip silently if missing/unreadable',
     'ask once per commit run via native question tool before commit:',
     'marker presence; reset and record `- Fix attempts: 0/3` in plan `## Verification`',
     'read prereq plans\' File Maps via their **Depends-On:** chain, checking **Status:** DONE, drop their paths',
@@ -575,10 +568,10 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     'Else do not ask; end.',
     'Else `git -C <repo> push origin <branch>`.',
     'or correct and rerun failed Git checks (Recommended)',
-    'Count record lines with file:line + outcome',
   ]) {
     assert.ok(review.includes(phrase), `ax-review: guard phrase "${phrase}" missing`);
   }
+  assert.ok(sharedText().includes('skip silently if missing/unreadable'), 'shared Sync gate: skip silently if missing/unreadable missing');
 });
 test('ax-grill asks frontier rounds up to the host question limit', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
@@ -648,12 +641,82 @@ test('Locate AXIS reuse line is identical across skills and follows Multiple bul
   }
 });
 test('axis.mjs sync checks ask once per chat and reuse unchanged earlier decisions', () => {
+  const shared = sharedText();
+  assert.ok(shared.includes('Once per chat'), 'shared Sync gate: Once per chat missing');
+  assert.ok(!shared.includes('Once per run before'), 'shared Sync gate: Once per run before remains');
+  assert.ok(shared.includes('Earlier chat decision'), 'shared Sync gate: Earlier chat decision reuse missing');
+  assert.ok(shared.includes('pair changed'), 'shared Sync gate: pair changed re-ask branch missing');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('Once per chat'), `${name}: Once per chat missing`);
-    assert.ok(!content.includes('Once per run before'), `${name}: Once per run before remains`);
-    assert.ok(content.includes('Earlier chat decision'), `${name}: Earlier chat decision reuse missing`);
-    assert.ok(content.includes('pair changed'), `${name}: pair changed re-ask branch missing`);
+    assert.ok(content.includes('§Sync gate'), `${name}: sync gate pointer missing`);
+  }
+});
+test('shared Sync gate canonical contract moves to shared.md', () => {
+  const shared = sharedText();
+  assert.ok(shared.includes('## Sync gate'), 'shared Sync gate: heading missing');
+  assert.ok(!shared.includes('../ax-init/axis.mjs'), 'shared Sync gate: axis path must stay skill-side');
+  for (const phrase of [
+    'Once per chat',
+    'short summary +',
+    'Earlier chat decision',
+    'pair changed',
+    'MATCH',
+    'unified diff',
+    'verbatim',
+    'local copy',
+    'Update axis.mjs and remember (Recommended)',
+    'Update axis.mjs (once)',
+    'Keep existing and remember',
+    'Keep existing (once)',
+    'Preference applied: axis-sync=update',
+    'Preference saved: <key>=<value>',
+  ]) assert.ok(shared.includes(phrase), `shared Sync gate: missing "${phrase}"`);
+  const pointer = 'Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read)';
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('node <sibling-path> sync --diff'), `${name}: sync --diff invocation missing`);
+    assert.ok(content.includes('`../ax-init/axis.mjs`'), `${name}: sibling invocation path missing`);
+    assert.ok(content.includes(pointer), `${name}: Sync gate pointer missing`);
+    assert.ok(!content.includes('Update axis.mjs and remember (Recommended)'), `${name}: full sync option list must move to shared.md`);
+    assert.ok(!content.includes('Update axis.mjs (once)'), `${name}: full sync option list must move to shared.md`);
+    assert.ok(!content.includes('Keep existing and remember'), `${name}: full sync option list must move to shared.md`);
+  }
+});
+test('shared Adversarial audit core moves to shared.md with per-skill pointers', () => {
+  const shared = sharedText();
+  assert.ok(shared.includes('## Adversarial audit'), 'shared Adversarial audit: heading missing');
+  assert.ok(!shared.includes('../ax-init/axis.mjs'), 'shared Adversarial audit: axis path must stay skill-side');
+  for (const phrase of [
+    "devil's-advocate section",
+    'Count record lines with file:line + outcome',
+    'headings alone do not count',
+    'At least 2 counted challenges',
+    'at least 2 different categories',
+    'half-specified contract',
+    'fake-green test',
+  ]) assert.ok(shared.includes(phrase), `shared Adversarial audit: missing "${phrase}"`);
+  const expected = { 'ax-resolve': 'RESOLVE INCOMPLETE, keep DRAFT', 'ax-review': 'REVIEW INCOMPLETE' };
+  for (const [name, status] of Object.entries(expected)) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('§Adversarial audit'), `${name}: Adversarial audit pointer missing`);
+    assert.ok(content.includes('shared.md missing; using embedded audit core'), `${name}: embedded audit core warning missing`);
+    assert.ok(content.includes("devil's-advocate section mandatory"), `${name}: fallback devil's-advocate rule missing`);
+    assert.ok(content.includes('counted lines file:line+outcome'), `${name}: fallback counted-lines rule missing`);
+    assert.ok(content.includes('>=2 challenges from >=2 categories'), `${name}: fallback category rule missing`);
+    assert.ok(content.includes(`missing/short -> ${status}`), `${name}: fallback status consequence missing`);
+    assert.ok(!content.includes('At least 2 counted challenges'), `${name}: full adversarial core must move to shared.md`);
+  }
+});
+test('embedded sync gate fallback stays self-contained in every sync skill', () => {
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('shared.md missing; using embedded sync gate'), `${name}: embedded sync gate warning missing`);
+    assert.ok(content.includes('Update axis.mjs (Recommended)'), `${name}: fallback recommended update missing`);
+    assert.ok(content.includes('Show diff'), `${name}: fallback Show diff missing`);
+    assert.ok(content.includes('Keep existing'), `${name}: fallback Keep existing missing`);
+    assert.ok(content.includes('(diff: Update axis.mjs (Recommended) / Keep existing)'), `${name}: fallback diff re-ask label missing`);
+    assert.ok(content.includes('Preference applied: axis-sync=update; error -> stop, report path/error'), `${name}: fallback update announcement/error stop missing`);
+    assert.ok(content.includes('Preference saved: <key>=<value>'), `${name}: fallback saved-preference announcement missing`);
   }
 });
 test('installed ax-init carries axis.mjs beside SKILL.md', () => {
@@ -686,15 +749,18 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(init.includes('Update axis.mjs (Recommended)') && init.includes('Show diff') && init.includes('Keep existing'), 'ax-init: three-option prompt missing');
   assert.ok(init.includes('CREATED'), 'ax-init: CREATED status report missing');
 
-  assert.ok(!sharedText().includes('../ax-init/axis.mjs'), 'shared Locate: sync check must stay outside Locate');
+  assert.ok(!sharedText().includes('../ax-init/axis.mjs'), 'shared.md: sync invocation path must stay skill-side');
+  const shared = sharedText();
+  assert.ok(shared.includes('MATCH'), 'shared Sync gate: match rule missing');
+  assert.ok(shared.includes('Update axis.mjs and remember (Recommended)') && shared.includes('Show diff') && shared.includes('Keep existing'), 'shared Sync gate: three-option prompt missing');
+  assert.ok(shared.includes('unified diff'), 'shared Sync gate: Show diff unified diff missing');
+  assert.ok(shared.includes('verbatim'), 'shared Sync gate: verbatim write rule missing');
+  assert.ok(shared.includes('local copy'), 'shared Sync gate: Keep existing fallback missing');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(content.includes('node <sibling-path> sync --diff'), `${name}: canonical sync --diff invocation missing`);
-    assert.ok(content.includes('MATCH'), `${name}: match rule missing`);
-    assert.ok(content.includes('Update axis.mjs (Recommended)') && content.includes('Show diff') && content.includes('Keep existing'), `${name}: three-option prompt missing`);
-    assert.ok(content.includes('unified diff'), `${name}: Show diff unified diff missing`);
-    assert.ok(content.includes('verbatim'), `${name}: verbatim write rule missing`);
-    assert.ok(content.includes('local copy'), `${name}: Keep existing fallback missing`);
+    assert.ok(content.includes('../ax-init/axis.mjs'), `${name}: sibling invocation path missing`);
+    assert.ok(content.includes('using embedded sync gate'), `${name}: embedded sync gate fallback warning missing`);
   }
 
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
