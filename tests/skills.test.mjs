@@ -416,6 +416,58 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
   assert.ok(review.includes('Include out-of-scope files'), 'ax-review: out-of-scope include option missing');
   assert.ok(review.includes('Leave them (Recommended)'), 'ax-review: out-of-scope leave option missing');
 });
+test('ax-review filters Steps 2-3 collection by File Map pathspec and supports unborn HEAD', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const step2Start = review.indexOf('2. **Choose and Verify Base Per Repository:**');
+  const step3Start = review.indexOf('3. **Inspect Every Change Source Separately**');
+  const step4Start = review.indexOf('4. **Audit 6 Dimensions:**');
+  const step2 = review.slice(step2Start, step3Start);
+  const step3 = review.slice(step3Start, step4Start);
+  for (const phrase of [
+    '-- <pathspec>',
+    'plan File Map paths (S briefs: Implementation Steps paths)',
+    'Every collection and base-verification command in Steps 2-3',
+    'transitive DONE Depends-On prereq File Map paths',
+    'note exclusions in report, never scope creep',
+    '`git rev-parse --verify -q HEAD` nonzero',
+    'Committed source empty; skip base verification regardless of base row; keep working-tree sources',
+    'PASSED reachable',
+    'git diff <merge-base> HEAD -- <pathspec>',
+    'git diff <id> HEAD -- <pathspec>',
+    'git diff <empty-tree> HEAD -- <pathspec>',
+    'git rev-parse --verify --quiet HEAD^',
+  ]) {
+    assert.ok(step2.includes(phrase), `ax-review Step 2: missing "${phrase}"`);
+  }
+  for (const phrase of [
+    'git diff <base> HEAD -- <pathspec>',
+    'git diff --cached -- <pathspec>',
+    'git diff -- <pathspec>',
+    'git ls-files --others --exclude-standard -- <pathspec>',
+  ]) {
+    assert.ok(step3.includes(phrase), `ax-review Step 3: missing "${phrase}"`);
+  }
+  assert.ok(review.includes('filtered to `<pathspec>` (File Map/reviewed paths; S brief: Implementation Steps)'), 'ax-review: Step 6 commit scope pathspec inconsistent');
+});
+test('ax-review preserves exact guard wording against byte-budget trims', () => {
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  for (const phrase of [
+    'discover --json <work_dir>` once',
+    'report name and `no matching entry`',
+    'no status change/DONE/archive/fix-loop',
+    'list exact paths with kinds and route by status',
+    'still failing/incomplete',
+    'skip silently if missing/unreadable',
+    'ask once per commit run via native question tool before commit:',
+    'marker presence; reset and record `- Fix attempts: 0/3` in plan `## Verification`',
+    'read prereq plans\' File Maps via their **Depends-On:** chain, checking **Status:** DONE, drop their paths',
+    'unborn HEAD -> committed source empty, committed diff skipped',
+    'Every command required (except unborn-HEAD committed diff)',
+    'Excluded DONE-prereq paths stay excluded even on `Include out-of-scope files`',
+  ]) {
+    assert.ok(review.includes(phrase), `ax-review: guard phrase "${phrase}" missing`);
+  }
+});
 test('ax-grill asks frontier rounds up to the host question limit', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   for (const phrase of [
