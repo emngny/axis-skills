@@ -12,7 +12,6 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 - NEVER modify application source code.
 - NEVER overwrite existing user content in `.axis/context.md`, `.axis/GLOSSARY.md`, `docs/adr/README.md`, or `AGENTS.md`; preserve all other bytes.
   - Exception: the exact AGENTS diff explicitly approved under Workflow steps 3 and 9.
-  - Exception: approved `<axis_root>/docs/adr/README.md` update under Workflow step 7.
 - NEVER deep-read all source files.
   - Scan only manifests, configs, README, and top-level directory structure.
 - Treat a directory as a Git repository when it contains a `.git` file or directory.
@@ -123,8 +122,14 @@ Initialize these files -> continue at step 4; the create-if-missing steps below 
    - If denied or unanswered, write no AGENTS file, continue to step 10, and report each target as `SKIPPED`.
    - If a malformed-marker repair was already approved in step 3, the diff shown here covers only the remaining block write.
 10. **Report & Handoff:** Print a 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with its path.
-   - Ask via the native question tool: *"AXIS is initialized. Continue with `ax-grill` in this chat?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`).
-   - On the continue option, load skill `ax-grill` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
+   - Determine calling skill from this chat: the skill that auto-loaded ax-init, if any (direct /ax-init: none; unidentifiable auto-load: unknown).
+   - Known caller: ask *"AXIS is initialized. Continue with `<caller>` in this chat?"* (Options: `Continue with <caller> in this chat (Recommended)`,
+     `Continue with ax-grill in this chat`, `Stop here`; if `<caller>` is ax-grill omit the duplicate ax-grill option).
+   - Continue with `<caller>` (or `ax-grill` when chosen) -> load that skill via the `skill` tool, continue same chat; it re-runs Locate/selection from the top; never ask the user to re-run a command.
+   - Direct invocation: ask *"AXIS is initialized. Continue with `ax-grill` in this chat?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`); continue loads `ax-grill` same chat, never ask the user to re-run a command.
+   - Unknown caller: ask *"AXIS is initialized. Which skill should continue?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Continue with ax-plan in this chat`,
+     `Continue with ax-resolve in this chat`, `Continue with ax-code in this chat`, `Continue with ax-review in this chat`, `Stop here`); load chosen skill same chat.
+   - Reload loop: if a reloaded caller auto-loads ax-init again for the same missing target, stop and report the exact missing path/root mismatch.
    - On `Stop here`, end.
 
 ## Templates

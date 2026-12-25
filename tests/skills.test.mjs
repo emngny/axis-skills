@@ -642,6 +642,14 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   assert.ok(init.includes('compute the missing set'), 'ax-init: missing create-if-missing set computation');
   assert.ok(init.includes('If that set is non-empty, list it'), 'ax-init: missing create-if-missing listing condition');
 });
+test('ax-init Step 10 returns to calling skill after auto ax-init', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('Continue with <caller> in this chat (Recommended)'), 'ax-init: known-caller option missing');
+  assert.ok(init.includes('Which skill should continue?'), 'ax-init: unknown-caller ask missing');
+  assert.ok(init.includes('re-runs Locate/selection') && init.includes('Determine calling skill'), 'ax-init: caller reload and determination missing');
+  assert.ok(!init.includes('On the continue option, load skill'), 'ax-init: stale unconditional continue action remains');
+  assert.ok(init.includes('the calling skill does not proceed'), 'ax-init: cancel regression pin missing');
+});
 test('ax-review leaves markerless plan IN_PROGRESS on fix verification failure', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   assert.ok(review.includes('never restore READY_FOR_REVIEW'), 'ax-review: no-restore rule missing');
