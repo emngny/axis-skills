@@ -499,6 +499,22 @@ test('ax-grill asks frontier rounds up to the host question limit', () => {
   assert.ok(!grill.includes('3-4 high-impact questions'), 'ax-grill: stale fixed question count remains');
   assert.ok(!grill.includes('yes accepts the recommended answer'), 'ax-grill: stale yes-accepts rule remains');
 });
+test('ax-grill interrogation rounds offer Lock brief as-is within the host cap', () => {
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  for (const phrase of [
+    'Last question of each interrogation round gains option `Lock brief as-is`',
+    'the counted cap is questions per round (host question-tool limit), and the lock option is an extra option on the last question, not an extra question',
+    'At the cap with more than one question, one frontier question spills to the next round so the option stays within the cap',
+    'at cap=1, append the lock option to the single question instead of spilling (never zero questions)',
+    'S-bounds stop (`Continue as full flow`/`Stop here`) questions are unchanged.',
+    'Each interrogation round: prefix the question set with remaining open points',
+    'Picking `Lock brief as-is` -> lock immediately; discard the round\'s other answers',
+    '| <condition> | UNRESOLVED | user locked with ambiguity remaining |',
+    'When locking with ambiguity remaining, write one Decisions row per remaining open point',
+  ]) {
+    assert.ok(grill.includes(phrase), `ax-grill: missing "${phrase}"`);
+  }
+});
 test('ax-resolve escalation rounds follow the host question limit', () => {
   const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
   assert.ok(resolve.includes('up to the host question-tool limit per round'), 'ax-resolve: host-adaptive round limit missing');

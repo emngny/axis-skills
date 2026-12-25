@@ -44,7 +44,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - NEVER ask questions already answered by the codebase or existing docs.
 - NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6, except stored `auto-continue=on`.
 - NEVER append to GLOSSARY.md or create an ADR file without explicit user approval via the native question tool.
-- NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock").
+- NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock" or picks `Lock brief as-is`).
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
   - Fall back to plain text only if no such tool exists.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it.
@@ -68,6 +68,9 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Work questions in rounds over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
    - Ask the frontier in rounds, up to the host question-tool limit per round; spill the remainder to the next round in decision-tree order.
+   - Last question of each interrogation round gains option `Lock brief as-is`; the counted cap is questions per round (host question-tool limit), and the lock option is an extra option on the last question, not an extra question.
+   - At the cap with more than one question, one frontier question spills to the next round so the option stays within the cap; at cap=1, append the lock option to the single question instead of spilling (never zero questions).
+   - Only interrogation rounds carry the lock option; triage, glossary, ADR, destination, and S-bounds stop (`Continue as full flow`/`Stop here`) questions are unchanged.
    - A question whose answer depends on another open question belongs to a later round, never the current one.
    - Confirmed S: interrogate until zero open points remain, then lock via step 6 with Implementation Steps; do not lock at zero critical ambiguity alone.
    - Confirmed S without an approved S exception exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally;
@@ -76,7 +79,9 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - M exceeds M bounds (>5 files or >8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
-   - Each round: prefix the question set with remaining open points (`<N> open points remain`) and tell the user typing "lock" locks the brief with remaining ambiguity.
+   - Each interrogation round: prefix the question set with remaining open points (`<N> open points remain`), add `Lock brief as-is` to the last question, and tell the user typing "lock" locks the brief with remaining ambiguity.
+   - Picking `Lock brief as-is` -> lock immediately; discard the round's other answers; step 6 writes one Decisions row per remaining open point: `| <condition> | UNRESOLVED | user locked with ambiguity remaining |`.
+   - Typed "lock" in chat text keeps working identically.
    - This frontier rule governs every ax-grill question (interrogation, glossary, ADR, destination/selection).
    - Facts are found by the agent, never asked; decisions are the user's.
 4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and propose the definition to the user via the native question tool (Options: `Save to GLOSSARY`, `Edit definition`, `Skip (Recommended)`).
@@ -94,7 +99,8 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
       - Record the path under `ADR Needed` as `Recorded: <path>`.
       - Append one index line (path — title [keywords]) to the ## ADR Index section of <axis_root>/.axis/context.md (create the section if absent).
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
-6. **Lock Brief:** Once zero open points remain (or the user explicitly says lock), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
+6. **Lock Brief:** Once zero open points remain (or the user explicitly says lock, or picks `Lock brief as-is`), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
+   - When locking with ambiguity remaining, write one Decisions row per remaining open point: `| <condition> | UNRESOLVED | user locked with ambiguity remaining |`.
    - When resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line.
    - When resuming, preserve the `**Plan:**` line exactly when present, omit it otherwise.
    - When resuming a PLANNED brief, capture the brief body as read at resume start; if this session changes any brief body content (status/Plan preservation writes do not count; compare against the body captured at resume start): each linked plan at READY ->
