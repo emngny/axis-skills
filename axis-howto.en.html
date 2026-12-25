@@ -330,11 +330,11 @@
     <div class="rules-grid">
       <div class="rule-card">
         <h3>Auto &amp; Manual Invocation</h3>
-        <p>None of the six skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing.</p>
+        <p>None of the six skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing. Skill loads are host-adaptive: the host skill tool when available, then its equivalent skill mechanism, then reading the installed <code>SKILL.md</code>, then a printed handoff block.</p>
       </div>
       <div class="rule-card">
         <h3>Context Reset</h3>
-        <p>Opening a new chat after <code>/ax-resolve</code> and <code>/ax-code</code> is recommended, not required. In a new chat the coding agent reads only the clean <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> file, not the discussion history. You can also continue in the same chat: the skill then loads the next skill there. For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review.</p>
+        <p>Continuing in the same chat loads the next skill host-adaptively (host skill tool, host equivalent mechanism, installed <code>SKILL.md</code>, or a handoff block fallback). Opening a new chat after <code>/ax-resolve</code> and <code>/ax-code</code> is recommended, not required. In a new chat the coding agent reads only the clean <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> file, not the discussion history. You can also continue in the same chat: the skill then loads the next skill there. For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegation</h3>
@@ -443,7 +443,7 @@
         </div>
         <p class="skill-summary">Performs a shallow scan of the project or multi-repo workspace, sets up the AXIS skeleton, and adds a safe summary block to <code>AGENTS.md</code>.</p>
         <ul class="meta-list">
-          <li><strong>Produces:</strong> <code>.axis/context.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/README.md</code>, <code>AGENTS.md</code>, <code>.axis/axis.mjs</code> (copied from the sibling <code>axis.mjs</code> beside ax-init)</li>
+          <li><strong>Produces:</strong> <code>.axis/context.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/README.md</code>, <code>AGENTS.md</code>, <code>.axis/axis.mjs</code> (copied from the sibling <code>axis.mjs</code> beside ax-init); sync resolves the canonical <code>axis.mjs</code> via sibling, project, then global candidates and warns once if none exists</li>
           <li><strong>Constraint:</strong> Does not touch source code and does not overwrite existing user notes.</li>
         </ul>
       </div>
@@ -480,7 +480,7 @@
         <p class="skill-summary">Audits the plan from the viewpoint of a zero-context developer. Patches objective gaps directly into <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> and asks only about trade-offs that need a decision.</p>
         <ul class="meta-list">
           <li><strong>Produces:</strong> Updated <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: READY</code>) + a 3-5 item summary.</li>
-          <li><strong>Next:</strong> Recommends a new chat for <code>/ax-code</code>; or continue in this chat.</li>
+          <li><strong>Next:</strong> Recommends a new chat for <code>/ax-code</code>; or continue in this chat (host-adaptive loading, handoff block fallback).</li>
         </ul>
       </div>
 
@@ -492,7 +492,7 @@
         <p class="skill-summary">Starts from a <code>Status: READY</code> plan or resumes explicitly selected <code>IN_PROGRESS</code> work with READY provenance, writes the unit tests, and runs the verification commands until they are green.</p>
         <ul class="meta-list">
           <li><strong>Constraint:</strong> Refactors or architectural changes outside the plan are forbidden; if a contradiction appears, it stops and asks.</li>
-          <li><strong>Next:</strong> Recommends a new chat for <code>/ax-review</code>; or continue in this chat.</li>
+          <li><strong>Next:</strong> Recommends a new chat for <code>/ax-review</code>; or continue in this chat (host-adaptive loading, handoff block fallback).</li>
         </ul>
       </div>
 

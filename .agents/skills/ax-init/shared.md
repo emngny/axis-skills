@@ -1,18 +1,22 @@
 ## Locate
-- Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir); deduplicate.
+- Collect `.axis/context.md` matches: cwd, every ancestor to filesystem root, immediate child Git repos (`.git`); dedupe.
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
 - `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via §Skill loading and initialize.
 - Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
-- Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
-- ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
-- Missing index -> generate it on this call in memory from `docs/adr/NNNN-*.md`. If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
-- In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (creating if absent), never rewriting existing lines.
-- `Work Dir:`: preserve value (absolute as-is, relative from `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
-- Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
+- Read `<axis_root>/.axis/context.md` and `GLOSSARY.md`.
+- ADRs: use `## ADR Index` in `context.md`; read matching ADRs in full (when relevance is uncertain, read it).
+- Missing index -> generate it on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]). If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
+- In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (create if absent; keep existing lines).
+- `Work Dir:`: keep value (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
+- Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
+- `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
 
 ## Sync gate
-- Once per chat per unchanged local/sibling pair, run the skill's `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = sibling `axis.mjs`; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write).
+- Once per chat per unchanged local/sibling pair, run the skill's `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` where `<canonical>` = `axis.mjs` resolved by the candidate order below; exit `0` = `MATCH`, no prompt/write.
+- Candidate order (same for `axis.mjs` and `shared.md`, `<file>` substituted): (1) `../ax-init/<file>` relative to the active skill's installed directory; (2) `<axis_root>/.agents/skills/ax-init/<file>`; (3) `~/.agents/skills/ax-init/<file>`. First existing readable regular file wins; unreadable candidate -> try next; candidate (2)/(3) winner announced `Canonical <file> resolved via <path>`; `<axis_root>` unresolved -> candidates (1) and (3) only.
+- All candidates missing -> warn once per chat (in-memory `sync-warn-issued` flag; repeated gates in same chat do not re-warn) `sync check skipped: canonical axis.mjs not found (<comma-separated tried paths>)`, then embedded fallback gates proceed; never silent.
+- Skill pointer reads (`../ax-init/<file>`) try the same candidate order for `shared.md`; all missing -> existing warn + tried paths appended.
 - `axis-sync`: `update` -> write sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
 - Exit `3` at `ask` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`;
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.

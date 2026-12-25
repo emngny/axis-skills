@@ -307,6 +307,21 @@ test('guides describe READY inspection path in EN and TR', () => {
   assert.ok(tr.includes('Denetim + Onaylı Düzeltmeler'), 'TR guide: review badge not renamed');
   assert.ok(!tr.includes('Salt Denetim'), 'TR guide: stale review badge remains');
 });
+test('README and guides document host-adaptive skill loading and canonical resolution', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(readme.includes('Skill loading is host-adaptive'), 'README: skill-loading fallback line missing');
+  assert.ok(readme.includes('Canonical <file> resolved via <path>'), 'README: canonical resolution announcement missing');
+  assert.ok(readme.includes('~/.agents/skills/ax-init/'), 'README: global candidate path missing');
+  assert.ok(en.includes('host-adaptive'), 'EN guide: host-adaptive loading phrase missing');
+  assert.ok(tr.includes('host-adaptive'), 'TR guide: host-adaptive loading phrase missing');
+  assert.ok(en.includes('handoff block'), 'EN guide: handoff block fallback missing');
+  assert.ok(tr.includes('handoff bloğu'), 'TR guide: handoff block fallback missing');
+  for (const [name, guide] of [['EN', en], ['TR', tr]]) {
+    assert.ok(guide.includes('canonical'), `${name} guide: canonical resolution mention missing`);
+  }
+});
 test('ax-review missing-steps route, ax-init subdirectory root ask, and README bullet pins', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');

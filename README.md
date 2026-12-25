@@ -58,6 +58,8 @@ npx skills update --source emngny/axis-skills -g
 - Hosts with subagent tools run the full delegation path in `/ax-resolve` and `/ax-review`.
 - Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories) before READY or PASSED.
 - Hosts without a native question tool fall back to plain-text questions.
+- Skill loading is host-adaptive: the host `skill` tool when available, then the host's equivalent skill-loading mechanism, then reading the installed `SKILL.md` under project `.agents/skills/` or global `~/.agents/skills/`, then a printed handoff block fallback.
+- Sync resolves the canonical `axis.mjs` and `shared.md` in order: sibling-relative `../ax-init/`, project `<axis_root>/.agents/skills/ax-init/`, then global `~/.agents/skills/ax-init/`; a non-sibling winner is announced (`Canonical <file> resolved via <path>`), and total failure warns once per chat with `sync check skipped: canonical axis.mjs not found` plus tried paths.
 - Node.js is required for `axis.mjs` status transitions and archiving, and for the test suite; git is required for review bases and diff collection.
 
 ## Skills

@@ -330,11 +330,11 @@
     <div class="rules-grid">
       <div class="rule-card">
         <h3>Otomatik &amp; Manuel Çağrı</h3>
-        <p>Altı skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir.</p>
+        <p>Altı skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği.</p>
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p><code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.</p>
+        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). <code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
@@ -443,7 +443,7 @@
         </div>
         <p class="skill-summary">Projeyi veya multi-repo workspace'i sığ şekilde tarar, AXIS iskeletini kurar ve <code>AGENTS.md</code> içine güvenli özet bloğu ekler.</p>
         <ul class="meta-list">
-          <li><strong>Üretir:</strong> <code>.axis/context.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/README.md</code>, <code>AGENTS.md</code>, <code>.axis/axis.mjs</code> (ax-init'in yanındaki <code>axis.mjs</code> dosyasından kopyalanır)</li>
+          <li><strong>Üretir:</strong> <code>.axis/context.md</code>, <code>GLOSSARY.md</code>, <code>docs/adr/README.md</code>, <code>AGENTS.md</code>, <code>.axis/axis.mjs</code> (ax-init'in yanındaki <code>axis.mjs</code> dosyasından kopyalanır); sync, canonical <code>axis.mjs</code> dosyasını kardeş, proje, sonra global adaylardan çözer ve hiçbiri yoksa bir kez uyarır</li>
           <li><strong>Kısıt:</strong> Kaynak koduna dokunmaz, mevcut kullanıcı notlarını ezmez.</li>
         </ul>
       </div>
@@ -480,7 +480,7 @@
         <p class="skill-summary">Planı sıfır bağlamlı geliştirici gözüyle denetler. Nesnel açıkları doğrudan <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> içine yamar, sadece karar gereken ödünleşmeleri sorar.</p>
         <ul class="meta-list">
           <li><strong>Üretir:</strong> Güncellenmiş <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: READY</code>) + 3-5 maddelik özet.</li>
-          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar; <code>/ax-code</code> için.</li>
+          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar (host-adaptive yükleme, handoff bloğu yedeği); <code>/ax-code</code> için.</li>
         </ul>
       </div>
 
@@ -492,7 +492,7 @@
         <p class="skill-summary"><code>Status: READY</code> planıyla başlar veya açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
         <ul class="meta-list">
           <li><strong>Kısıt:</strong> Plan dışı refactor veya mimari değişiklik yasak; çelişki çıkarsa durup sorar.</li>
-          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar; <code>/ax-review</code> için.</li>
+          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar (host-adaptive yükleme, handoff bloğu yedeği); <code>/ax-review</code> için.</li>
         </ul>
       </div>
 

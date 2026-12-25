@@ -348,6 +348,8 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
     'Zero matches',
     'load `ax-init` via §Skill loading and initialize',
     'append to it',
+    'refresh (add missing, drop stale) before selecting',
+    '(1 line/ADR: path — title [keywords])',
   ]) {
     assert.ok(shared.includes(phrase), `shared Locate: missing "${phrase}"`);
   }
@@ -600,7 +602,35 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
   ]) {
     assert.ok(review.includes(phrase), `ax-review: guard phrase "${phrase}" missing`);
   }
-  assert.ok(sharedText().includes('skip silently if missing/unreadable'), 'shared Sync gate: skip silently if missing/unreadable missing');
+  assert.ok(sharedText().includes('sync-warn-issued'), 'shared Sync gate: sync-warn-issued warn-once flag missing');
+  assert.ok(!sharedText().includes('skip silently'), 'shared Sync gate: silent skip wording remains');
+});
+test('shared.md canonical resolution defines candidate order and sync check skipped warn-once', () => {
+  const shared = sharedText();
+  for (const phrase of [
+    'Canonical <file> resolved via <path>',
+    'sync check skipped: canonical axis.mjs not found',
+    'sync-warn-issued',
+    '../ax-init/<file>',
+    '<axis_root>/.agents/skills/ax-init/',
+    '~/.agents/skills/ax-init/',
+    'First existing',
+  ]) {
+    assert.ok(shared.includes(phrase), `shared.md: canonical resolution phrase missing "${phrase}"`);
+  }
+  assert.ok(!shared.includes('../ax-init/axis.mjs'), 'shared.md: literal sibling axis path must stay skill-side');
+  const files = [path.join(SKILLS_DIR, 'ax-init', 'shared.md'), ...EXPECTED_SKILLS.map((name) => path.join(SKILLS_DIR, name, 'SKILL.md'))];
+  for (const file of files) {
+    assert.ok(!fs.readFileSync(file, 'utf8').includes('skip silently'), `${file}: silent skip wording remains`);
+  }
+});
+test('sync invocation lines use canonical resolution token', () => {
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>'), `${name}: canonical sync invocation missing`);
+    assert.ok(content.includes('`<canonical>` = first existing candidate'), `${name}: canonical candidate rule reference missing`);
+    assert.ok(content.includes('§Sync gate'), `${name}: Sync gate pointer missing`);
+  }
 });
 test('ax-grill asks frontier rounds up to the host question limit', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
@@ -703,8 +733,8 @@ test('shared Sync gate canonical contract moves to shared.md', () => {
   const pointer = 'Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read)';
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('node <sibling-path> sync --diff'), `${name}: sync --diff invocation missing`);
-    assert.ok(content.includes('`../ax-init/axis.mjs`'), `${name}: sibling invocation path missing`);
+    assert.ok(content.includes('node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>'), `${name}: canonical sync --diff invocation missing`);
+    assert.ok(!content.includes('<sibling-path>'), `${name}: stale sibling-path token remains`);
     assert.ok(content.includes(pointer), `${name}: Sync gate pointer missing`);
     assert.ok(!content.includes('Update axis.mjs and remember (Recommended)'), `${name}: full sync option list must move to shared.md`);
     assert.ok(!content.includes('Update axis.mjs (once)'), `${name}: full sync option list must move to shared.md`);
@@ -787,8 +817,8 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(shared.includes('local copy'), 'shared Sync gate: Keep existing fallback missing');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('node <sibling-path> sync --diff'), `${name}: canonical sync --diff invocation missing`);
-    assert.ok(content.includes('../ax-init/axis.mjs'), `${name}: sibling invocation path missing`);
+    assert.ok(content.includes('node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>'), `${name}: canonical sync --diff invocation missing`);
+    assert.ok(!content.includes('../ax-init/axis.mjs'), `${name}: stale literal sibling axis path remains`);
     assert.ok(content.includes('using embedded sync gate'), `${name}: embedded sync gate fallback warning missing`);
   }
 
