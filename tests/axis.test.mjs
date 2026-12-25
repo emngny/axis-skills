@@ -36,9 +36,11 @@ test('axis.mjs rejects type-illegal transitions on dated briefs and plans', () =
   const cases = [
     [plan, 'READY_FOR_REVIEW', 'LOCKED', 'IN_PROGRESS, DONE'],
     [plan, 'LOCKED', 'DONE', 'none'],
-    [brief, 'LOCKED', 'DONE', 'PLANNED, READY_FOR_REVIEW'],
+    [brief, 'LOCKED', 'DONE', 'PLANNED, READY_FOR_REVIEW, IN_PROGRESS'],
     [brief, 'PLANNED', 'DONE', 'none'],
-    [brief, 'READY_FOR_REVIEW', 'IN_PROGRESS', 'LOCKED, DONE'],
+    [brief, 'READY_FOR_REVIEW', 'PLANNED', 'LOCKED, DONE, IN_PROGRESS'],
+    [brief, 'IN_PROGRESS', 'PLANNED', 'LOCKED, READY_FOR_REVIEW'],
+    [brief, 'IN_PROGRESS', 'DONE', 'LOCKED, READY_FOR_REVIEW'],
     [brief, 'DRAFT', 'READY', 'none'],
   ];
   for (const [name, from, to, legal] of cases) {
@@ -50,6 +52,16 @@ test('axis.mjs rejects type-illegal transitions on dated briefs and plans', () =
     assert.ok(result.stderr.includes('illegal transition'), result.stderr);
     assert.ok(result.stderr.includes(`legal targets: ${legal}`), result.stderr);
     assert.equal(files[name], fixture);
+  }
+});
+test('axis.mjs allows brief IN_PROGRESS legal edges', () => {
+  const name = '01-2026-01-01-in-progress-brief.md';
+  for (const [from, to] of [['LOCKED', 'IN_PROGRESS'], ['IN_PROGRESS', 'READY_FOR_REVIEW'], ['IN_PROGRESS', 'LOCKED']]) {
+    const fixture = `# Brief\n**Status:** ${from}\n**Size:** S\n## Implementation Steps\n- x\n`;
+    const { result, files } = runAxis(['set-status', name, to], { [name]: fixture });
+    assert.equal(result.status, 0, `${from} -> ${to}: ${result.stderr}`);
+    assert.equal(result.stdout, `axis: ${name} -> ${to}\n`);
+    assert.ok(files[name].includes(`**Status:** ${to}`));
   }
 });
 test('axis.mjs rejects non-dated filenames in set-status', () => {
@@ -953,6 +965,30 @@ test('axis.mjs discover --json emits decision records', () => {
     const r = axis(['discover', '--json', dir]);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout.trim(), '[]');
+  });
+  const inProgressS = '01-2026-12-23-s-wip-brief.md';
+  const inProgressOther = '01-2026-12-23-other-wip-brief.md';
+  const inProgressExpected = [
+    { name: inProgressOther, kind: 'IN_PROGRESS_BRIEF', eligible: false, reason: 'IN_PROGRESS brief; ax-code recovery required', next: `/ax-code ${inProgressOther}` },
+    { name: inProgressS, kind: 'IN_PROGRESS_S_BRIEF', eligible: false, reason: 'IN_PROGRESS S brief; ax-code recovery required', next: `/ax-code ${inProgressS}` },
+  ];
+  withAxisDir({
+    [inProgressS]: '# Brief\n**Status:** IN_PROGRESS\n**Size:** S\n## Implementation Steps\n- x\n',
+    [inProgressOther]: '# Brief\n**Status:** IN_PROGRESS\n**Size:** L\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), inProgressExpected);
+    assert.equal(axis(['discover', dir]).stdout.trim(), [
+      `IN_PROGRESS_BRIEF: ${inProgressOther}`,
+      `IN_PROGRESS_S_BRIEF: ${inProgressS}`,
+    ].join('\n'));
+    const next = axis(['next', '--json', dir]);
+    assert.equal(next.status, 0, next.stderr);
+    const picked = JSON.parse(next.stdout);
+    assert.equal(picked.eligible, false, next.stdout);
+    assert.ok(inProgressExpected.some((e) => e.name === picked.name), next.stdout);
+    assert.equal(picked.tier, '/ax-code (recover markerless IN_PROGRESS)', next.stdout);
   });
   withAxisDir({
     '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-x-plan.md\n',

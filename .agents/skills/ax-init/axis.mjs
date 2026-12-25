@@ -5,7 +5,7 @@ import * as path from 'node:path';
 // --- config ---
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
 
-const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW'], READY_FOR_REVIEW: ['LOCKED', 'DONE'] };
+const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS'], IN_PROGRESS: ['LOCKED', 'READY_FOR_REVIEW'], READY_FOR_REVIEW: ['LOCKED', 'DONE', 'IN_PROGRESS'] };
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -388,10 +388,16 @@ function discoverEntries(dir) {
         } else if (status === 'READY_FOR_REVIEW') {
           nextBuckets.readyForReview.push(name);
           decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF', eligible: true, reason: 'READY_FOR_REVIEW S brief awaiting ax-review', next: `/ax-review ${name}` });
+        } else if (status === 'IN_PROGRESS') {
+          nextBuckets.markerlessInProgress.push(name);
+          decisionRecords.push({ name, kind: 'IN_PROGRESS_S_BRIEF', eligible: false, reason: 'IN_PROGRESS S brief; ax-code recovery required', next: `/ax-code ${name}` });
         }
       } else if (!hasPlans && status === 'LOCKED') {
         nextBuckets.lockedBriefs.push(name);
         decisionRecords.push({ name, kind: 'LOCKED_BRIEF', eligible: true, reason: 'LOCKED brief without Plan lines', next: `/ax-plan ${name}` });
+      } else if (!hasPlans && status === 'IN_PROGRESS') {
+        nextBuckets.markerlessInProgress.push(name);
+        decisionRecords.push({ name, kind: 'IN_PROGRESS_BRIEF', eligible: false, reason: 'IN_PROGRESS brief; ax-code recovery required', next: `/ax-code ${name}` });
       }
     }
   }
@@ -399,7 +405,7 @@ function discoverEntries(dir) {
 }
 
 function formatDiscoverLines(decisionRecords) {
-  const plain = new Set(['READY_PLAN', 'STALE_READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN']);
+  const plain = new Set(['READY_PLAN', 'STALE_READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
   const lines = [];
   for (const { kind, name, reason } of decisionRecords) {
     if (kind === 'BLOCKED_READY_PLAN') lines.push(`${kind}: ${name} (${reason})`);

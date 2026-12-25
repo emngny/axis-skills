@@ -45,8 +45,9 @@ export function runAxis(args, files = {}) {
   });
 }
 export const AXIS_BRIEF_TRANSITIONS = {
-  LOCKED: ['PLANNED', 'READY_FOR_REVIEW'],
-  READY_FOR_REVIEW: ['LOCKED', 'DONE'],
+  LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS'],
+  IN_PROGRESS: ['LOCKED', 'READY_FOR_REVIEW'],
+  READY_FOR_REVIEW: ['LOCKED', 'DONE', 'IN_PROGRESS'],
 };
 export const AXIS_PLAN_TRANSITIONS = {
   DRAFT: ['READY'],
