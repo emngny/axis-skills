@@ -58,8 +58,9 @@ Review current changes against the selected plan and project constraints.
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
    - S scope: brief Implementation Steps files; none -> REVIEW INCOMPLETE. Repo missing/ambiguous -> ask scope.
 2. **Choose and Verify Base Per Repository:**
-   - Scope selection gate, per repo: `<pathspec>` = plan File Map paths (S briefs: Implementation Steps paths) minus transitive DONE Depends-On prereq File Map paths (read prereq plans' File Maps via their **Depends-On:** chain, checking **Status:** DONE, drop their paths;
-     note exclusions in report, never scope creep).
+   - Scope selection gate, per repo: `<pathspec>` = current plan File Map paths (S briefs: Implementation Steps paths) verbatim; no subtraction from it.
+   - Prereq filter (plans only; S briefs: none): read transitive prereq File Maps via **Depends-On:** chain, checking **Status:** DONE, in `<work_dir>` root then `<work_dir>/archive/`;
+     prereq-only paths = prereq File Map paths not in current File Map; missing/unreadable/non-DONE prereq -> no filter, normal warning, review continues.
    - Every collection and base-verification command in Steps 2-3 uses `-- <pathspec>`: git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard.
    | Condition | Action | Stored / Outcome |
    | :--- | :--- | :--- |
@@ -127,7 +128,8 @@ Review current changes against the selected plan and project constraints.
    | `Commit & Push` / `Commit & Push and remember` | Commit above; `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push. Default-branch guard: `main`, `master`, or matches `origin/HEAD` -> `push-default-branch=blocked` -> skip push, keep commit, `push=skipped: default branch preference`; `allowed` -> push unasked (`Preference applied: push-default-branch=allowed`); at `ask` -> `Keep local commit only (Recommended)`, `Push to <branch> anyway`, `Push anyway and remember`, `Keep local only and remember` (cap <4 -> drop remember variants first; keep/unanswered -> skip push, `push=skipped: default branch`). Else `git -C <repo> push origin <branch>`. |
    | `Do nothing` | Any | End without commit/push. |
    - In-scope paths per repo = Step 2 gate command union filtered to `<pathspec>` (File Map/reviewed paths; S brief: Implementation Steps).
-   - Out-of-scope check: dirty paths outside in-scope -> ask once: `Leave them (Recommended)`, `Include out-of-scope files` (Include appends; Leave leaves + lists). Excluded DONE-prereq paths stay excluded even on `Include out-of-scope files`.
+   - Out-of-scope check: dirty paths outside in-scope -> ask once: `Leave them (Recommended)`, `Include out-of-scope files` (Include appends; Leave leaves + lists).
+     Prereq-only paths: no ask, left uncommitted, report-listed as excluded DONE-prereq; Include (asked for other paths) appends them too.
    - Archived artifacts (`<axis_root>` repo): if `git -C <repo> ls-files --error-unmatch -- <old-path>` exits 0, include `<old-path>` (`only when tracked`).
    - Include `<archive-path>` unless `git -C <repo> check-ignore -q -- <archive-path>` exits 0 (ignored -> ask once per commit run via native question tool before commit: `Include tracked deletions, skip archive destination (Recommended)`, `Exclude old paths from this commit`).
    - Report `<old-path>`; Git fail -> keep `DONE`, report `commit=<short-sha|none> push=<ok|skipped|failed: reason>`.

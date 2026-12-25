@@ -560,8 +560,10 @@ test('ax-review filters Steps 2-3 collection by File Map pathspec and supports u
     '-- <pathspec>',
     'plan File Map paths (S briefs: Implementation Steps paths)',
     'Every collection and base-verification command in Steps 2-3',
-    'transitive DONE Depends-On prereq File Map paths',
-    'note exclusions in report, never scope creep',
+    'current plan File Map paths (S briefs: Implementation Steps paths) verbatim; no subtraction from it',
+    'read transitive prereq File Maps via **Depends-On:** chain, checking **Status:** DONE, in `<work_dir>` root then `<work_dir>/archive/`',
+    'prereq-only paths = prereq File Map paths not in current File Map',
+    'missing/unreadable/non-DONE prereq -> no filter, normal warning, review continues',
     '`git rev-parse --verify -q HEAD` nonzero',
     'Committed source empty; skip base verification regardless of base row; keep working-tree sources',
     'PASSED reachable',
@@ -571,6 +573,13 @@ test('ax-review filters Steps 2-3 collection by File Map pathspec and supports u
     'git rev-parse --verify --quiet HEAD^',
   ]) {
     assert.ok(step2.includes(phrase), `ax-review Step 2: missing "${phrase}"`);
+  }
+  for (const gone of [
+    'minus transitive DONE Depends-On prereq File Map paths',
+    'note exclusions in report',
+    'stay excluded even on `Include out-of-scope files`',
+  ]) {
+    assert.ok(!review.includes(gone), `ax-review: stale prereq wording remains "${gone}"`);
   }
   for (const phrase of [
     'git diff <base> HEAD -- <pathspec>',
@@ -592,10 +601,10 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     'still failing/incomplete',
     'ask once per commit run via native question tool before commit:',
     'marker presence; reset and record `- Fix attempts: 0/3` in plan `## Verification`',
-    'read prereq plans\' File Maps via their **Depends-On:** chain, checking **Status:** DONE, drop their paths',
+    'read transitive prereq File Maps via **Depends-On:** chain, checking **Status:** DONE, in `<work_dir>` root then `<work_dir>/archive/`',
     'unborn HEAD -> committed source empty, committed diff skipped',
     'Every command required (except unborn-HEAD committed diff)',
-    'Excluded DONE-prereq paths stay excluded even on `Include out-of-scope files`',
+    'Prereq-only paths: no ask, left uncommitted, report-listed as excluded DONE-prereq; Include (asked for other paths) appends them too',
     'Else do not ask; end.',
     'Else `git -C <repo> push origin <branch>`.',
     'or correct and rerun failed Git checks (Recommended)',
