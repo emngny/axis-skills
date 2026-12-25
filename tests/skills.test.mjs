@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { DEFAULT_SKILL_BYTE_LIMIT, SKILL_BYTE_LIMITS, findOversizedFileBytes, findOversizedLines, findOversizedParagraphs, scanSkills } from './lint-lines.mjs';
-import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, locateSection, runAxis, skillDirectories, withAxisDir } from './helpers.mjs';
+import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, locateSection, runAxis, sharedLocateSection, sharedText, skillDirectories, withAxisDir } from './helpers.mjs';
 
 function hasFrontmatterFlag(lines) {
   const closingIndex = lines.findIndex((line, index) => index > 0 && line === '---');
@@ -300,41 +300,138 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(plan.includes('Write each outcome on its own line'));
   assert.ok(grill.includes('Write each outcome on its own line'));
 });
-test('Locate AXIS blocks are identical across skills', () => {
+test('shared Locate block and mini-Locate stay consistent across skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  const shared = sharedLocateSection().join('\n');
+  for (const phrase of ['## Locate', 'Collect `.axis/context.md` matches', '1 match -> `<axis_root>`', 'Multiple -> ask exact path', '`Work Dir:`']) {
+    assert.ok(shared.includes(phrase), `shared Locate: missing "${phrase}"`);
+  }
   const blocks = names.map((name) => locateSection(name));
   for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
+  const mini = blocks[0].join('\n');
+  for (const phrase of ['Collect `.axis/context.md` matches', '1 match -> `<axis_root>`', 'Multiple -> ask exact path', '`Work Dir:`']) {
+    assert.ok(mini.includes(phrase), `mini-Locate: missing shared rule "${phrase}"`);
+  }
+});
+test('shared Locate file carries the full Locate AXIS block moved from skills', () => {
+  const shared = sharedLocateSection().join('\n');
+  for (const phrase of [
+    'Collect `.axis/context.md` matches',
+    'Question canceled or dismissed -> stop: no location selected, modify no files.',
+    'Stored **Brief:**/**Plan:** links are filenames only',
+    'links are filenames only',
+    'every ancestor to filesystem root',
+    'nearest-to-current-folder',
+    'Zero matches',
+    'load `ax-init` via the `skill` tool and initialize',
+    'append to it',
+  ]) {
+    assert.ok(shared.includes(phrase), `shared Locate: missing "${phrase}"`);
+  }
+  assert.ok(!shared.includes('Legacy absolute'), 'shared Locate: legacy recovery remains');
+  assert.ok(!shared.includes('basename'), 'shared Locate: basename wording remains');
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(!content.includes('Stored **Brief:**/**Plan:** links are filenames only'), `${name}: old full Locate tail remains`);
+  }
+});
+test('mini-Locate fallback and shared pointer are identical across the five Locate skills', () => {
+  const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  const pointer = '- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.';
+  const blocks = names.map((name) => locateSection(name));
+  for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
+    const section = blocks[i].join('\n');
+    assert.ok(section.includes(pointer), `${name}: shared Locate pointer missing`);
+    assert.ok(section.includes('shared.md missing; using mini-Locate'), `${name}: shared.md warn missing`);
+    const miniStart = section.indexOf('### Mini-Locate');
+    assert.ok(miniStart >= 0, `${name}: mini-Locate heading missing`);
+    const mini = section.slice(miniStart);
+    const miniBytes = Buffer.byteLength(mini, 'utf8');
+    assert.ok(miniBytes > 0 && miniBytes <= 700, `${name}: mini-Locate size ${miniBytes} outside 1..700`);
+    for (const phrase of [
+      'Collect `.axis/context.md` matches',
+      '1 match -> `<axis_root>`',
+      'nearest `(Recommended)`',
+      '(self, ancestors upward, children)',
+      'In-chat reuse',
+      'cancel -> stop, modify no files',
+      'load `ax-init`',
+      'Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask',
+      'In memory only here',
+      'links are filenames only',
+      '`## ADR Index`',
+      '`Work Dir:` preserve',
+    ]) {
+      assert.ok(mini.includes(phrase), `${name}: mini-Locate missing "${phrase}"`);
+    }
+  }
+});
+test('stage precedence line sits directly under each skill title', () => {
+  const line = '- Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.';
+  for (const name of EXPECTED_SKILLS) {
+    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const title = lines.findIndex((l) => l.startsWith('# Skill: '));
+    assert.ok(title >= 0, `${name}: skill title missing`);
+    assert.equal(lines[title + 1], line, `${name}: stage precedence line must sit directly under title`);
+  }
+});
+test('shared Locate pointer appears at ax-init step 2 with own-step fallback', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(init.includes('Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read'), 'ax-init: shared Locate pointer missing');
+  assert.ok(init.includes('missing/unreadable/§Locate absent -> ax-init\'s own steps below (no mini-Locate)'), 'ax-init: shared Locate fallback missing');
+  assert.ok(!init.includes('### Mini-Locate'), 'ax-init: must not embed mini-Locate');
+});
+test('ax-init restores HEAD wording and Locate guard pins', () => {
+  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  for (const phrase of [
+    'Request only a concise summary of stack, manifests, directories, and relevant constraints.',
+    'Treat current directory as provisional workspace root.',
+    'Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).',
+    'Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.',
+    'update/insert one key line under `## Preferences` after `Work Dir:`, before `## ADR Index`',
+    'without `Work Dir:`, before `## ADR Index`',
+    'announce `Preference saved: <key>=<value>`. One-off ("this once") -> apply once, write nothing.',
+    'block appends in step 9 only if user approves exact proposed diff.',
+    'location/root, sync (`Show diff`), ADR README, Step 8 exceptions pre-bundle.',
+  ]) {
+    assert.ok(init.includes(phrase), `ax-init restored phrase missing: ${phrase}`);
+  }
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const section = locateSection(name).join('\n');
+    assert.ok(section.includes('Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask'), `${name}: mini Preferences line missing`);
+  }
 });
 test('Locate AXIS blocks search ancestors and prioritize nearest match', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
-  const block = locateSection('ax-grill').join('\n');
+  const block = sharedLocateSection().join('\n');
   for (const phrase of ['every ancestor to filesystem root', 'nearest-to-current-folder', 'Zero matches']) {
-    assert.ok(block.includes(phrase), `Locate AXIS: missing "${phrase}"`);
+    assert.ok(block.includes(phrase), `shared Locate: missing "${phrase}"`);
   }
   for (const name of names) {
     const section = locateSection(name).join('\n');
     assert.ok(!section.includes('_shared/locate.md'), `${name}: Locate AXIS shared-file reference remains`);
   }
 });
-test('installed skills carry complete Locate section without shared file', () => {
+test('installed skills carry pointer and mini-Locate fallback without shared file', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-install-test-'));
   try {
     for (const name of names) {
       fs.cpSync(path.join(SKILLS_DIR, name), path.join(dir, name), { recursive: true });
     }
-    const grill = fs.readFileSync(path.join(dir, 'ax-grill', 'SKILL.md'), 'utf8');
-    assert.ok(grill.includes('Collect `.axis/context.md` matches'));
-    assert.ok(grill.includes('Stored **Brief:**/**Plan:** links are filenames only'));
-    const lines = grill.split(/\r?\n/);
-    const start = lines.findIndex((line) => line.trim() === '## Locate AXIS');
-    assert.ok(start >= 0, 'installed ax-grill: Locate AXIS heading missing');
-    const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
-    assert.deepEqual(lines.slice(start, next < 0 ? lines.length : next), locateSection('ax-grill'));
+    assert.ok(!fs.existsSync(path.join(dir, 'ax-init', 'shared.md')), 'install fixture must omit shared.md');
     for (const name of names) {
       const content = fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8');
-      assert.ok(!content.includes('_shared/locate.md'), `${name}: installed skill references shared file`);
+      assert.ok(content.includes('../ax-init/shared.md'), `${name}: installed skill shared pointer missing`);
+      assert.ok(content.includes('### Mini-Locate'), `${name}: installed skill mini-Locate fallback missing`);
+      assert.ok(content.includes('shared.md missing; using mini-Locate'), `${name}: installed skill shared.md warn missing`);
+      assert.ok(!content.includes('_shared/locate.md'), `${name}: installed skill references legacy shared file`);
     }
+    const shared = sharedLocateSection().join('\n');
+    assert.ok(shared.includes('Collect `.axis/context.md` matches'));
+    assert.ok(shared.includes('Stored **Brief:**/**Plan:** links are filenames only'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -347,8 +444,8 @@ test('skill guard coverage matches skillDirectories', () => {
   for (const file of guardedFiles) assert.ok(fs.existsSync(file), `guard target missing: ${file}`);
 });
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
-  const block = locateSection('ax-grill').join('\n');
-  assert.ok(block.includes('## ADR Index'), 'Locate AXIS: ADR Index rule missing');
+  const block = sharedLocateSection().join('\n');
+  assert.ok(block.includes('## ADR Index'), 'shared Locate: ADR Index rule missing');
   assert.ok(block.includes('when relevance is uncertain, read it'), 'Locate AXIS: uncertain relevance rule missing');
   assert.ok(block.includes('fall back to reading all ADRs'), 'Locate AXIS: fallback rule missing');
   assert.ok(block.includes('generate it on this call'), 'Locate AXIS: missing-index generation rule missing');
@@ -400,11 +497,11 @@ test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () =
   assert.ok(init.includes('Host pointers') && init.includes('Add these AGENTS.md/pointer diffs to bundle before asking.'), 'ax-init: pointer diff must join bundle before ask');
 });
 test('Locate AXIS blocks document filename-only links without legacy recovery', () => {
-  const block = locateSection('ax-grill').join('\n');
-  assert.ok(block.includes('## Locate AXIS'), 'Locate AXIS: heading missing');
-  assert.ok(block.includes('links are filenames only'), 'Locate AXIS: filename-only rule missing');
-  assert.ok(!block.includes('Legacy absolute'), 'Locate AXIS: legacy recovery remains');
-  assert.ok(!block.includes('basename'), 'Locate AXIS: basename wording remains');
+  const block = sharedLocateSection().join('\n');
+  assert.ok(block.includes('## Locate'), 'shared Locate: heading missing');
+  assert.ok(block.includes('links are filenames only'), 'shared Locate: filename-only rule missing');
+  assert.ok(!block.includes('Legacy absolute'), 'shared Locate: legacy recovery remains');
+  assert.ok(!block.includes('basename'), 'shared Locate: basename wording remains');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('not found -> stop, no listing fallback'), 'ax-code: not-found stop wording missing');
 });
@@ -535,17 +632,19 @@ test('ax-review Step 2 and Step 6 use compact decision tables', () => {
   assert.ok(Buffer.byteLength(review, 'utf8') < 23438, `ax-review: size ${Buffer.byteLength(review, 'utf8')} not smaller than 23438`);
 });
 test('Locate AXIS block is strictly shorter than pre-change 1645-char baseline', () => {
-  const len = locateSection('ax-grill').join('\n').length;
-  assert.ok(len < 1645, `Locate AXIS length ${len} not smaller than 1645`);
+  const len = sharedLocateSection().join('\n').length;
+  assert.ok(len < 1645, `shared Locate length ${len} not smaller than 1645`);
 });
 test('Locate AXIS reuse line is identical across skills and follows Multiple bullet', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const reuse = '- `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.';
+  const block = sharedLocateSection();
+  assert.ok(block[2].includes('Multiple -> ask exact path'), 'shared Locate: Multiple bullet out of place');
+  assert.equal(block[3], reuse, 'shared Locate: reuse line missing or misplaced');
+  assert.ok(block.join('\n').includes('already resolved earlier in this chat'), 'shared Locate: reuse phrase missing');
   for (const name of names) {
-    const block = locateSection(name);
-    assert.ok(block[2].includes('Multiple -> ask exact path'), `${name}: Multiple bullet out of place`);
-    assert.equal(block[3], reuse, `${name}: Locate AXIS reuse line missing or misplaced`);
-    assert.ok(block.join('\n').includes('already resolved earlier in this chat'), `${name}: Locate reuse phrase missing`);
+    const section = locateSection(name).join('\n');
+    assert.ok(section.includes('reuse in chain, never re-read'), `${name}: shared Locate reuse pointer missing`);
   }
 });
 test('axis.mjs sync checks ask once per chat and reuse unchanged earlier decisions', () => {
@@ -587,10 +686,9 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(init.includes('Update axis.mjs (Recommended)') && init.includes('Show diff') && init.includes('Keep existing'), 'ax-init: three-option prompt missing');
   assert.ok(init.includes('CREATED'), 'ax-init: CREATED status report missing');
 
+  assert.ok(!sharedText().includes('../ax-init/axis.mjs'), 'shared Locate: sync check must stay outside Locate');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    const locate = locateSection(name).join('\n');
-    assert.ok(!locate.includes('../ax-init/axis.mjs'), `${name}: sync check must stay outside Locate AXIS`);
     assert.ok(content.includes('node <sibling-path> sync --diff'), `${name}: canonical sync --diff invocation missing`);
     assert.ok(content.includes('MATCH'), `${name}: match rule missing`);
     assert.ok(content.includes('Update axis.mjs (Recommended)') && content.includes('Show diff') && content.includes('Keep existing'), `${name}: three-option prompt missing`);
@@ -686,7 +784,7 @@ test('ax-grill clarifies what S exception skips', () => {
 test('planned ADRs append one index line to context ADR Index via ax-code', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   assert.ok(plan.includes('path — title [keywords]') && plan.includes('## ADR Index') && plan.includes('context.md'));
-  const locate = locateSection('ax-code').join('\n');
+  const locate = sharedLocateSection().join('\n');
   assert.ok(locate.includes('`ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it'));
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
@@ -726,8 +824,8 @@ test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
   assert.ok(plan.includes('- `Stop here` -> end.'), 'ax-plan: Stop here end pin missing');
 });
 test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init syncs ADR README', () => {
-  const locate = locateSection('ax-grill').join('\n');
-  assert.ok(locate.includes('load `ax-init` via the `skill` tool and initialize'), 'Locate AXIS: missing auto ax-init rule');
+  const locate = sharedLocateSection().join('\n');
+  assert.ok(locate.includes('load `ax-init` via the `skill` tool and initialize'), 'shared Locate: missing auto ax-init rule');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(content.includes('load `ax-init` via the `skill` tool to create it'), `${name}: missing auto ax-init on missing axis.mjs`);
@@ -848,12 +946,8 @@ test('ax-review inspection mode is explicit-READY-only', () => {
   assert.ok(review.includes('READY_FOR_REVIEW'), 'ax-review: READY_FOR_REVIEW filter missing');
 });
 test('skills honor persistent preferences from context.md', () => {
-  const locateNames = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
-  const pointer = '- Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.';
   const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8')]));
-  for (const name of locateNames) {
-    assert.ok(texts[name].includes(pointer), `${name}: Preferences read pointer missing`);
-  }
+  assert.ok(sharedText().includes('- Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.'), 'shared Locate: Preferences read pointer missing');
   assert.ok(texts['ax-init'].includes('read `<axis_root>/.axis/context.md` `## Preferences`'), 'ax-init: Preferences read missing');
   for (const name of EXPECTED_SKILLS) {
     assert.ok(texts[name].includes('Preference saved: <key>=<value>'), `${name}: Preference saved announcement missing`);
