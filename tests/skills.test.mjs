@@ -668,11 +668,12 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   assert.ok(code.includes('set-status <selected plan path> DRAFT --clear-marker'), 'ax-code: missing DRAFT --clear-marker command');
   assert.ok(code.includes('load skill `ax-resolve` via the `skill` tool'), 'ax-code: missing ax-resolve skill load');
   assert.ok(code.includes('Stop here (Recommended)') && code.includes('Try one more fix'), 'ax-code: missing S brief exclusion');
-  const draftClear = runAxis(['set-status', 'plan.md', 'DRAFT', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  const draftPlan = '02-2026-01-01-target-plan.md';
+  const draftClear = runAxis(['set-status', draftPlan, 'DRAFT', '--clear-marker'], {
+    [draftPlan]: '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
   });
   assert.equal(draftClear.result.status, 0, draftClear.result.stderr);
-  assert.equal(draftClear.files['plan.md'], '**Status:** DRAFT\n');
+  assert.equal(draftClear.files[draftPlan], '**Status:** DRAFT\n');
 });
 test('ax-code step 4 defines blocker escalation options and DRAFT exit', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');

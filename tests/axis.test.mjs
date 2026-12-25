@@ -4,18 +4,98 @@ import * as os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
-import { ROOT, SKILLS_DIR, AXIS_TRANSITIONS, archiveBrief, archivePlan, quotedStatusFixture, runAxis, statusFixture, withAxisDir } from './helpers.mjs';
+import { ROOT, SKILLS_DIR, AXIS_BRIEF_TRANSITIONS, AXIS_PLAN_TRANSITIONS, archiveBrief, archivePlan, quotedStatusFixture, runAxis, statusFixture, withAxisDir } from './helpers.mjs';
 
-test('axis.mjs allows every contract transition', () => {
-  for (const [from, targets] of Object.entries(AXIS_TRANSITIONS)) {
+test('axis.mjs allows every dated plan transition', () => {
+  const name = '02-2026-01-01-contract-plan.md';
+  for (const [from, targets] of Object.entries(AXIS_PLAN_TRANSITIONS)) {
     for (const to of targets) {
       const fixture = statusFixture(from);
-      const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
+      const { result, files } = runAxis(['set-status', name, to], { [name]: fixture });
       assert.equal(result.status, 0, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
-      assert.equal(result.stdout, `axis: plan.md -> ${to}\n`, `${from} -> ${to}: stdout`);
-      assert.ok(files['plan.md'].includes(`**Status:** ${to}`), `${from} -> ${to}: status line not updated`);
+      assert.equal(result.stdout, `axis: ${name} -> ${to}\n`, `${from} -> ${to}: stdout`);
+      assert.ok(files[name].includes(`**Status:** ${to}`), `${from} -> ${to}: status line not updated`);
     }
   }
+});
+test('axis.mjs allows every dated brief transition', () => {
+  const name = '01-2026-01-01-contract-brief.md';
+  for (const [from, targets] of Object.entries(AXIS_BRIEF_TRANSITIONS)) {
+    for (const to of targets) {
+      const fixture = statusFixture(from);
+      const { result, files } = runAxis(['set-status', name, to], { [name]: fixture });
+      assert.equal(result.status, 0, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
+      assert.equal(result.stdout, `axis: ${name} -> ${to}\n`, `${from} -> ${to}: stdout`);
+      assert.ok(files[name].includes(`**Status:** ${to}`), `${from} -> ${to}: status line not updated`);
+    }
+  }
+});
+test('axis.mjs rejects type-illegal transitions on dated briefs and plans', () => {
+  const plan = '02-2026-01-01-illegal-plan.md';
+  const brief = '01-2026-01-01-illegal-brief.md';
+  const cases = [
+    [plan, 'READY_FOR_REVIEW', 'LOCKED', 'IN_PROGRESS, DONE'],
+    [plan, 'LOCKED', 'DONE', 'none'],
+    [brief, 'LOCKED', 'DONE', 'PLANNED, READY_FOR_REVIEW'],
+    [brief, 'PLANNED', 'DONE', 'none'],
+    [brief, 'READY_FOR_REVIEW', 'IN_PROGRESS', 'LOCKED, DONE'],
+    [brief, 'DRAFT', 'READY', 'none'],
+  ];
+  for (const [name, from, to, legal] of cases) {
+    const fixture = name.includes('-brief.md')
+      ? `# Brief\n**Status:** ${from}\n**Size:** S\n## Implementation Steps\n- x\n`
+      : statusFixture(from);
+    const { result, files } = runAxis(['set-status', name, to], { [name]: fixture });
+    assert.equal(result.status, 2, `${name} ${from} -> ${to}: ${result.stderr}`);
+    assert.ok(result.stderr.includes('illegal transition'), result.stderr);
+    assert.ok(result.stderr.includes(`legal targets: ${legal}`), result.stderr);
+    assert.equal(files[name], fixture);
+  }
+});
+test('axis.mjs rejects non-dated filenames in set-status', () => {
+  const fixture = statusFixture('DRAFT');
+  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('requires a dated brief or plan filename'), result.stderr);
+  assert.equal(files['plan.md'], fixture);
+});
+test('axis.mjs complete rejects dated plan without Brief link', () => {
+  const briefName = '01-2026-01-01-demo-brief.md';
+  const planName = '02-2026-01-01-demo-plan.md';
+  const brief = `# Brief\n**Status:** PLANNED\n**Plan:** ${planName}\n`;
+  const plan = '# Plan\n**Status:** READY_FOR_REVIEW\n';
+  withAxisDir({ [briefName]: brief, [planName]: plan }, (dir, axis) => {
+    const res = axis(['complete', planName]);
+    assert.equal(res.status, 2, res.stderr);
+    assert.ok(res.stderr.includes('complete requires a Brief link for plan files'), res.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+    assert.equal(fs.readFileSync(path.join(dir, briefName), 'utf8'), brief);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs complete rejects non-dated branch-C filename', () => {
+  const content = '# Doc\n**Status:** READY_FOR_REVIEW\n';
+  withAxisDir({ 'doc.md': content }, (dir, axis) => {
+    const res = axis(['complete', 'doc.md']);
+    assert.equal(res.status, 2, res.stderr);
+    assert.ok(res.stderr.includes('complete S-brief branch requires a dated brief filename'), res.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, 'doc.md'), 'utf8'), content);
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')));
+  });
+});
+test('axis.mjs preserves legal dated brief and plan walks', () => {
+  const brief = '01-2026-01-01-legal-brief.md';
+  withAxisDir({ [brief]: '# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n' }, (dir, axis) => {
+    assert.equal(axis(['set-status', brief, 'READY_FOR_REVIEW']).status, 0);
+    assert.equal(axis(['set-status', brief, 'DONE']).status, 0);
+  });
+  const plan = '02-2026-01-01-legal-plan.md';
+  withAxisDir({ [plan]: statusFixture('DRAFT') }, (dir, axis) => {
+    assert.equal(axis(['set-status', plan, 'READY']).status, 0);
+    assert.equal(axis(['set-status', plan, 'IN_PROGRESS', '--marker-ready']).status, 0);
+    assert.ok(fs.readFileSync(path.join(dir, plan), 'utf8').includes('**Implementation started from:** READY'));
+    assert.equal(axis(['set-status', plan, 'READY_FOR_REVIEW']).status, 0);
+  });
 });
 test('axis.mjs rejects illegal transitions before writing', () => {
   for (const [from, to] of [
@@ -28,219 +108,219 @@ test('axis.mjs rejects illegal transitions before writing', () => {
     ['DONE', 'IN_PROGRESS'],
   ]) {
     const fixture = statusFixture(from);
-    const { result, files } = runAxis(['set-status', 'plan.md', to], { 'plan.md': fixture });
+    const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', to], { '02-2026-01-01-target-plan.md': fixture });
     assert.equal(result.status, 2, `${from} -> ${to}: exit ${result.status}: ${result.stderr}`);
     assert.ok(
       result.stderr.startsWith(`axis: illegal transition ${from} -> ${to} for `),
       `${from} -> ${to}: stderr ${JSON.stringify(result.stderr)}`,
     );
     assert.ok(result.stderr.includes('; legal targets: '), `${from} -> ${to}: missing legal targets`);
-    assert.equal(files['plan.md'], fixture, `${from} -> ${to}: fixture changed`);
+    assert.equal(files['02-2026-01-01-target-plan.md'], fixture, `${from} -> ${to}: fixture changed`);
   }
 });
 test('axis.mjs illegal transition names legal targets', () => {
-  const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': statusFixture('DRAFT') });
+  const { result } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'DONE'], { '02-2026-01-01-target-plan.md': statusFixture('DRAFT') });
   assert.equal(result.status, 2);
   assert.ok(result.stderr.includes('legal targets: READY'), `stderr: ${result.stderr}`);
 });
 test('axis.mjs rejects direct IN_PROGRESS -> DONE', () => {
   const fixture = statusFixture('IN_PROGRESS');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'DONE'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
-  assert.ok(result.stderr.includes('legal targets: READY_FOR_REVIEW, READY, DRAFT'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
+  assert.ok(result.stderr.includes('legal targets: READY, READY_FOR_REVIEW, DRAFT'), `stderr: ${result.stderr}`);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs treats DONE as terminal', () => {
   const fixture = statusFixture('DONE');
-  const rejected = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': fixture });
+  const rejected = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(rejected.result.status, 2, rejected.result.stderr);
   assert.ok(rejected.result.stderr.includes('axis: illegal transition DONE -> IN_PROGRESS for '), `stderr: ${rejected.result.stderr}`);
   assert.ok(rejected.result.stderr.includes('legal targets: none'), `stderr: ${rejected.result.stderr}`);
-  assert.equal(rejected.files['plan.md'], fixture);
-  const noop = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': fixture });
+  assert.equal(rejected.files['02-2026-01-01-target-plan.md'], fixture);
+  const noop = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'DONE'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(noop.result.status, 0, noop.result.stderr);
-  assert.equal(noop.files['plan.md'], fixture);
+  assert.equal(noop.files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs unknown current status lists no legal targets', () => {
   const fixture = statusFixture('BOGUS');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2);
   assert.ok(result.stderr.includes('axis: illegal transition BOGUS -> READY for '), `stderr: ${result.stderr}`);
   assert.ok(result.stderr.includes('legal targets: none'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs same-status set is a no-op', () => {
   const fixture = statusFixture('READY');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'READY'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(files['plan.md'], fixture);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs inserts marker-ready exactly once', () => {
   const marker = '**Implementation started from:** READY';
-  const first = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': statusFixture('READY') });
+  const first = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': statusFixture('READY') });
   assert.equal(first.result.status, 0, first.result.stderr);
-  assert.equal(first.files['plan.md'].split(marker).length - 1, 1);
-  const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': first.files['plan.md'] });
+  assert.equal(first.files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
+  const second = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': first.files['02-2026-01-01-target-plan.md'] });
   assert.equal(second.result.status, 2, second.result.stderr);
   assert.ok(second.result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${second.result.stderr}`);
-  assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+  assert.equal(second.files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
 });
 test('axis.mjs inserts marker-ready on a CRLF plan file', () => {
   const marker = '**Implementation started from:** READY';
   const crlfFixture = '# Fixture\r\n\r\n**Status:** READY\r\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': crlfFixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['plan.md']));
-  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
-  assert.equal(files['plan.md'].split(marker).length - 1, 1);
-  const second = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': files['plan.md'] });
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['02-2026-01-01-target-plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['02-2026-01-01-target-plan.md'])}`);
+  assert.equal(files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
+  const second = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': files['02-2026-01-01-target-plan.md'] });
   assert.equal(second.result.status, 2, second.result.stderr);
   assert.ok(second.result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${second.result.stderr}`);
-  assert.equal(second.files['plan.md'].split(marker).length - 1, 1);
+  assert.equal(second.files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
 });
 test('axis.mjs marker-ready preserves LF trailing text and inserts marker once', () => {
   const marker = '**Implementation started from:** READY';
   const fixture = '# P\n\n**Status:** READY \n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n'), JSON.stringify(files['plan.md']));
-  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS \n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.equal(files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
 });
 test('axis.mjs marker-ready preserves CRLF trailing text without bare LF', () => {
   const marker = '**Implementation started from:** READY';
   const crlfFixture = '# Fixture\r\n\r\n**Status:** READY (approved)\r\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': crlfFixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': crlfFixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS (approved)\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['plan.md']));
-  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
-  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS (approved)\r\n**Implementation started from:** READY\r\n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['02-2026-01-01-target-plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['02-2026-01-01-target-plan.md'])}`);
+  assert.equal(files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
 });
 test('axis.mjs marker-ready inserts standalone marker when body quotes marker phrase', () => {
   const fixture = '# P\n\nBody quotes **Implementation started from:** READY mid-sentence.\n\n**Status:** READY \n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
-  assert.equal(files['plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.equal(files['02-2026-01-01-target-plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
 });
 test('axis.mjs marker-ready accepts pre-existing marker line with trailing space and does not duplicate', () => {
   const marker = '**Implementation started from:** READY';
   const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY \n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\n'), JSON.stringify(files['plan.md']));
-  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS\n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.equal(files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
 });
 test('axis.mjs marker-ready inserts CRLF separator when CRLF status line is last line without terminator', () => {
   const fixture = '# Fixture\r\n\r\n**Status:** READY';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY'), JSON.stringify(files['plan.md']));
-  assert.ok(!/(?<!\r)\n/.test(files['plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['plan.md'])}`);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS\r\n**Implementation started from:** READY'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.ok(!/(?<!\r)\n/.test(files['02-2026-01-01-target-plan.md']), `bare LF found in CRLF output: ${JSON.stringify(files['02-2026-01-01-target-plan.md'])}`);
 });
 test('axis.mjs marker-ready ignores standalone marker line before Status line', () => {
   const fixture = '# P\n\n**Implementation started from:** READY\n\n**Status:** READY \n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
-  assert.equal(files['plan.md'].match(/^\*\*Status:\*\* IN_PROGRESS[^\n]*\n\*\*Implementation started from:\*\* READY$/gm).length, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS \n**Implementation started from:** READY\n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.equal(files['02-2026-01-01-target-plan.md'].match(/^\*\*Status:\*\* IN_PROGRESS[^\n]*\n\*\*Implementation started from:\*\* READY$/gm).length, 1);
 });
 test('axis.mjs marker-ready inserts adjacent marker when only blank-separated marker exists', () => {
   const fixture = '# P\n\n**Status:** READY\n\n**Implementation started from:** READY\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  const lines = files['plan.md'].split('\n');
+  const lines = files['02-2026-01-01-target-plan.md'].split('\n');
   const statusIndex = lines.findIndex((l) => l.startsWith('**Status:**'));
-  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['plan.md']));
+  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['02-2026-01-01-target-plan.md']));
   assert.equal(lines[statusIndex + 2], '');
   assert.equal(lines[statusIndex + 3], '**Implementation started from:** READY');
 });
 test('axis.mjs marker-ready accepts adjacent marker with trailing tab and does not duplicate', () => {
   const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY\t\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
+  assert.equal(files['02-2026-01-01-target-plan.md'].split('**Implementation started from:**').length - 1, 1);
 });
 test('axis.mjs marker-ready inserts exact marker before adjacent annotated marker', () => {
   const fixture = '# P\n\n**Status:** READY\n**Implementation started from:** READY (manual)\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  const lines = files['plan.md'].split('\n');
+  const lines = files['02-2026-01-01-target-plan.md'].split('\n');
   const statusIndex = lines.findIndex((l) => l.startsWith('**Status:**'));
-  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['plan.md']));
-  assert.equal(files['plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
-  assert.ok(files['plan.md'].includes('**Implementation started from:** READY (manual)'), JSON.stringify(files['plan.md']));
+  assert.equal(lines[statusIndex + 1], '**Implementation started from:** READY', JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.equal(files['02-2026-01-01-target-plan.md'].match(/^\*\*Implementation started from:\*\* READY$/gm).length, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Implementation started from:** READY (manual)'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
 });
 test('axis.mjs marker-ready accepts adjacent CR-only marker and does not duplicate', () => {
   const fixture = '# P\r\r**Status:** READY\r**Implementation started from:** READY\r';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(files['plan.md'].split('**Implementation started from:**').length - 1, 1);
+  assert.equal(files['02-2026-01-01-target-plan.md'].split('**Implementation started from:**').length - 1, 1);
 });
 test('axis.mjs rejects unknown --marker_ready flag with usage and leaves file unchanged', () => {
   const fixture = '# P\n\n**Status:** READY\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker_ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker_ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs rejects unknown flag beside --marker-ready with usage and leaves file unchanged', () => {
   const fixture = '# P\n\n**Status:** READY\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready', '--bogus'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready', '--bogus'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs accepts duplicate --marker-ready flag with exactly one adjacent marker', () => {
   const marker = '**Implementation started from:** READY';
   const fixture = '# P\n\n**Status:** READY\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 0, result.stderr);
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS\n**Implementation started from:** READY\n'), JSON.stringify(files['plan.md']));
-  assert.equal(files['plan.md'].split(marker).length - 1, 1);
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS\n**Implementation started from:** READY\n'), JSON.stringify(files['02-2026-01-01-target-plan.md']));
+  assert.equal(files['02-2026-01-01-target-plan.md'].split(marker).length - 1, 1);
 });
 test('axis.mjs rejects unknown flag before invalid status with usage', () => {
   const fixture = '# P\n\n**Status:** READY\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'BOGUS', '--bogus'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'BOGUS', '--bogus'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.includes('axis: usage:'), `stderr: ${result.stderr}`);
   assert.ok(!result.stderr.includes('axis: invalid status'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs rejects --marker-ready on READY -> READY', () => {
   const fixture = statusFixture('READY');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
-  assert.ok(!files['plan.md'].includes('Implementation started from'));
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
+  assert.ok(!files['02-2026-01-01-target-plan.md'].includes('Implementation started from'));
 });
 test('axis.mjs rejects --marker-ready on IN_PROGRESS -> READY_FOR_REVIEW', () => {
   const fixture = statusFixture('IN_PROGRESS');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'READY_FOR_REVIEW', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY_FOR_REVIEW', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
-  assert.ok(!files['plan.md'].includes('Implementation started from'));
-  assert.ok(files['plan.md'].includes('**Status:** IN_PROGRESS'), files['plan.md']);
+  assert.ok(!files['02-2026-01-01-target-plan.md'].includes('Implementation started from'));
+  assert.ok(files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS'), files['02-2026-01-01-target-plan.md']);
 });
 test('axis.mjs rejects --marker-ready on markerless IN_PROGRESS same-status', () => {
   const fixture = statusFixture('IN_PROGRESS');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': fixture });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.startsWith('axis: --marker-ready requires READY -> IN_PROGRESS'), `stderr: ${result.stderr}`);
-  assert.equal(files['plan.md'], fixture);
+  assert.equal(files['02-2026-01-01-target-plan.md'], fixture);
 });
 test('axis.mjs rejects invalid target status', () => {
-  const { result } = runAxis(['set-status', 'plan.md', 'BOGUS'], { 'plan.md': statusFixture('READY') });
+  const { result } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'BOGUS'], { '02-2026-01-01-target-plan.md': statusFixture('READY') });
   assert.equal(result.status, 2);
   assert.ok(result.stderr.includes('axis: invalid status: BOGUS'), `stderr: ${result.stderr}`);
 });
 test('axis.mjs rejects missing file', () => {
-  const { result } = runAxis(['set-status', 'missing.md', 'DONE']);
+  const { result } = runAxis(['set-status', '02-2026-01-01-missing-plan.md', 'DONE']);
   assert.equal(result.status, 1);
-  assert.ok(result.stderr.includes('axis: file not found: missing.md'), result.stderr);
+  assert.ok(result.stderr.includes('axis: file not found: 02-2026-01-01-missing-plan.md'), result.stderr);
 });
 test('axis.mjs rejects set-status on Status-less file', () => {
-  const { result } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': '# P\n\nNo status here.\n' });
+  const { result } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'DONE'], { '02-2026-01-01-target-plan.md': '# P\n\nNo status here.\n' });
   assert.equal(result.status, 1, result.stderr);
   assert.ok(result.stderr.includes('axis: no Status line:'), `stderr: ${result.stderr}`);
 });
@@ -253,18 +333,18 @@ test('axis.mjs status reports preamble Status over quoted body Status', () => {
 });
 test('axis.mjs set-status changes only preamble Status and preserves quoted body', () => {
   const { body, text } = quotedStatusFixture('\r\n');
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS', '--marker-ready'], { 'plan.md': text });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': text });
   assert.equal(result.status, 0, result.stderr);
   const expected = '# Fixture\n\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n\n' + body;
-  assert.equal(files['plan.md'], expected);
-  assert.equal(files['plan.md'].slice(files['plan.md'].indexOf('## Notes')), body);
+  assert.equal(files['02-2026-01-01-target-plan.md'], expected);
+  assert.equal(files['02-2026-01-01-target-plan.md'].slice(files['02-2026-01-01-target-plan.md'].indexOf('## Notes')), body);
 });
 test('axis.mjs illegal transition ignores quoted body Status', () => {
   const { text } = quotedStatusFixture();
-  const { result, files } = runAxis(['set-status', 'plan.md', 'DONE'], { 'plan.md': text });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'DONE'], { '02-2026-01-01-target-plan.md': text });
   assert.equal(result.status, 2);
   assert.ok(result.stderr.startsWith('axis: illegal transition READY -> DONE for '), result.stderr);
-  assert.equal(files['plan.md'], text);
+  assert.equal(files['02-2026-01-01-target-plan.md'], text);
 });
 test('axis.mjs status prints fixtures sorted by name', () => {
   const { result } = runAxis(['status', '.'], {
@@ -325,7 +405,16 @@ test('axis.mjs status skips directory named like a markdown file', () => {
 test('axis.mjs lifecycle walks brief and plan to DONE', () => {
   const briefName = '01-2026-12-23-demo-brief.md';
   const planName = '02-2026-12-23-demo-plan.md';
-  let files = { [briefName]: statusFixture('LOCKED'), [planName]: statusFixture('DRAFT') };
+  let files = {
+    [briefName]: `# Brief
+**Status:** LOCKED
+**Plan:** ${planName}
+`,
+    [planName]: `# Plan
+**Status:** DRAFT
+**Brief:** ${briefName}
+`,
+  };
   const step = (args) => {
     const run = runAxis(args, files);
     assert.equal(run.result.status, 0, `${args.join(' ')}: ${run.result.stderr}`);
@@ -343,11 +432,15 @@ test('axis.mjs lifecycle walks brief and plan to DONE', () => {
   run = step(['status', '.']);
   assert.ok(run.result.stdout.includes(`${briefName}: PLANNED`), run.result.stdout);
   assert.ok(run.result.stdout.includes(`${planName}: READY_FOR_REVIEW`), run.result.stdout);
-  step(['set-status', planName, 'DONE']);
-  step(['set-status', briefName, 'DONE']);
-  assert.ok(files[briefName].includes('**Status:** DONE'));
-  assert.ok(files[planName].includes('**Status:** DONE'));
-  assert.equal(files[planName].split('**Implementation started from:** READY').length - 1, 1);
+  withAxisDir(files, (dir, axis) => {
+    const res = axis(['complete', planName]);
+    assert.equal(res.status, 0, res.stderr);
+    const archivedPlan = fs.readFileSync(path.join(dir, 'archive', planName), 'utf8');
+    const archivedBrief = fs.readFileSync(path.join(dir, 'archive', briefName), 'utf8');
+    assert.ok(archivedBrief.includes('**Status:** DONE'));
+    assert.ok(archivedPlan.includes('**Status:** DONE'));
+    assert.equal(archivedPlan.split('**Implementation started from:** READY').length - 1, 1);
+  });
 });
 test('axis.mjs archive moves DONE plan and brief', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
@@ -1566,68 +1659,68 @@ test('axis.mjs archive rolls back nothing when archive cannot be created', () =>
   });
 });
 test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent marker only', () => {
-  const lf = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n**Brief:** b.md\n',
+  const lf = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n**Brief:** b.md\n',
   });
   assert.equal(lf.result.status, 0, lf.result.stderr);
-  assert.equal(lf.files['plan.md'], '**Status:** READY\n**Brief:** b.md\n');
+  assert.equal(lf.files['02-2026-01-01-target-plan.md'], '**Status:** READY\n**Brief:** b.md\n');
 
-  const crlf = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n**Brief:** b.md\r\n',
+  const crlf = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\r\n**Implementation started from:** READY\r\n**Brief:** b.md\r\n',
   });
   assert.equal(crlf.result.status, 0, crlf.result.stderr);
-  assert.equal(crlf.files['plan.md'], '**Status:** READY\r\n**Brief:** b.md\r\n');
+  assert.equal(crlf.files['02-2026-01-01-target-plan.md'], '**Status:** READY\r\n**Brief:** b.md\r\n');
 
-  const noEof = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY   \t',
+  const noEof = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY   \t',
   });
   assert.equal(noEof.result.status, 0, noEof.result.stderr);
-  assert.equal(noEof.files['plan.md'], '**Status:** READY');
+  assert.equal(noEof.files['02-2026-01-01-target-plan.md'], '**Status:** READY');
 
-  const markerless = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\n\n**Implementation started from:** READY\n**Brief:** b.md\n',
+  const markerless = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\n\n**Implementation started from:** READY\n**Brief:** b.md\n',
   });
   assert.equal(markerless.result.status, 0, markerless.result.stderr);
-  assert.equal(markerless.files['plan.md'], '**Status:** READY\n\n**Implementation started from:** READY\n**Brief:** b.md\n');
+  assert.equal(markerless.files['02-2026-01-01-target-plan.md'], '**Status:** READY\n\n**Implementation started from:** READY\n**Brief:** b.md\n');
 
-  const dup = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  const dup = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
   });
   assert.equal(dup.result.status, 0, dup.result.stderr);
-  assert.equal(dup.files['plan.md'], '**Status:** READY\n');
+  assert.equal(dup.files['02-2026-01-01-target-plan.md'], '**Status:** READY\n');
 
-  const crOnly = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\r**Implementation started from:** READY\r**Brief:** b.md\r',
+  const crOnly = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\r**Implementation started from:** READY\r**Brief:** b.md\r',
   });
   assert.equal(crOnly.result.status, 0, crOnly.result.stderr);
-  assert.equal(crOnly.files['plan.md'], '**Status:** READY\r**Brief:** b.md\r');
+  assert.equal(crOnly.files['02-2026-01-01-target-plan.md'], '**Status:** READY\r**Brief:** b.md\r');
 
-  const lsSep = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\u2028**Implementation started from:** READY\u2028**Brief:** b.md\n',
+  const lsSep = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\u2028**Implementation started from:** READY\u2028**Brief:** b.md\n',
   });
   assert.equal(lsSep.result.status, 0, lsSep.result.stderr);
-  assert.equal(lsSep.files['plan.md'], '**Status:** READY\u2028**Brief:** b.md\n');
+  assert.equal(lsSep.files['02-2026-01-01-target-plan.md'], '**Status:** READY\u2028**Brief:** b.md\n');
 
-  const bogus = runAxis(['set-status', 'plan.md', 'READY', '--clear-marker', '--bogus'], {
-    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  const bogus = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--clear-marker', '--bogus'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
   });
   assert.equal(bogus.result.status, 2);
   assert.ok(bogus.result.stderr.includes('usage:'), bogus.result.stderr);
-  assert.equal(bogus.files['plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+  assert.equal(bogus.files['02-2026-01-01-target-plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
 
-  const both = runAxis(['set-status', 'plan.md', 'READY', '--marker-ready', '--clear-marker'], {
-    'plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  const both = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'READY', '--marker-ready', '--clear-marker'], {
+    '02-2026-01-01-target-plan.md': '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
   });
   assert.equal(both.result.status, 2);
   assert.ok(both.result.stderr.includes('usage:'), both.result.stderr);
-  assert.equal(both.files['plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+  assert.equal(both.files['02-2026-01-01-target-plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
 
   for (const [from, to] of [['READY', 'IN_PROGRESS'], ['IN_PROGRESS', 'IN_PROGRESS'], ['READY', 'READY'], ['IN_PROGRESS', 'READY_FOR_REVIEW']]) {
     const content = `**Status:** ${from}\n`;
-    const bad = runAxis(['set-status', 'plan.md', to, '--clear-marker'], { 'plan.md': content });
+    const bad = runAxis(['set-status', '02-2026-01-01-target-plan.md', to, '--clear-marker'], { '02-2026-01-01-target-plan.md': content });
     assert.equal(bad.result.status, 2, `${from} -> ${to}`);
     assert.ok(bad.result.stderr.includes('requires IN_PROGRESS -> READY'), bad.result.stderr);
-    assert.equal(bad.files['plan.md'], content);
+    assert.equal(bad.files['02-2026-01-01-target-plan.md'], content);
   }
 
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
@@ -1700,12 +1793,12 @@ test('axis.mjs accepts flexible whitespace and single backticks on Status line',
   assert.equal(stFiles[c], '**Status:** `READY`\n');
 
   for (const line of ['**Status:**  READY\n', '**Status:**\tREADY\n', '**Status:** `READY`\n']) {
-    const { result, files } = runAxis(['set-status', 'p.md', 'IN_PROGRESS', '--marker-ready'], { 'p.md': line });
+    const { result, files } = runAxis(['set-status', '02-2026-01-01-flexible-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-flexible-plan.md': line });
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(files['p.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
+    assert.equal(files['02-2026-01-01-flexible-plan.md'], '**Status:** IN_PROGRESS\n**Implementation started from:** READY\n');
   }
 
-  const { result: bad } = runAxis(['set-status', 'p.md', 'IN_PROGRESS'], { 'p.md': '**Status:** `READY\n' });
+  const { result: bad } = runAxis(['set-status', '02-2026-01-01-flexible-plan.md', 'IN_PROGRESS'], { '02-2026-01-01-flexible-plan.md': '**Status:** `READY\n' });
   assert.equal(bad.status, 2);
   assert.ok(bad.stderr.includes('illegal transition `READY -> IN_PROGRESS'));
 
@@ -1718,19 +1811,19 @@ test('axis.mjs accepts flexible whitespace and single backticks on Status line',
   assert.ok(arch.stdout.includes('would archive p.md'));
 });
 test('axis.mjs walks S brief LOCKED -> READY_FOR_REVIEW -> LOCKED -> READY_FOR_REVIEW -> DONE', () => {
-  withAxisDir({ 's-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {
-    const r1 = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
+  withAxisDir({ '01-2026-12-23-small-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {
+    const r1 = axis(['set-status', '01-2026-12-23-small-brief.md', 'READY_FOR_REVIEW']);
     assert.equal(r1.status, 0, r1.stderr);
-    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
-    const rLock = axis(['set-status', 's-brief.md', 'LOCKED']);
+    assert.ok(fs.readFileSync(path.join(dir, '01-2026-12-23-small-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
+    const rLock = axis(['set-status', '01-2026-12-23-small-brief.md', 'LOCKED']);
     assert.equal(rLock.status, 0, rLock.stderr);
-    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** LOCKED'));
-    const rAgain = axis(['set-status', 's-brief.md', 'READY_FOR_REVIEW']);
+    assert.ok(fs.readFileSync(path.join(dir, '01-2026-12-23-small-brief.md'), 'utf8').includes('**Status:** LOCKED'));
+    const rAgain = axis(['set-status', '01-2026-12-23-small-brief.md', 'READY_FOR_REVIEW']);
     assert.equal(rAgain.status, 0, rAgain.stderr);
-    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
-    const r2 = axis(['set-status', 's-brief.md', 'DONE']);
+    assert.ok(fs.readFileSync(path.join(dir, '01-2026-12-23-small-brief.md'), 'utf8').includes('**Status:** READY_FOR_REVIEW'));
+    const r2 = axis(['set-status', '01-2026-12-23-small-brief.md', 'DONE']);
     assert.equal(r2.status, 0, r2.stderr);
-    assert.ok(fs.readFileSync(path.join(dir, 's-brief.md'), 'utf8').includes('**Status:** DONE'));
+    assert.ok(fs.readFileSync(path.join(dir, '01-2026-12-23-small-brief.md'), 'utf8').includes('**Status:** DONE'));
   });
 });
 test('axis.mjs sync --diff returns MATCH or unified diff with expected exit codes', () => {
@@ -1935,26 +2028,26 @@ test('axis.mjs complete handles partial plan, rollup, S brief, dry-run, and guar
 });
 test('axis.mjs rejects duplicate Status lines in preamble while ignoring body Status', () => {
   const dup = '# Plan\n\n**Status:** READY\n**Status:** DRAFT\n';
-  const { result, files } = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': dup });
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS'], { '02-2026-01-01-target-plan.md': dup });
   assert.equal(result.status, 2, result.stderr);
   assert.ok(result.stderr.includes('axis: multiple Status lines:'), result.stderr);
-  assert.equal(files['plan.md'], dup);
+  assert.equal(files['02-2026-01-01-target-plan.md'], dup);
 
   const ok = '# Plan\n\n**Status:** READY\n\n## Notes\n\n**Status:** DRAFT\n**Status:** DONE\n';
-  const okRun = runAxis(['set-status', 'plan.md', 'IN_PROGRESS'], { 'plan.md': ok });
+  const okRun = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS'], { '02-2026-01-01-target-plan.md': ok });
   assert.equal(okRun.result.status, 0, okRun.result.stderr);
-  assert.ok(okRun.files['plan.md'].includes('**Status:** IN_PROGRESS'));
+  assert.ok(okRun.files['02-2026-01-01-target-plan.md'].includes('**Status:** IN_PROGRESS'));
 });
 test('axis.mjs set-status atomic write leaves no leftover temp files', () => {
   withAxisDir({
-    'plan.md': statusFixture('READY'),
+    '02-2026-01-01-target-plan.md': statusFixture('READY'),
     '01-2026-12-23-s-brief.md': '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n',
   }, (dir, axis) => {
-    const res = axis(['set-status', 'plan.md', 'IN_PROGRESS']);
+    const res = axis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS']);
     assert.equal(res.status, 0, res.stderr);
     let entries = fs.readdirSync(dir);
     assert.ok(!entries.some((n) => n.endsWith('.tmp')), `leftover temp file: ${entries.join(', ')}`);
-    assert.ok(fs.readFileSync(path.join(dir, 'plan.md'), 'utf8').includes('**Status:** IN_PROGRESS'));
+    assert.ok(fs.readFileSync(path.join(dir, '02-2026-01-01-target-plan.md'), 'utf8').includes('**Status:** IN_PROGRESS'));
 
     const comp = axis(['complete', '01-2026-12-23-s-brief.md']);
     assert.equal(comp.status, 0, comp.stderr);

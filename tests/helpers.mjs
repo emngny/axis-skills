@@ -44,13 +44,15 @@ export function runAxis(args, files = {}) {
     return { result, files: after };
   });
 }
-export const AXIS_TRANSITIONS = {
-  LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'DONE'],
-  PLANNED: ['DONE'],
+export const AXIS_BRIEF_TRANSITIONS = {
+  LOCKED: ['PLANNED', 'READY_FOR_REVIEW'],
+  READY_FOR_REVIEW: ['LOCKED', 'DONE'],
+};
+export const AXIS_PLAN_TRANSITIONS = {
   DRAFT: ['READY'],
   READY: ['IN_PROGRESS', 'DRAFT'],
-  IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'],
-  READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE', 'LOCKED'],
+  IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'],
+  READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'],
 };
 export function statusFixture(status) {
   return `# Fixture\n\n**Status:** ${status}\n`;

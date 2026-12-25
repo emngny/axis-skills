@@ -5,7 +5,8 @@ import * as path from 'node:path';
 // --- config ---
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
 
-const TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE', 'LOCKED'] };
+const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW'], READY_FOR_REVIEW: ['LOCKED', 'DONE'] };
+const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 const [cmd, ...args] = process.argv.slice(2);
 
@@ -267,6 +268,8 @@ function computeCompletePlan(file, dryRun) {
   } else if (listedPlans.length > 0) {
     fail(`axis: complete expects a plan or S brief without Plan lines: ${file}`, 2);
   } else {
+    if (DATED_PLAN_RE.test(path.basename(file))) fail(`axis: complete requires a Brief link for plan files: ${file}`, 2);
+    if (!DATED_BRIEF_RE.test(path.basename(file))) fail(`axis: complete S-brief branch requires a dated brief filename: ${file}`, 2);
     const check = archiveChain(chain, true);
     if (!check.ok) fail(check.message, check.code);
     return { statusWrites: [file], moves: chain, completeLines: [`axis: ${verb} ${file} -> DONE`], dryRunArchiveLines: check.lines };
@@ -504,9 +507,16 @@ if (cmd === 'status') {
   const [file, status, ...flags] = args;
   if (flags.some((f) => f !== '--marker-ready' && f !== '--clear-marker')) fail(USAGE, 2);
   if (flags.includes('--marker-ready') && flags.includes('--clear-marker')) fail(USAGE, 2);
+  let transitions;
+  if (file) {
+    const base = path.basename(file);
+    if (DATED_BRIEF_RE.test(base)) transitions = BRIEF_TRANSITIONS;
+    else if (DATED_PLAN_RE.test(base)) transitions = PLAN_TRANSITIONS;
+    else fail(`axis: set-status requires a dated brief or plan filename: ${file}`, 2);
+  }
   if (!ALLOWED.has(status)) fail(`axis: invalid status: ${status}`, 2);
   const { text, status: currentStatus } = readStatus(file);
-  const legal = TRANSITIONS[currentStatus];
+  const legal = transitions && transitions[currentStatus];
   if (status !== currentStatus && !(legal && legal.includes(status))) {
     fail(`axis: illegal transition ${currentStatus} -> ${status} for ${file}; legal targets: ${legal ? legal.join(', ') : 'none'}`, 2);
   }
