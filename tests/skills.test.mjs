@@ -642,10 +642,18 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   assert.ok(init.includes('compute the missing set'), 'ax-init: missing create-if-missing set computation');
   assert.ok(init.includes('If that set is non-empty, list it'), 'ax-init: missing create-if-missing listing condition');
 });
-test('ax-review restores pre-loop status when markerless fix loop verification fails', () => {
+test('ax-review leaves markerless plan IN_PROGRESS on fix verification failure', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes('marker present -> restore nothing: leave `IN_PROGRESS`'), 'ax-review: marker-present branch missing');
-  assert.ok(review.includes('marker absent -> `set-status` recorded pre-loop value'), 'ax-review: markerless restore branch missing');
+  assert.ok(review.includes('never restore READY_FOR_REVIEW'), 'ax-review: no-restore rule missing');
+  assert.ok(review.includes('leave IN_PROGRESS (marker present or absent'), 'ax-review: IN_PROGRESS leave rule missing');
+  assert.ok(!review.includes('marker absent -> `set-status` recorded pre-loop value'), 'ax-review: stale markerless restore remains');
+  assert.ok(!review.includes('marker present -> restore nothing'), 'ax-review: stale marker-present restore remains');
+  assert.ok(review.includes('Fix loop exhausted after 3 attempts.'), 'ax-review: attempt cap missing');
+  assert.ok(review.includes('- Fix attempts: N/3'), 'ax-review: counter recording missing');
+  assert.ok(review.includes('Try one more fix'), 'ax-review: retry-reset option missing');
+  assert.ok(review.includes('Return plan to DRAFT and run ax-resolve'), 'ax-review: DRAFT return option missing');
+  assert.ok(review.includes('set-status <reviewed plan path> DRAFT --clear-marker'), 'ax-review: DRAFT return command missing');
+  assert.ok(!review.includes('ask handoff again, then STOP'), 'ax-review: stale unconditional STOP remains');
 });
 test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   for (const name of ['ax-resolve', 'ax-review']) {

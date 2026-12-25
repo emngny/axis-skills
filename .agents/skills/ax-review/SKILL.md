@@ -18,7 +18,7 @@ description: Review repository changes against their execution plan and brief cr
 - Stored **Brief:**/**Plan:** links are filenames only inside `<work_dir>` root; date/topic and inside-`<work_dir>` checks unchanged.
 
 ## Objective
-Perform a high-signal code review of current changes against the selected plan and project constraints.
+Review current changes against the selected plan and project constraints.
 
 ## Artifact Identity
 - Run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
@@ -28,14 +28,14 @@ Perform a high-signal code review of current changes against the selected plan a
 - For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
 - Explicitly selected READY plan (`READY_PLAN`) -> enters inspection mode below: Inspection mode: skip this handoff entirely; audit diff and brief normally, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` records stay the review pool.
 - Explicitly selected non-reviewable record -> route by its record kind/status to its owning skill and stop.
-- Zero reviewable records but other plan records exist -> list exact paths with kinds and route by status (`READY`/`IN_PROGRESS` -> `/ax-code`, `DRAFT` -> `/ax-resolve`, `DONE` → `/ax-grill`); stop.
+- Zero reviewable records but other plan records exist -> blocked READY plans -> stop, report discover reason verbatim; else list exact paths with kinds and route by status (`READY`/`IN_PROGRESS` -> `/ax-code`, `DRAFT` -> `/ax-resolve`, `DONE` → `/ax-grill`).
 - Zero reviewable records and zero plan records -> if dated brief records exist direct to `/ax-plan`, else `/ax-grill`.
 - Linked brief read in full for step 4 AC audit (plan primary scope); never rename/delete artifacts.
 
 ## Hard Gates
 - NEVER comment on formatting, whitespace, lintable style.
 - NEVER modify code during review unless user explicitly chooses handoff fixes.
-- ALWAYS DELEGATE step 3 inspection (when a subagent tool exists) — review itself + every change source in every affected repo — to subagent; NEVER inspect inline or waive step 3.
+- ALWAYS DELEGATE step 3 inspection (when a subagent tool exists) to subagent; NEVER inspect inline or waive step 3.
 - Exception: fix-loop re-reviews (Step 6, plan and S brief) run inline by the main agent; the devil's-advocate record rules below apply unchanged.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
 - Subagent gets brief path: audit every brief Acceptance Criterion; uncovered/failed AC -> HIGH (evidence=command+result in record -> covered); brief ## Test Waiver reason present -> missing-tests unreported
@@ -48,7 +48,6 @@ Perform a high-signal code review of current changes against the selected plan a
   - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, fake-green test, missed change source.
   - Adversarial section missing or short -> REVIEW INCOMPLETE.
 - ALWAYS ask via host native question tool, multiple-choice, one `(Recommended)`; plain text fallback only if no tool.
-- After `Locate AXIS` apply `Artifact Identity`; no plan -> its prerequisite/selection blocker; never fixed legacy paths instead of resolved.
 - Once per chat before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip silently if missing/unreadable; exit `0` = `MATCH`, no prompt/write). (per unchanged local/sibling pair)
   - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`).
     - Update -> write sibling verbatim (error -> stop, report path/error); keep/unanswered -> use local copy (no re-prompt). Earlier chat decision (same pair, unchanged) -> reuse, no re-prompt; pair changed since decision -> re-ask.
@@ -56,8 +55,6 @@ Perform a high-signal code review of current changes against the selected plan a
 
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
-   - Read linked brief in full for step 4 AC audit; read only selected plan + context, glossary, ADRs.
-   - Cross-check scope against `Repository Review Bases`; map planned paths to Git root.
    - S scope: target files in brief Implementation Steps; none -> REVIEW INCOMPLETE. Repo missing/ambiguous -> ask scope.
 2. **Choose and Verify Base Per Repository:**
    - Scope selection gate, per affected repository: compute in-scope dirty paths from the plan File Map via git diff --cached --name-only, git diff --name-only, git ls-files --others --exclude-standard, each scoped to File Map paths.
@@ -80,7 +77,6 @@ Perform a high-signal code review of current changes against the selected plan a
 3. **Inspect Every Change Source Separately** in every affected repo (never inline, except fix-loop re-reviews per the Hard Gates exception):
    - Committed (`<base>..HEAD`), Staged (`git diff --cached`), Unstaged (`git diff`), Untracked (`git ls-files --others --exclude-standard`; read each file; directory/unreadable -> repo incomplete; never stage).
    - Every command required; nonzero = failed check (record repo/cmd/exit/error; continue others). No inspectable changes -> `REVIEW INCOMPLETE`; ask scope/base.
-   - Retry -> rerun failed checks; `PASSED` only when scope, bases, checks, changes complete and zero findings remain.
 4. **Audit 6 Dimensions:**
    - **Plan Fidelity:** Missing steps, wrong error codes, scope creep.
    - **Brief Acceptance Criteria:** audit every brief Acceptance Criterion; uncovered or failed AC -> HIGH finding (evidence=command+result in record -> covered).
@@ -102,15 +98,21 @@ Perform a high-signal code review of current changes against the selected plan a
    - Inspection mode: skip this handoff entirely — report findings and stop; offer no fix options and run no status command.
    - Stale context facts flagged -> ask wrt proposed diff lines; options `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit (only exception), rejected -> untouched.
    - Complete review -> ask *"Review complete. Next step?"* with `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and any `MEDIUM`; or `Finish review (waive HIGH)` when no `CRITICAL` and any `HIGH`).
+     - Plan work also offers `Return plan to DRAFT and run ax-resolve` at this handoff and at every post-loop question.
    - Recommended: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
-   - Fix start (plan): record pre-loop `**Status:**` + marker presence; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
-   - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED` before fixes (if not already LOCKED; no marker).
+   - Fix start (plan): record pre-loop `**Status:**` + marker presence; reset and record `- Fix attempts: 0/3` in plan `## Verification`; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
+   - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED` before fixes (if not already LOCKED; no marker); reset and record `Fix attempts: 0/3` on the trailing brief-end line; brief stays LOCKED through all S fix rounds.
    - Apply fixes; re-run every verification command. All `set-status` calls below use `node <axis_root>/.axis/axis.mjs`.
    | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
    | :--- | :--- | :--- | :--- |
-   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | marker present -> restore nothing: leave `IN_PROGRESS`, report failure, no re-review for DONE decision; marker absent -> `set-status` recorded pre-loop value (if missing, leave `IN_PROGRESS`), report failure, no re-review for DONE decision |
-   | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief is `LOCKED` (run `set-status <linked brief path> LOCKED` if not already), report failure, no re-review for DONE decision |
-   - Post-loop: restored status not `READY_FOR_REVIEW` -> skip re-review; report fixes applied, verification result, not re-reviewed, restored status; findings remain -> ask handoff again, then STOP.
+   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | leave IN_PROGRESS (marker present or absent; never restore READY_FOR_REVIEW), increment and record Fix attempts, report failure, no re-review for DONE decision |
+   | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief is `LOCKED` (run `set-status <linked brief path> LOCKED` if not already), increment and record Fix attempts on the trailing brief-end line, report failure, no re-review for DONE decision |
+   - Post-loop fail: increment and record `- Fix attempts: N/3` first (S brief: trailing brief-end line).
+     - N<3: ask "Fix verification failed. Next step?" — `Fix again (Recommended)`, `Return plan to DRAFT and run ax-resolve` (plan only), `Stop here`.
+     - N=3: ask `Fix loop exhausted after 3 attempts.` — `Stop here (Recommended)`, `Try one more fix` (record reset 0/3, continue), `Return plan to DRAFT and run ax-resolve` (plan only).
+     - Fix again / Try one more -> continue same session, original pre-loop retained (S brief: brief stays LOCKED).
+   - Return plan to DRAFT (plan work, any round): `set-status <reviewed plan path> IN_PROGRESS`, then `set-status <reviewed plan path> DRAFT --clear-marker`, then load skill `ax-resolve`; code stays.
+   - Stop here -> end turn (plan IN_PROGRESS; S brief LOCKED).
    | Choice | Gate | Action / Guard |
    | :--- | :--- | :--- |
    | `Finish review` or waived `Finish review` chosen + transitioned to `DONE` | Plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived Finish | If committable in-scope changes exist, ask *"Plan is DONE. Commit changes?"* with `Commit (Recommended)`, `Commit & Push`, `Do nothing`. Else do not ask; end. |
