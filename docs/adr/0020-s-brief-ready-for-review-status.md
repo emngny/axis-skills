@@ -5,4 +5,4 @@ Decision: Add `READY_FOR_REVIEW` to `TRANSITIONS.LOCKED` (`['PLANNED', 'READY_FO
 Consequences:
 - `S` briefs without a passing verification (`LOCKED`, including pulled-back briefs) and implemented `S` briefs (`READY_FOR_REVIEW`) never collide across `ax-code` and `ax-review`.
 - `LOCKED -> DONE` stays legal in `axis.mjs` for backwards compatibility with existing scripts and fixtures.
-- `ax-code` adds one `axis.mjs set-status <selected brief path> READY_FOR_REVIEW` call on S completion; chat-only `Baseline:` / `Fix attempts: N/3` reporting remains unchanged.
+- `ax-code` adds one `axis.mjs set-status <selected brief path> READY_FOR_REVIEW` call on S completion; chat-only `Baseline:` / `Fix attempts: N/3` reporting remains unchanged. (Counter location superseded by ADR-0027: S-brief fix attempts live in the **Fix attempts:** header line; baseline reporting remains chat-only.)

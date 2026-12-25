@@ -105,8 +105,8 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
   assert.ok(skill.includes('S work') && skill.includes('selected brief path'), 'ax-code: S brief path handoff missing');
-  assert.ok(skill.includes('set-status <selected brief path> LOCKED'), 'ax-code: S fix-first LOCKED pullback missing');
-  assert.ok(review.includes('set-status <linked brief path> LOCKED'), 'ax-review: S fix-loop LOCKED missing');
+  assert.ok(skill.includes('set-status <selected brief path> IN_PROGRESS'), 'ax-code: S fix-first IN_PROGRESS missing');
+  assert.ok(review.includes('set-status <linked brief path> IN_PROGRESS'), 'ax-review: S fix-loop IN_PROGRESS missing');
   assert.ok(review.includes('set-status <linked brief path> READY_FOR_REVIEW'), 'ax-review: S re-review READY_FOR_REVIEW missing');
   assert.ok(review.includes('fix-loop re-reviews (Step 6, plan and S brief)'), 'ax-review: fix-loop inline exception missing');
   assert.ok(review.includes('| Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent'), 'ax-review: Plan row inline re-review missing');
@@ -117,8 +117,8 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(!review.includes('For pre-loop DONE'), 'ax-review: dead pre-loop DONE branch remains');
   assert.ok(!review.includes('Pre-loop DONE ->'), 'ax-review: dead DONE table row remains');
   assert.ok(!review.includes('| Plan | `READY` |') && !review.includes('| Plan | `DONE` |') && !review.includes('| Plan | `Other` |') && !review.includes('IN_PROGRESS` w/ marker'), 'ax-review: dead fix-loop rows remain');
-  assert.ok(skill.includes('S brief is `LOCKED`'), 'ax-code: S stop loop LOCKED missing');
-  assert.ok(review.includes('S brief verification fails') && review.includes('`LOCKED`'), 'ax-review: S verification failure LOCKED missing');
+  assert.ok(skill.includes('S brief stays IN_PROGRESS'), 'ax-code: S stop loop IN_PROGRESS missing');
+  assert.ok(review.includes('S brief verification fails') && review.includes('brief stays IN_PROGRESS'), 'ax-review: S verification failure IN_PROGRESS missing');
   assert.ok(review.includes('explicit LOCKED S brief -> stop, route to `/ax-code`'), 'ax-review: explicit LOCKED S brief route missing');
 });
 test('ax-code records baseline and caps fix attempts', () => {
@@ -209,11 +209,18 @@ test('ax-review gates archive on brief DONE rollup', () => {
   const completeAt = review.indexOf('complete <selected plan or S-brief path>');
   assert.ok(dryRunAt >= 0 && completeAt > dryRunAt, 'ax-review: complete --dry-run must precede complete');
 });
-test('ax-code reports S-brief baseline and fix attempts in chat only', () => {
+test('ax-code reports S-brief baseline in chat and fix attempts in brief header', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('Fix attempts: N/3') && code.includes('chat output'), 'ax-code: S-brief chat-only reporting missing');
   assert.ok(code.includes('0/3') && code.includes('per round'), 'ax-code: per-round fix counter reset missing');
-  assert.ok(code.includes('counter persisted as trailing'), 'ax-code: S counter persistence missing');
+  assert.ok(code.includes('**Fix attempts:**'), 'ax-code: S header counter missing');
+  assert.ok(!code.includes('trailing brief-end line') && !code.includes('update trailing brief line') && !code.includes('trailing brief line'), 'ax-code: stale trailing counter wording remains');
+  assert.ok(review.includes('**Fix attempts:**') && !review.includes('trailing brief-end line') && !review.includes('trailing brief line'), 'ax-review: header fix attempts missing or stale trailing wording remains');
+  assert.ok(grill.includes('**Fix attempts:**'), 'ax-grill: Fix attempts template line missing');
+  assert.ok(code.includes('set-status <selected brief path> IN_PROGRESS'), 'ax-code: S-start IN_PROGRESS missing');
+  assert.ok(code.includes('Partial code'), 'ax-code: Partial code header missing');
   assert.ok(!code.includes('without editing the `LOCKED` S brief'), 'ax-code: stale chat-only counter rule remains');
 });
 test('brief template has Test Waiver section and ax-plan reads it', () => {

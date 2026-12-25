@@ -111,6 +111,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 # Brief: <Title>
 **Status:** LOCKED
 **Size:** <S|M|L — S when S path confirmed (append " (approved exception)" when the user approved an S exception), M when M path confirmed, otherwise L>
+**Fix attempts:** <0/3 — S briefs only; omit otherwise>
 **Plan:** <plan filename — include only when resuming a brief that already has one; omit otherwise> — one such line per sub-plan when the brief has multiple plans
 ## Goal
 <1-2 sentences>

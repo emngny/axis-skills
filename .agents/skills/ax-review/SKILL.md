@@ -101,18 +101,18 @@ Review current changes against the selected plan and project constraints.
      - Plan work also offers `Return plan to DRAFT and run ax-resolve` at this handoff and at every post-loop question.
    - Recommended: CRITICAL/HIGH -> first; else any MEDIUM -> second; else `Finish review`.
    - Fix start (plan): record pre-loop `**Status:**` + marker presence; reset and record `- Fix attempts: 0/3` in plan `## Verification`; run `node <axis_root>/.axis/axis.mjs set-status <reviewed plan path> IN_PROGRESS` (never add marker).
-   - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> LOCKED` before fixes (if not already LOCKED; no marker); reset and record `Fix attempts: 0/3` on the trailing brief-end line; brief stays LOCKED through all S fix rounds.
+   - For an S brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> IN_PROGRESS` before fixes (from READY_FOR_REVIEW; no marker); reset and record Fix attempts: 0/3 in the **Fix attempts:** header line; brief stays IN_PROGRESS through all S fix rounds.
    - Apply fixes; re-run every verification command. All `set-status` calls below use `node <axis_root>/.axis/axis.mjs`.
    | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
    | :--- | :--- | :--- | :--- |
    | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | leave IN_PROGRESS (marker present or absent; never restore READY_FOR_REVIEW), increment and record Fix attempts, report failure, no re-review for DONE decision |
-   | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief is `LOCKED` (run `set-status <linked brief path> LOCKED` if not already), increment and record Fix attempts on the trailing brief-end line, report failure, no re-review for DONE decision |
-   - Post-loop fail: increment and record `- Fix attempts: N/3` first (S brief: trailing brief-end line).
+   | S brief | `READY_FOR_REVIEW` | S brief verification passes -> run set-status <linked brief path> READY_FOR_REVIEW, then re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` without re-asking the scope question | S brief verification fails -> brief stays IN_PROGRESS, increment and record Fix attempts in the **Fix attempts:** header line, report failure, no re-review for DONE decision |
+   - Post-loop fail: increment and record `- Fix attempts: N/3` first (S brief: **Fix attempts:** header line).
      - N<3: ask "Fix verification failed. Next step?" — `Fix again (Recommended)`, `Return plan to DRAFT and run ax-resolve` (plan only), `Stop here`.
      - N=3: ask `Fix loop exhausted after 3 attempts.` — `Stop here (Recommended)`, `Try one more fix` (record reset 0/3, continue), `Return plan to DRAFT and run ax-resolve` (plan only).
-     - Fix again / Try one more -> continue same session, original pre-loop retained (S brief: brief stays LOCKED).
+     - Fix again / Try one more -> continue same session, original pre-loop retained (S brief: brief stays IN_PROGRESS).
    - Return plan to DRAFT (plan work, any round): `set-status <reviewed plan path> IN_PROGRESS`, then `set-status <reviewed plan path> DRAFT --clear-marker`, then load skill `ax-resolve`; code stays.
-   - Stop here -> end turn (plan IN_PROGRESS; S brief LOCKED).
+   - Stop here -> end turn (plan IN_PROGRESS; S brief IN_PROGRESS).
    | Choice | Gate | Action / Guard |
    | :--- | :--- | :--- |
    | `Finish review` or waived `Finish review` chosen + transitioned to `DONE` | Plan `READY_FOR_REVIEW` -> `DONE` or S brief `READY_FOR_REVIEW` -> `DONE` via the S PASSED branch or LOW-only Finish or waived Finish | If committable in-scope changes exist, ask *"Plan is DONE. Commit changes?"* with `Commit (Recommended)`, `Commit & Push`, `Do nothing`. Else do not ask; end. |
