@@ -96,14 +96,19 @@ Initialize these files -> continue at step 4; the create-if-missing steps below 
 8. **Work Directory:** Preserve an existing `Work Dir:` value; resolve absolute paths as-is and relative paths from `<axis_root>`.
    - If absent, use `<axis_root>/.axis/work`.
    - Create the resolved directory.
-   - If `<axis_root>` is inside a Git repository: run `git -C <axis_root> check-ignore -q -- <work_dir>` (exit 0 = ignored, exit 1 = not ignored; any other exit -> report the exact command and exit, then continue without asking).
-     - Ignored -> say plainly that briefs/plans under `<work_dir>` stay uncommitted in this repository until tracked or shared by other means, then ask via the native question tool: `Leave work dir ignored (Recommended)`, `Add gitignore exception so work is tracked`.
-     - Exception chosen -> show the exact proposed `.gitignore` diff first: replace the blanket pattern ignoring the parent chain with negations re-including only the `<work_dir>` subtree (default `.axis/work`: `/.axis/*`, `!.axis/`, `!.axis/work/`, `!.axis/work/**`);
-       add `!/<dir>/` parent re-inclusion plus one negation per intermediate directory for deeper work dirs (allowlist-style repos exclude the parent entry itself), then ask `Approve .gitignore write (Recommended)`, `Skip .gitignore write`.
-     - Approved -> write exactly as shown; then verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1 (work subtree not ignored);
-       single-level default case: a non-work sibling under the same parent (`.axis/context.md`) stays ignored (exit 0); deeper work dirs: report each intermediate negation added instead of a sibling claim; denied/unanswered -> write nothing, continue setup.
-       probe still ignored (exit 0) -> report the exact check-ignore commands/exits, offer to revert the `.gitignore` write, never claim tracked.
-       any other probe exit, or the single-level sibling not ignored (exit 1) -> report the exact check-ignore commands/exits, do not claim tracked.
+   - If `<axis_root>` is inside a Git repository:
+     - Shared files: check `git -C <axis_root> check-ignore -q -- .axis/context.md` (exit 0 = ignored, exit 1 = not ignored; other exit -> report exact command/exit, continue without asking).
+       - Ignored -> say plainly `context.md`/`GLOSSARY.md`/`axis.mjs` stay uncommitted and unshared with the team until tracked; ask `Add gitignore exception for shared AXIS files (Recommended)`, `Leave shared AXIS files ignored`.
+         Declined/unanswered -> write nothing; the plain uncommitted/unshared message above stands; continue setup.
+       - Exception chosen -> show exact proposed `.gitignore` diff first, fixed order: `!.axis/`, `/.axis/*`, `!.axis/context.md`, `!.axis/GLOSSARY.md`, `!.axis/axis.mjs`; ask `Approve .gitignore write (Recommended)`, `Skip .gitignore write`.
+       - Approved -> write exactly as shown; verify `git -C <axis_root> check-ignore -q -- .axis/context.md` and `-- .axis/axis.mjs` exit 1, and `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 0 (work not opted in yet; a later work opt-in re-probes it). 
+       - Probe mismatch -> report exact check-ignore commands/exits, offer to revert the `.gitignore` write, never claim tracked.
+     - Work dir: `<work_dir>` outside `.axis/` -> say plainly the work-dir exception is unavailable for paths outside `.axis/`, then continue setup. Under `.axis/` -> check `git -C <axis_root> check-ignore -q -- <work_dir>` (same exit handling).
+       - Ignored -> say plainly briefs/plans under `<work_dir>` stay uncommitted until tracked or shared by other means; ask `Leave work dir ignored (Recommended)`, `Add gitignore exception so work is tracked`.
+       - Work exception chosen -> show exact diff first (appended at the end of `.gitignore`): `!.axis/`, `/.axis/*` only when the shared-files block was not already written, then `!.axis/work/`, `!.axis/work/**`;
+         deeper work dirs: pair each intermediate negation with its blanket re-ignore: `!.axis/<a>/`, `/.axis/<a>/*`, `!.axis/<a>/<b>/`, `/.axis/<a>/<b>/*`, then
+         `!.axis/<work_rel>/`, `!.axis/<work_rel>/**`; immediate re-ignore keeps non-work siblings ignored; ask Approve/Skip as above.
+       - Approved -> write exactly as shown; verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1. Probe mismatch -> report exact commands/exits, offer revert, never claim tracked.
    - In a multi-repo workspace, keep the work directory commit-able only when `<axis_root>` is inside a Git repository.
    - A `<axis_root>` inside no Git work tree leaves `.axis/` (including the work directory) and `docs/adr/` unversioned from this folder (ancestor check in step 2) — say this plainly instead of claiming committability.
 9. **AGENTS.md (Approval Required):** Write no AGENTS.md file until the user approves the exact proposed diff.

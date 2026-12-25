@@ -166,6 +166,13 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(init.includes('Work Dir: .axis/work'), 'ax-init: default Work Dir missing');
   assert.ok(init.includes('relative paths from `<axis_root>`'), 'ax-init: axis_root relative resolution missing');
   assert.ok(init.includes('git -C <axis_root> check-ignore -q -- <work_dir>'), 'ax-init: ignored work-dir check missing');
+  assert.ok(init.includes('Add gitignore exception for shared AXIS files (Recommended)'), 'ax-init: shared-files exception option missing');
+  assert.ok(init.includes('!.axis/context.md'), 'ax-init: context.md negation missing');
+  assert.ok(init.includes('!.axis/GLOSSARY.md'), 'ax-init: GLOSSARY.md negation missing');
+  assert.ok(init.includes('!.axis/axis.mjs'), 'ax-init: axis.mjs negation missing');
+  assert.ok(init.includes('Leave shared AXIS files ignored'), 'ax-init: leave shared files ignored option missing');
+  assert.ok(!init.includes('.axis/context.md`) stays ignored (exit 0)'), 'ax-init: stale sibling-stays-ignored claim remains');
+  assert.ok(init.indexOf('!.axis/') < init.indexOf('/.axis/*') && init.indexOf('/.axis/*') < init.indexOf('!.axis/context.md'), 'ax-init: gitignore pattern order missing');
   assert.ok(init.includes('Leave work dir ignored (Recommended)'), 'ax-init: leave ignored option missing');
   assert.ok(init.includes('Add gitignore exception so work is tracked'), 'ax-init: gitignore exception option missing');
   assert.ok(init.includes('Approve .gitignore write (Recommended)'), 'ax-init: gitignore write approval option missing');

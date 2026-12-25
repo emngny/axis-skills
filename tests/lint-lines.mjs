@@ -59,7 +59,7 @@ export function findOversizedParagraphs(content) {
   return oversized;
 }
 
-export const SKILL_BYTE_LIMITS = { 'ax-review': 18432 };
+export const SKILL_BYTE_LIMITS = { 'ax-init': 17408, 'ax-review': 18432 };
 export const DEFAULT_SKILL_BYTE_LIMIT = 16384;
 
 export function findOversizedFileBytes(skillName, content) {
