@@ -10,6 +10,7 @@ description: Turn an approved brief into a self-contained execution plan, splitt
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
 - `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via the `skill` tool and initialize.
+- Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
 - ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
 - Missing index -> generate it on this call in memory from `docs/adr/NNNN-*.md`. If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
@@ -96,28 +97,32 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - While drafting, if an M brief's steps or files exceed M bounds (>5 files or >8 steps) -> print a 1-line note and write `**Size:** L` (full-flow handoff); do not stop or ask.
    - Check target existence and resolve any collision per `Artifact Identity`.
    - Branch on collision outcome:
-     - (a) new plan -> save to exact selected destination(s) using template below (`Status: DRAFT`), one file per accepted sub-plan, filename-only `**Brief:**` metadata in each.
+     - (a) new plan -> save to exact destination(s) using template below (`Status: DRAFT`), one file per accepted sub-plan, filename-only `**Brief:**` metadata.
        - Copy `**Size:**` verbatim from the linked brief into the plan header; missing or unrecognized value -> write `**Size:** L`.
        - Linked brief `**Size:** S (approved exception)` -> strip the marker before the copy check: write `**Size:** M` when the brief's work is within M bounds (<=5 files and <=8 steps), otherwise `**Size:** L`; never copy the marker into a plan header.
-     - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content and any post-crash edits).
+     - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content/edits).
        - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.
-   - In both branches, edit selected brief in place (branch (a): newly created plan's brief; branch (b): matches plan's `**Brief:**` per resume guard above):
-     - Once per chat before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs` relative to skill dir; skip if missing/unreadable; exit `0` = `MATCH`, no prompt/write). (per unchanged local/sibling pair)
-     - Exit `3` -> short summary + `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (`Show diff` prints unified diff, re-asks `Update axis.mjs (Recommended)` / `Keep existing`).
-       - Update -> write sibling verbatim (error -> stop, report path/error); keep/unanswered -> continue with local copy (no re-prompt). Earlier chat decision (same pair, unchanged) -> reuse, no re-prompt; pair changed since decision -> re-ask.
+   - In both branches, edit selected brief in place:
+     - Once per chat before invoking `axis.mjs`, run `node <sibling-path> sync --diff <axis_root>/.axis/axis.mjs <sibling-path>` (`<sibling-path>` = `../ax-init/axis.mjs`; skip missing/unreadable; `0` = `MATCH`, no prompt/write)
+     - `axis-sync`: `update` -> write sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
+       Exit `3` at `ask` -> `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`; `Show diff` prints unified diff,
+       re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
+       Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); always/never writes.
+       - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
      - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under the `**Size:**` line (existing `**Plan:**` lines stay put; new lines go alongside them).
    - Script missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - Write the plan file before editing the brief only in branch (a).
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.
 5. **Handoff:**
-   - If the plan `**Size:** M`, load skill `ax-resolve` via the `skill` tool and continue in this same chat without asking; never print the handoff question for M work.
+   - If the plan `**Size:** M`, load `ax-resolve` via `skill` tool same chat without asking; never print handoff question for M work.
+   - `auto-continue=on` -> load `ax-resolve` unasked (`Preference applied: auto-continue=on`).
+   - At `ask`, add `Continue and remember auto-continue` (not Recommended) if host cap allows (3->4), else always-wording (`Preference saved: <key>=<value>`).
    - Otherwise, native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"* (Options: `Continue with ax-resolve in this chat (Recommended)`, `Revise plan`, `Stop here`).
-   - Multiple sub-plans created (accepted split) -> list every created sub-plan path in `Depends-On` order, then ask with `<first_sub_plan_path>` (first plan with no unmet `**Depends-On:**` prerequisite) as the `ax-resolve` target.
-   - Continue option -> load skill `ax-resolve` via `skill` tool, continue same chat; never ask user to re-run a command.
+   - Multiple sub-plans created (accepted split) -> list every created sub-plan path in `Depends-On` order, then ask with `<first_sub_plan_path>` (no unmet `**Depends-On:**` prerequisite) as target.
+   - Continue -> load `ax-resolve` via `skill` tool same chat; never ask user to re-run a command.
    - `Revise plan` -> return to drafting.
    - `Stop here` -> end.
-   - Use actual resolved `<work_dir>` paths.
 
 ## Output Template (`<selected_plan_path>`)
 # Plan: <Title>

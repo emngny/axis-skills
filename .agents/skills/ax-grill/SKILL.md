@@ -10,6 +10,7 @@ description: Clarify task requirements and produce a brief. Use when user asks t
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
 - `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via the `skill` tool and initialize.
+- Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
 - ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
 - Missing index -> generate it on this call in memory from `docs/adr/NNNN-*.md`. If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
@@ -41,7 +42,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 ## Hard Gates
 - NEVER write implementation code or an execution plan.
 - NEVER ask questions already answered by the codebase or existing docs.
-- NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6.
+- NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6, except stored `auto-continue=on`.
 - NEVER append to GLOSSARY.md or create an ADR file without explicit user approval via the native question tool.
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock").
 - ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
@@ -56,6 +57,8 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 ## Workflow
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
+   - `grill-triage=S` -> apply `S short path` within S bounds (over S bounds -> triage asks below; stored S never auto-approves an exception); `grill-triage=M` -> apply M path within M bounds (over M bounds -> step 3 auto-L note, no ask); `grill-triage=L` -> full flow, skip triage asks.
+   - Announce `Preference applied: grill-triage=<value>`. At `ask`, keep today's triage options; remember only via always-wording typed answer (`Preference saved: <key>=<value>` per ax-init; one-off writes nothing).
    - Size triage: if work meets S criteria (<=2 target files, <=4 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
    - If work exceeds the S bounds but is within M bounds (<=5 files and <=8 steps) with zero critical ambiguity, ask via question tool `M path (<=5 files, <=8 steps; plan+resolve in one chat) (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
    - If work exceeds M bounds (>5 files or >8 steps) but zero critical ambiguity remains, ask via question tool `Full flow (Recommended)`, `S exception (skips ax-plan and ax-resolve)` before Interrogate; user approval makes S valid despite the numbers.
@@ -100,6 +103,8 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Demotion set-status runs the local `.axis/axis.mjs` as-is without a sync compare (ADR 0016 exception for this one demotion command); sync ritual stays in ax-plan/ax-resolve/ax-code/ax-review.
    - A brief is LOCKED until `/ax-plan` writes its plan.
    - Record `**Size:** S (approved exception)` when the user approved an S exception at triage, `**Size:** S` for confirmed S without an exception, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
+   - `auto-continue=on` -> load `ax-code` (confirmed S) or `ax-plan` without asking (`Preference applied: auto-continue=on`).
+   - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.

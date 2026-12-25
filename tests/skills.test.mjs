@@ -129,6 +129,9 @@ test('ax-code records baseline and caps fix attempts', () => {
   assert.ok(code.includes('rewrite each `Unknown—ask at review` cell'), 'ax-code: starting-HEAD base recording missing');
   assert.ok(code.includes('explicit `Branch:`/`Commit:` rows stay'), 'ax-code: explicit base rows must stay untouched');
   assert.ok(code.includes('failure -> leave `Unknown`, report in chat'), 'ax-code: HEAD failure fallback missing');
+  assert.ok(code.includes('record first bullet under plan `## Verification`'), 'ax-code: baseline bullet wording pin missing');
+  assert.ok(code.includes('(note scope in `- Baseline:`)'), 'ax-code: scoped baseline note wording pin missing');
+  assert.ok(code.includes('- Stop here -> end.'), 'ax-code: Stop here end pin missing');
   assert.ok(code.includes('never create a branch'), 'ax-code: no-branch gate missing');
   const stepsStart = plan.indexOf('## Atomic Steps');
   const testsAt = plan.indexOf('**Write Unit Tests**', stepsStart);
@@ -181,6 +184,7 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(!init.includes('Keep it strictly under 250 tokens;'), 'ax-init: stale unscoped budget rule remains');
   assert.ok(init.includes('Explicit selection:** User-named resolved path in this chat'), 'ax-init: explicit selection definition missing');
   assert.ok(init.includes('handoff block'), 'ax-init: handoff block selection clause missing');
+  assert.ok(init.includes('cannot be committed or backed up via Git from this folder'), 'ax-init: unversioned no-commit/no-backup wording pin missing');
   assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').includes('Hosts without slash commands'), 'ax-resolve: slashless fallback missing');
   assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').includes('Hosts without slash commands'), 'ax-code: slashless fallback missing');
 });
@@ -384,6 +388,7 @@ test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () =
   assert.ok(init.includes('Read and follow the instructions in AGENTS.md in this directory.'), 'ax-init: GEMINI.md pointer sentence missing');
   assert.ok(init.includes('not created'), 'ax-init: absent pointer files rule missing');
   assert.ok(init.includes('byte-unchanged'), 'ax-init: denied approval pointer untouched rule missing');
+  assert.ok(init.includes('step 10 reports each pointer target SKIPPED'), 'ax-init: denied pointer SKIPPED report pin missing');
   assert.ok(init.includes('workspace-root target'), 'ax-init: workspace-root pointer target missing');
   assert.ok(init.includes('newline'), 'ax-init: pointer newline guard missing');
   assert.ok(init.indexOf('Host pointers') < init.indexOf('Approve AGENTS.md writes (Recommended)'), 'ax-init: pointer diff must precede approval ask');
@@ -464,6 +469,9 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     'unborn HEAD -> committed source empty, committed diff skipped',
     'Every command required (except unborn-HEAD committed diff)',
     'Excluded DONE-prereq paths stay excluded even on `Include out-of-scope files`',
+    'Else do not ask; end.',
+    'Else `git -C <repo> push origin <branch>`.',
+    'or correct and rerun failed Git checks (Recommended)',
   ]) {
     assert.ok(review.includes(phrase), `ax-review: guard phrase "${phrase}" missing`);
   }
@@ -671,6 +679,7 @@ test('workflow handoffs recommend fresh chat by task size', () => {
   assert.ok(codeS && codeS.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: S brief must recommend same chat');
   assert.ok(codePlan && codePlan.includes('Start fresh chat & run ax-review (Recommended)'), 'ax-code: plan must recommend fresh chat');
   assert.ok(!codePlan.includes('Continue with ax-review in this chat (Recommended)'), 'ax-code: plan must not recommend same chat');
+  assert.ok(codeLines.some((line) => line.includes('then selected reviewed plan path next line')), 'ax-code: handoff path wording pin missing');
 });
 test('ax-code reuses valid existing baseline when no edits occurred since', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
@@ -691,6 +700,7 @@ test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
   const handoff = plan.slice(plan.indexOf('5. **Handoff:**'));
   assert.ok(handoff.includes('Depends-On` order'), 'ax-plan: split handoff must list Depends-On order');
   assert.ok(handoff.includes('<first_sub_plan_path>'), 'ax-plan: split handoff must target <first_sub_plan_path>');
+  assert.ok(plan.includes('- `Stop here` -> end.'), 'ax-plan: Stop here end pin missing');
 });
 test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init syncs ADR README', () => {
   const locate = locateSection('ax-grill').join('\n');
@@ -715,6 +725,7 @@ test('ax-init Step 10 returns to calling skill after auto ax-init', () => {
   assert.ok(init.includes('re-runs Locate/selection') && init.includes('Determine calling skill'), 'ax-init: caller reload and determination missing');
   assert.ok(!init.includes('On the continue option, load skill'), 'ax-init: stale unconditional continue action remains');
   assert.ok(init.includes('the calling skill does not proceed'), 'ax-init: cancel regression pin missing');
+  assert.ok(init.includes('- On `Stop here`, end.'), 'ax-init: Stop here end pin missing');
 });
 test('ax-review leaves markerless plan IN_PROGRESS on fix verification failure', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
@@ -812,4 +823,33 @@ test('ax-review inspection mode is explicit-READY-only', () => {
   assert.ok(review.includes('inspection mode') && review.includes('READY plan'), 'ax-review: explicit READY inspection mode missing');
   assert.ok(review.includes('skip this handoff entirely'), 'ax-review: inspection mode commit handoff guard missing');
   assert.ok(review.includes('READY_FOR_REVIEW'), 'ax-review: READY_FOR_REVIEW filter missing');
+});
+test('skills honor persistent preferences from context.md', () => {
+  const locateNames = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
+  const pointer = '- Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.';
+  const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8')]));
+  for (const name of locateNames) {
+    assert.ok(texts[name].includes(pointer), `${name}: Preferences read pointer missing`);
+  }
+  assert.ok(texts['ax-init'].includes('read `<axis_root>/.axis/context.md` `## Preferences`'), 'ax-init: Preferences read missing');
+  for (const name of EXPECTED_SKILLS) {
+    assert.ok(texts[name].includes('Preference saved: <key>=<value>'), `${name}: Preference saved announcement missing`);
+    assert.ok(!texts[name].includes('chat-only'), `${name}: stale chat-only preference wording`);
+  }
+  const init = texts['ax-init'];
+  for (const key of [
+    '- **axis-sync:** ask|update|keep',
+    '- **review-scope:** ask|full|working-tree',
+    '- **commit:** ask|commit|commit-push|never',
+    '- **push-default-branch:** ask|allowed|blocked',
+    '- **auto-continue:** ask|on|off',
+    '- **grill-triage:** ask|S|M|L',
+  ]) {
+    assert.ok(init.includes(key), `ax-init: preference key "${key}" missing`);
+  }
+  assert.ok(init.includes('## Preferences'), 'ax-init: template Preferences heading missing');
+  assert.ok(texts['ax-grill'].includes('grill-triage=S') && texts['ax-grill'].includes('auto-continue=on'), 'ax-grill: triage-skip and auto-continue wording missing');
+  for (const key of ['review-scope', 'commit', 'push-default-branch']) {
+    assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
+  }
 });
