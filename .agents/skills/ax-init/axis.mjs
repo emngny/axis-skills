@@ -2,27 +2,45 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+// --- config ---
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
+
 const TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'DONE'], PLANNED: ['DONE'], DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY_FOR_REVIEW', 'READY', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE', 'LOCKED'] };
+
 const [cmd, ...args] = process.argv.slice(2);
 
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir>';
+
+const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
+
+const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
+
+const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
+
+const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
+
+// --- primitives ---
 function fail(message, code) {
   console.error(message);
   process.exit(code);
 }
+
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
+
 function preambleEnd(text) { const m = /^## /m.exec(text); return m ? m.index : text.length; }
+
 function hasProvenanceMarker(text) { const lines = text.slice(0, preambleEnd(text)).split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir>';
+
 const dedupeKey = (p) => {
   const r = path.resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
 };
+
 const isPlainFilename = (link) => Boolean(link) && path.basename(link) === link && link !== '.' && link !== '..' && !link.includes('/') && !link.includes('\\');
-const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
-const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
-const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
-const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
+
+const dependsOnOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+
+// --- store IO ---
 function writeFileAtomic(file, content) {
   const dir = path.dirname(path.resolve(file));
   const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${Date.now()}.tmp`);
@@ -58,8 +76,25 @@ function ensureInsideWorkDir(workDir, target, label, soft = false) {
   return null;
 }
 
-const dependsOnOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+function readStatus(file, required = true) {
+  if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1);
+  const text = fs.readFileSync(file, 'utf8');
+  const preamble = text.slice(0, preambleEnd(text));
+  const matches = [...preamble.matchAll(/^\*\*Status:\*\*[ \t]+(\S+)/gm)];
+  if (matches.length > 1) fail(`axis: multiple Status lines: ${file}`, 2);
+  const match = matches[0] || null;
+  if (!match && required) fail(`axis: no Status line: ${file}`, 1);
+  return { text, status: match ? stripBackticks(match[1]) : null };
+}
 
+function writeStatusRaw(file, status) {
+  const { text } = readStatus(file);
+  const end = preambleEnd(text);
+  const next = text.slice(0, end).replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
+  writeFileAtomic(file, next + text.slice(end));
+}
+
+// --- dependency graph ---
 function classifyDeps(dir, rootName, rootText) {
   const rootKey = dedupeKey(path.join(dir, rootName));
   const nodes = new Map([[rootKey, { name: rootName, status: readStatus(path.join(dir, rootName), false).status, deps: [] }]]);
@@ -118,24 +153,7 @@ function classifyDeps(dir, rootName, rootText) {
   return nonDoneMap.size ? { kind: 'blocked', nonDone: [...nonDoneMap.values()] } : { kind: 'ok' };
 }
 
-function readStatus(file, required = true) {
-  if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1);
-  const text = fs.readFileSync(file, 'utf8');
-  const preamble = text.slice(0, preambleEnd(text));
-  const matches = [...preamble.matchAll(/^\*\*Status:\*\*[ \t]+(\S+)/gm)];
-  if (matches.length > 1) fail(`axis: multiple Status lines: ${file}`, 2);
-  const match = matches[0] || null;
-  if (!match && required) fail(`axis: no Status line: ${file}`, 1);
-  return { text, status: match ? stripBackticks(match[1]) : null };
-}
-
-function writeStatusRaw(file, status) {
-  const { text } = readStatus(file);
-  const end = preambleEnd(text);
-  const next = text.slice(0, end).replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
-  writeFileAtomic(file, next + text.slice(end));
-}
-
+// --- archive and complete ---
 function collectArchiveChain(file) {
   const { text: givenText, status: givenStatus } = readStatus(file);
   const workDir = path.dirname(file);
@@ -208,6 +226,196 @@ function archiveChain(chain, dryRun) {
   }
 }
 
+function completePlan(file, dryRun) {
+  const { status: givenStatus } = readStatus(file);
+  if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
+  if (givenStatus !== 'READY_FOR_REVIEW') {
+    fail(`axis: complete requires READY_FOR_REVIEW: ${file} (${givenStatus})`, 2);
+  }
+  const { workDir, chain, briefEntry, listedPlans } = collectArchiveChain(file);
+  const restoreSnapshots = (snapshots, cause) => {
+    const failed = [];
+    for (const [targetPath, content] of [...snapshots].reverse()) {
+      try { writeFileAtomic(targetPath, content); } catch { failed.push(targetPath); }
+    }
+    if (failed.length) {
+      fail(`axis: complete failed (${cause}); failed to restore: ${failed.join(', ')}`, 1);
+    }
+    fail(`axis: complete failed (${cause}); restored ${snapshots.length} status write(s)`, 1);
+  };
+  if (briefEntry) {
+    if (briefEntry.status !== 'PLANNED') {
+      fail(`axis: brief is not PLANNED: ${briefEntry.path} (${briefEntry.status})`, 2);
+    }
+    const targetKey = dedupeKey(file);
+    const completesRollup = listedPlans.every((link) => {
+      const siblingKey = dedupeKey(path.join(workDir, link));
+      if (siblingKey === targetKey) return true;
+      const sibling = chain.find((entry) => dedupeKey(entry.path) === siblingKey);
+      return sibling && sibling.status === 'DONE';
+    });
+    if (!completesRollup) {
+      if (dryRun) {
+        console.log(`axis: would complete ${file} -> DONE (brief stays PLANNED)`);
+      } else {
+        writeStatusRaw(file, 'DONE');
+        console.log(`axis: completed ${file} -> DONE (brief stays PLANNED)`);
+      }
+    } else {
+      const check = archiveChain(chain, true);
+      if (!check.ok) fail(check.message, check.code);
+      if (dryRun) {
+        console.log(`axis: would complete ${file} -> DONE`);
+        console.log(`axis: would complete ${briefEntry.path} -> DONE`);
+        for (const line of check.lines) console.log(line);
+      } else {
+        const snapshots = [];
+        try {
+          snapshots.push([file, fs.readFileSync(file, 'utf8')]);
+          writeStatusRaw(file, 'DONE');
+          if (dedupeKey(briefEntry.path) !== targetKey) {
+            snapshots.push([briefEntry.path, fs.readFileSync(briefEntry.path, 'utf8')]);
+            writeStatusRaw(briefEntry.path, 'DONE');
+          }
+        } catch (err) {
+          restoreSnapshots(snapshots, err.message);
+        }
+        const res = archiveChain(chain, false);
+        if (!res.ok) restoreSnapshots(snapshots, res.message);
+        console.log(`axis: completed ${file} -> DONE`);
+        console.log(`axis: completed ${briefEntry.path} -> DONE`);
+        for (const line of res.lines) console.log(line);
+      }
+    }
+  } else if (listedPlans.length > 0) {
+    fail(`axis: complete expects a plan or S brief without Plan lines: ${file}`, 2);
+  } else {
+    const check = archiveChain(chain, true);
+    if (!check.ok) fail(check.message, check.code);
+    if (dryRun) {
+      console.log(`axis: would complete ${file} -> DONE`);
+      for (const line of check.lines) console.log(line);
+    } else {
+      const snapshots = [];
+      try {
+        snapshots.push([file, fs.readFileSync(file, 'utf8')]);
+        writeStatusRaw(file, 'DONE');
+      } catch (err) {
+        restoreSnapshots(snapshots, err.message);
+      }
+      const res = archiveChain(chain, false);
+      if (!res.ok) restoreSnapshots(snapshots, res.message);
+      console.log(`axis: completed ${file} -> DONE`);
+      for (const line of res.lines) console.log(line);
+    }
+  }
+}
+
+// --- discovery ---
+function scanDatedEntries(dir) {
+  const names = fs.readdirSync(dir).filter((n) => {
+    if (!n.endsWith('.md')) return false;
+    try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; }
+  }).filter((n) => DATED_PLAN_RE.test(n) || DATED_BRIEF_RE.test(n)).sort();
+  return names.map((name) => ({ name, full: path.join(dir, name) }));
+}
+
+function discoverEntries(dir) {
+  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    fail(`axis: work dir not found: ${dir}`, 1);
+  }
+  const entries = scanDatedEntries(dir);
+  const decisionRecords = [];
+  const nextBuckets = {
+    markerlessInProgress: [],
+    readyForReview: [],
+    readyToCode: [],
+    inProgress: [],
+    blockedReady: [],
+    draftPlans: [],
+    lockedBriefs: [],
+  };
+  for (const { name, full } of entries) {
+    const { text, status } = readStatus(full, false);
+    if (!status) continue;
+    const preamble = text.slice(0, preambleEnd(text));
+    if (DATED_PLAN_RE.test(name)) {
+      if (status === 'READY') {
+        const bm = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+        const briefName = bm ? stripBackticks(bm[1]) : '';
+        let valid = false;
+        if (isPlainFilename(briefName)) {
+          const briefPath = path.join(dir, briefName);
+          try {
+            if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
+              const { text: bt, status: bs } = readStatus(briefPath, false);
+              if (bs === 'PLANNED') {
+                const bp = bt.slice(0, preambleEnd(bt));
+                const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+                valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
+              }
+            }
+          } catch { valid = false; }
+        }
+        if (!valid) {
+          nextBuckets.blockedReady.push(name);
+          decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: null });
+        } else {
+          const dep = classifyDeps(dir, name, text);
+          if (dep.kind === 'broken') {
+            nextBuckets.blockedReady.push(name);
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-code ${name}` });
+          } else if (dep.kind === 'blocked') {
+            nextBuckets.blockedReady.push(name);
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${name}` });
+          } else {
+            nextBuckets.readyToCode.push(name);
+            decisionRecords.push({ name, kind: 'READY_PLAN', eligible: true, reason: 'READY plan, Depends-On prerequisites DONE', next: `/ax-code ${name}` });
+          }
+        }
+      } else if (status === 'READY_FOR_REVIEW') {
+        nextBuckets.readyForReview.push(name);
+        decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_PLAN', eligible: true, reason: 'READY_FOR_REVIEW plan awaiting ax-review', next: `/ax-review ${name}` });
+      } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
+        nextBuckets.markerlessInProgress.push(name);
+        decisionRecords.push({ name, kind: 'MARKERLESS_IN_PROGRESS', eligible: false, reason: 'IN_PROGRESS without READY provenance marker', next: `/ax-code ${name}` });
+      } else if (status === 'IN_PROGRESS' && hasProvenanceMarker(text)) {
+        nextBuckets.inProgress.push(name);
+        decisionRecords.push({ name, kind: 'IN_PROGRESS_PLAN', eligible: true, reason: 'resume READY provenance marker present', next: `/ax-code ${name}` });
+      } else if (status === 'DRAFT') {
+        nextBuckets.draftPlans.push(name);
+        decisionRecords.push({ name, kind: 'DRAFT_PLAN', eligible: true, reason: 'DRAFT plan', next: `/ax-resolve ${name}` });
+      }
+    } else if (DATED_BRIEF_RE.test(name)) {
+      const hasPlans = /^\*\*Plan:\*\*[ \t]+\S+/m.test(preamble);
+      if (!hasPlans && S_SIZE_RE.test(preamble) && IMPL_STEPS_RE.test(text)) {
+        if (status === 'LOCKED') {
+          nextBuckets.readyToCode.push(name);
+          decisionRecords.push({ name, kind: 'LOCKED_S_BRIEF', eligible: true, reason: 'LOCKED S brief with Implementation Steps', next: `/ax-code ${name}` });
+        } else if (status === 'READY_FOR_REVIEW') {
+          nextBuckets.readyForReview.push(name);
+          decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF', eligible: true, reason: 'READY_FOR_REVIEW S brief awaiting ax-review', next: `/ax-review ${name}` });
+        }
+      } else if (!hasPlans && status === 'LOCKED') {
+        nextBuckets.lockedBriefs.push(name);
+        decisionRecords.push({ name, kind: 'LOCKED_BRIEF', eligible: true, reason: 'LOCKED brief without Plan lines', next: `/ax-plan ${name}` });
+      }
+    }
+  }
+  return { decisionRecords, nextBuckets };
+}
+
+function formatDiscoverLines(decisionRecords) {
+  const plain = new Set(['READY_PLAN', 'STALE_READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN']);
+  const lines = [];
+  for (const { kind, name, reason } of decisionRecords) {
+    if (kind === 'BLOCKED_READY_PLAN') lines.push(`${kind}: ${name} (${reason})`);
+    else if (plain.has(kind)) lines.push(`${kind}: ${name}`);
+  }
+  return lines;
+}
+
+// --- diff and sync ---
 function splitLines(text) {
   if (!text.length) return [];
   const lines = text.split('\n');
@@ -292,114 +500,14 @@ function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) 
   return out.join('\n');
 }
 
-function discoverEntries(dir) {
-  if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-    fail(`axis: work dir not found: ${dir}`, 1);
-  }
-  const names = fs.readdirSync(dir).filter((n) => {
-    if (!n.endsWith('.md')) return false;
-    try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; }
-  }).sort();
-  const discoverLines = [];
-  const decisionRecords = [];
-  const nextBuckets = {
-    markerlessInProgress: [],
-    readyForReview: [],
-    readyToCode: [],
-    inProgress: [],
-    blockedReady: [],
-    draftPlans: [],
-    lockedBriefs: [],
-  };
-  for (const name of names) {
-    if (!DATED_PLAN_RE.test(name) && !DATED_BRIEF_RE.test(name)) continue;
-    const full = path.join(dir, name);
-    const { text, status } = readStatus(full, false);
-    if (!status) continue;
-    const preamble = text.slice(0, preambleEnd(text));
-    if (DATED_PLAN_RE.test(name)) {
-      if (status === 'READY') {
-        const bm = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
-        const briefName = bm ? stripBackticks(bm[1]) : '';
-        let valid = false;
-        if (isPlainFilename(briefName)) {
-          const briefPath = path.join(dir, briefName);
-          try {
-            if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
-              const { text: bt, status: bs } = readStatus(briefPath, false);
-              if (bs === 'PLANNED') {
-                const bp = bt.slice(0, preambleEnd(bt));
-                const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
-                valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
-              }
-            }
-          } catch { valid = false; }
-        }
-        if (!valid) {
-          discoverLines.push(`STALE_READY_PLAN: ${name}`);
-          nextBuckets.blockedReady.push(name);
-          decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: null });
-        } else {
-          const dep = classifyDeps(dir, name, text);
-          if (dep.kind === 'broken') {
-            discoverLines.push(`BLOCKED_READY_PLAN: ${name} (broken Depends-On: ${dep.detail})`);
-            nextBuckets.blockedReady.push(name);
-            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-code ${name}` });
-          } else if (dep.kind === 'blocked') {
-            discoverLines.push(`BLOCKED_READY_PLAN: ${name} (prerequisites not DONE: ${dep.nonDone.join(', ')})`);
-            nextBuckets.blockedReady.push(name);
-            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${name}` });
-          } else {
-            discoverLines.push(`READY_PLAN: ${name}`);
-            nextBuckets.readyToCode.push(name);
-            decisionRecords.push({ name, kind: 'READY_PLAN', eligible: true, reason: 'READY plan, Depends-On prerequisites DONE', next: `/ax-code ${name}` });
-          }
-        }
-      } else if (status === 'READY_FOR_REVIEW') {
-        discoverLines.push(`READY_FOR_REVIEW_PLAN: ${name}`);
-        nextBuckets.readyForReview.push(name);
-        decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_PLAN', eligible: true, reason: 'READY_FOR_REVIEW plan awaiting ax-review', next: `/ax-review ${name}` });
-      } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
-        discoverLines.push(`MARKERLESS_IN_PROGRESS: ${name}`);
-        nextBuckets.markerlessInProgress.push(name);
-        decisionRecords.push({ name, kind: 'MARKERLESS_IN_PROGRESS', eligible: false, reason: 'IN_PROGRESS without READY provenance marker', next: `/ax-code ${name}` });
-      } else if (status === 'IN_PROGRESS' && hasProvenanceMarker(text)) {
-        discoverLines.push(`IN_PROGRESS_PLAN: ${name}`);
-        nextBuckets.inProgress.push(name);
-        decisionRecords.push({ name, kind: 'IN_PROGRESS_PLAN', eligible: true, reason: 'resume READY provenance marker present', next: `/ax-code ${name}` });
-      } else if (status === 'DRAFT') {
-        nextBuckets.draftPlans.push(name);
-        decisionRecords.push({ name, kind: 'DRAFT_PLAN', eligible: true, reason: 'DRAFT plan', next: `/ax-resolve ${name}` });
-      }
-    } else if (DATED_BRIEF_RE.test(name)) {
-      const hasPlans = /^\*\*Plan:\*\*[ \t]+\S+/m.test(preamble);
-      if (!hasPlans && S_SIZE_RE.test(preamble) && IMPL_STEPS_RE.test(text)) {
-        if (status === 'LOCKED') {
-          discoverLines.push(`LOCKED_S_BRIEF: ${name}`);
-          nextBuckets.readyToCode.push(name);
-          decisionRecords.push({ name, kind: 'LOCKED_S_BRIEF', eligible: true, reason: 'LOCKED S brief with Implementation Steps', next: `/ax-code ${name}` });
-        } else if (status === 'READY_FOR_REVIEW') {
-          discoverLines.push(`READY_FOR_REVIEW_S_BRIEF: ${name}`);
-          nextBuckets.readyForReview.push(name);
-          decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF', eligible: true, reason: 'READY_FOR_REVIEW S brief awaiting ax-review', next: `/ax-review ${name}` });
-        }
-      } else if (!hasPlans && status === 'LOCKED') {
-        nextBuckets.lockedBriefs.push(name);
-        decisionRecords.push({ name, kind: 'LOCKED_BRIEF', eligible: true, reason: 'LOCKED brief without Plan lines', next: `/ax-plan ${name}` });
-      }
-    }
-  }
-  return { discoverLines, nextBuckets, decisionRecords };
-}
-
+// --- dispatch ---
 if (cmd === 'status') {
   const dir = args[0];
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     fail(`axis: work dir not found: ${dir}`, 1);
   }
-  for (const name of fs.readdirSync(dir).filter((n) => { if (!n.endsWith('.md')) return false; try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; } }).sort()) {
-    if (!DATED_PLAN_RE.test(name) && !DATED_BRIEF_RE.test(name)) continue;
-    const { status } = readStatus(path.join(dir, name), false);
+  for (const { name, full } of scanDatedEntries(dir)) {
+    const { status } = readStatus(full, false);
     if (status) console.log(`${name}: ${status}`);
   }
 } else if (cmd === 'set-status') {
@@ -453,95 +561,17 @@ if (cmd === 'status') {
   if (args.length !== (dryRun ? 2 : 1)) fail(USAGE, 2);
   const file = dryRun ? args[1] : args[0];
   if (!file) fail(USAGE, 2);
-  const { status: givenStatus } = readStatus(file);
-  if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
-  if (givenStatus !== 'READY_FOR_REVIEW') {
-    fail(`axis: complete requires READY_FOR_REVIEW: ${file} (${givenStatus})`, 2);
-  }
-  const { workDir, chain, briefEntry, listedPlans } = collectArchiveChain(file);
-  const restoreSnapshots = (snapshots, cause) => {
-    const failed = [];
-    for (const [targetPath, content] of [...snapshots].reverse()) {
-      try { writeFileAtomic(targetPath, content); } catch { failed.push(targetPath); }
-    }
-    if (failed.length) {
-      fail(`axis: complete failed (${cause}); failed to restore: ${failed.join(', ')}`, 1);
-    }
-    fail(`axis: complete failed (${cause}); restored ${snapshots.length} status write(s)`, 1);
-  };
-  if (briefEntry) {
-    if (briefEntry.status !== 'PLANNED') {
-      fail(`axis: brief is not PLANNED: ${briefEntry.path} (${briefEntry.status})`, 2);
-    }
-    const targetKey = dedupeKey(file);
-    const completesRollup = listedPlans.every((link) => {
-      const siblingKey = dedupeKey(path.join(workDir, link));
-      if (siblingKey === targetKey) return true;
-      const sibling = chain.find((entry) => dedupeKey(entry.path) === siblingKey);
-      return sibling && sibling.status === 'DONE';
-    });
-    if (!completesRollup) {
-      if (dryRun) {
-        console.log(`axis: would complete ${file} -> DONE (brief stays PLANNED)`);
-      } else {
-        writeStatusRaw(file, 'DONE');
-        console.log(`axis: completed ${file} -> DONE (brief stays PLANNED)`);
-      }
-    } else {
-      const check = archiveChain(chain, true);
-      if (!check.ok) fail(check.message, check.code);
-      if (dryRun) {
-        console.log(`axis: would complete ${file} -> DONE`);
-        console.log(`axis: would complete ${briefEntry.path} -> DONE`);
-        for (const line of check.lines) console.log(line);
-      } else {
-        const snapshots = [];
-        try {
-          snapshots.push([file, fs.readFileSync(file, 'utf8')]);
-          writeStatusRaw(file, 'DONE');
-          if (dedupeKey(briefEntry.path) !== targetKey) {
-            snapshots.push([briefEntry.path, fs.readFileSync(briefEntry.path, 'utf8')]);
-            writeStatusRaw(briefEntry.path, 'DONE');
-          }
-        } catch (err) {
-          restoreSnapshots(snapshots, err.message);
-        }
-        const res = archiveChain(chain, false);
-        if (!res.ok) restoreSnapshots(snapshots, res.message);
-        console.log(`axis: completed ${file} -> DONE`);
-        console.log(`axis: completed ${briefEntry.path} -> DONE`);
-        for (const line of res.lines) console.log(line);
-      }
-    }
-  } else if (listedPlans.length > 0) {
-    fail(`axis: complete expects a plan or S brief without Plan lines: ${file}`, 2);
-  } else {
-    const check = archiveChain(chain, true);
-    if (!check.ok) fail(check.message, check.code);
-    if (dryRun) {
-      console.log(`axis: would complete ${file} -> DONE`);
-      for (const line of check.lines) console.log(line);
-    } else {
-      const snapshots = [];
-      try {
-        snapshots.push([file, fs.readFileSync(file, 'utf8')]);
-        writeStatusRaw(file, 'DONE');
-      } catch (err) {
-        restoreSnapshots(snapshots, err.message);
-      }
-      const res = archiveChain(chain, false);
-      if (!res.ok) restoreSnapshots(snapshots, res.message);
-      console.log(`axis: completed ${file} -> DONE`);
-      for (const line of res.lines) console.log(line);
-    }
-  }
+  completePlan(file, dryRun);
 } else if (cmd === 'discover') {
   if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
   const json = args[0] === '--json';
   const dir = json ? args[1] : args[0];
-  const { discoverLines, decisionRecords } = discoverEntries(dir);
+  const { decisionRecords } = discoverEntries(dir);
   if (json) console.log(JSON.stringify(decisionRecords));
-  else console.log(discoverLines.length ? discoverLines.join('\n') : 'NONE');
+  else {
+    const lines = formatDiscoverLines(decisionRecords);
+    console.log(lines.length ? lines.join('\n') : 'NONE');
+  }
 } else if (cmd === 'next') {
   if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
   const json = args[0] === '--json';
@@ -614,3 +644,4 @@ if (cmd === 'status') {
 } else {
   fail(USAGE, 2);
 }
+
