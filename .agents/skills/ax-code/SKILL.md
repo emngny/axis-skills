@@ -21,41 +21,33 @@ description: Implement a READY plan or confirmed S brief with tests and verifica
 Implement the selected plan exactly as specified, including unit tests (unless waived) and any planned ADR, with zero scope creep.
 
 ## Artifact Identity
-- Resolve selected plan path only when explicitly selected for current job and inside resolved `<work_dir>`.
-- Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
-- Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
-- Offer only if brief `PLANNED` + one filename-only `**Plan:**` link + plan `READY`; `IN_PROGRESS` resume-only; `READY_FOR_REVIEW`/`DONE` never.
-- Also enumerate eligible `LOCKED` S briefs (dated root file, no `archive/`, `Size: S`/`S (approved exception)`, `## Implementation Steps`, zero `Plan:` lines)
-  via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_PLAN`, `BLOCKED_READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, `MARKERLESS_IN_PROGRESS`, `IN_PROGRESS_PLAN` (resume-only)) in candidate pool.
-- `BLOCKED_READY_PLAN` (`prerequisites not DONE`) never enter the candidate pool or auto-select; print every BLOCKED_READY_PLAN line verbatim
-- Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
-- Preserve resolved absolute paths.
-- Before any selection, list every IN_PROGRESS plan lacking **Implementation started from:** READY by exact resolved path (plain text, one per line).
-- READY plans or eligible LOCKED S briefs also exist -> print listing first, then combined-pool selection proceeds; never skip markerless plans.
-- Auto-select one candidate; multiple -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
-- Blocked chain (no candidate/blocked pick): BFS `Depends-On:` in declared order (visited breaks cycles, any intermediate status); first `READY_PLAN` = sole candidate.
-- Missing/cyclic/bad-link or no launchable ancestor -> print BLOCKED lines; broken -> `/ax-resolve`, else stop. Explicit pick: no fallback; `Stop here` available.
-- Question canceled -> stop: no candidate selected, modify no files.
-- Zero READY plans or eligible LOCKED S briefs + markerless `IN_PROGRESS` plan(s) -> list every exact path before resume handling below; never redirect past markerless `IN_PROGRESS` plan.
+- Run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
+- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006).
+- Explicit selection by filename matches no record -> stop, report the name and `no matching entry`; no fallback offer.
+- Explicit selection matches a record with `eligible:false` -> stop, report record `reason` verbatim; do not offer that entry.
+- Candidate pool = records with kind `READY_PLAN` or `LOCKED_S_BRIEF` with `eligible:true`; present exact resolved paths. Exactly one `READY_PLAN` record -> auto-select it; multiple -> native question tool, every exact path, `None—provide an exact path (Recommended)`.
+- Never auto-select a LOCKED S brief: even a single `LOCKED_S_BRIEF` record is presented for explicit selection (an explicitly selected LOCKED S brief with Implementation Steps -> proceed without a plan); cancel/dismiss -> stop, modify no files.
+- `MARKERLESS_IN_PROGRESS` (`eligible:false`) -> never resume, recovery prompt only.
+  - Before any selection, list every markerless `IN_PROGRESS` plan by exact resolved path (plain text, one per line).
   - Ask: `Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`.
   - Multiple markerless plans -> first ask which exact path (include `Stop here (Recommended)`), then ask the action above for the selected plan.
   - `Return plan to DRAFT and run ax-resolve` -> `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then load skill `ax-resolve` via the `skill` tool (no `- Deviation:` record; written code stays).
-- No READY/S candidates + one `IN_PROGRESS` plan with `**Implementation started from:** READY` -> ask: `Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`.
-- Two or more such plans -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
-- Do not change status unless user explicitly selects `Reset to READY (no code written)` or the recovery `Return plan to DRAFT and run ax-resolve` option.
-- `IN_PROGRESS` plan with code already written -> never offer `Reset to READY`; resume it and use step 4 `Return plan to DRAFT and run ax-resolve` to exit.
-- Markerless `IN_PROGRESS` plan with code already written -> recovery prompt above (`Return plan to DRAFT and run ax-resolve`); never resume (resume requires the marker).
-- Zero READY plans or eligible LOCKED S briefs and no plan candidates -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`.
-- Explicit LOCKED S brief with Implementation Steps -> proceed without a plan; invalid/missing/outside-work-dir -> stop, report exact path; multiple -> question every exact path, never auto-select.
-- Resolve plan brief from `**Brief:**`: filename-only inside `<work_dir>` root, exists inside `<work_dir>`, date and sibling topic (equal or `<brief-topic>-` prefix) match when both dated.
+  - Markerless `IN_PROGRESS` plan with code already written -> recovery prompt above; never resume.
+- `BLOCKED_READY_PLAN` (`eligible:false`) -> print record `reason` verbatim, never enters selection, route `/ax-resolve` or stop.
+- `IN_PROGRESS_PLAN` (`eligible:true`) -> resume only when explicitly selected; `IN_PROGRESS` plan with code already written -> never offer `Reset to READY`; resume it and use step 4 `Return plan to DRAFT and run ax-resolve` to exit.
+  - No `READY_PLAN` or `LOCKED_S_BRIEF` record + exactly one `IN_PROGRESS_PLAN` record -> ask: `Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`.
+  - Two or more `IN_PROGRESS_PLAN` records -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
+- Any other record -> stop, report its `reason` verbatim and follow record `next`; cancel/dismiss -> stop, modify no files.
+- No records at all (empty `--json` array) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel/dismiss -> stop, modify no files.
 - Brief file not found -> stop, no listing fallback.
-- Missing/invalid link, mismatch, or conflict with current-job selection -> stop execution; direct user to `/ax-resolve`; matched brief missing -> `/ax-grill`.
+- Resolve `**Brief:**` filename-only inside `<work_dir>` root; the resolved path must exist inside `<work_dir>`; both filenames dated -> date must match exactly and plan topic equals brief topic or starts with `<brief-topic>-` (sub-plan).
+- Missing/out-of-directory link, identity mismatch, or conflict with current-job selection -> stop execution; direct user to `/ax-resolve`; matched brief missing -> `/ax-grill`.
 - Use selected plan and linked brief paths throughout; never substitute fixed legacy paths for dated artifacts; never rename/delete artifacts.
 
 ## Hard Gates
 - Apply `Artifact Identity`, then check gates in order:
   - Matched brief missing -> stop, direct user to `/ax-grill`.
-  - S brief selected (explicitly or auto-discovered eligible LOCKED S brief) -> proceed to S execution below.
+  - S brief selected (explicitly by exact path, or via a LOCKED_S_BRIEF record) -> proceed to S execution below.
   - No plan exists -> stop, direct user to `/ax-plan`.
   - A new implementation requires `**Status:** READY`.
   - An explicitly selected resume requires `**Status:** IN_PROGRESS` and `**Implementation started from:** READY`.

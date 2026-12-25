@@ -21,26 +21,11 @@ description: Audit a draft plan, resolve gaps, and mark it READY. Use when user 
 Stress-test the selected plan as a zero-context implementer, fix every gap directly in that plan, and promote `Status: DRAFT` to `Status: READY`.
 
 ## Artifact Identity
-- Plan selection:
-  - Resolve the selected plan only when explicitly selected for this current job and it exists inside resolved `<work_dir>`.
-  - Explicit selection invalid (missing, or outside resolved `<work_dir>`) -> stop and report it; never fall back to listing candidates.
-  - Otherwise enumerate dated plan candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
-  - Offer only plans whose **Status:** is DRAFT or READY.
-    - Plans in IN_PROGRESS, READY_FOR_REVIEW, or DONE are not offered.
-  - Preserve resolved absolute paths.
-  - Auto-select only one candidate.
-  - Multiple candidates -> ask via native question tool, show every exact path, and include `None—provide an exact path (Recommended)`.
-  - Never choose by date or mix jobs.
-  - Enumeration finds zero offered plans but at least one plan exists -> print each enumerated plan's exact resolved path with its **Status:** value and route by status, then stop:
-    - `DONE` → `/ax-grill` for a new job.
-    - `IN_PROGRESS` → `/ax-code`.
-    - `READY_FOR_REVIEW` → `/ax-review`.
-  - Explicitly selecting a filtered-out plan routes by the same mapping and stops without auditing.
-  - Only when enumeration finds zero plan candidates, first check for dated brief candidates.
-    - No dated brief candidates -> stop and direct the user to `/ax-grill`.
-    - Otherwise -> direct the user to `/ax-plan`.
-  - Multiple plans and user selects `None—provide an exact path` -> ask via the native question tool for that exact path before continuing.
-  - User cancels or leaves selection unresolved -> stop without treating existing candidates as absent or redirecting to `/ax-plan`.
+- Plan selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
+- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; record `eligible:false` -> report `reason` verbatim, never offer.
+- Resolvable plans = records with kind `DRAFT_PLAN` and `eligible:true`; present selected candidates by resolved absolute path; multiple -> ask user to select one (include `None—provide an exact path (Recommended)`); never choose by date or mix jobs.
+- Zero `DRAFT_PLAN` records -> if any `READY_FOR_REVIEW_PLAN` or `READY_FOR_REVIEW_S_BRIEF` record exists (`READY_FOR_REVIEW` → `/ax-review`), stop and report `/ax-review` (or `/ax-code` when review handoff needs code fixes), never offer `/ax-plan`; else direct user to `/ax-plan`.
+- Cancel or unresolved selection -> stop, modify no files.
 - Brief pairing:
   - Pair the selected plan with its brief by resolved `**Brief:**` identity: filename-only resolves inside `<work_dir>` root.
   - Filename not found in `<work_dir>` root -> stop.

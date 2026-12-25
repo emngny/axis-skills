@@ -21,21 +21,13 @@ description: Turn an approved brief into a self-contained execution plan, splitt
 Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-context developer executes without reading its brief or guessing any detail.
 
 ## Artifact Identity
-- Brief selection:
-  - Resolve selected brief path only when explicitly selected for current job and it exists inside resolved `<work_dir>`.
-  - Invalid explicit selection (missing or outside resolved `<work_dir>`) -> stop, report it; never fall back to listing candidates.
-  - Otherwise enumerate dated brief candidates (`01-YYYY-MM-DD-<topic>-brief.md`), offering only `**Status:** LOCKED` briefs.
-  - `**Status:** PLANNED` brief already has a plan -> skipped unless explicitly selected.
-  - `PLANNED` brief explicitly selected -> may gain missing sub-plans.
-  - `DONE` brief terminal -> never offered.
-  - Preserve resolved absolute paths.
-  - Auto-select only one candidate.
-  - Multiple candidates -> native question tool, every exact path, include `None—provide an exact path (Recommended)`; never choose by date or mix jobs.
-  - Artifact-selection question canceled -> stop: no candidate selected, not treated as absent, modify no files.
-  - No LOCKED candidate -> stop:
-    - Skipped `PLANNED` briefs exist -> list every `**Plan:**` path and direct user to that plan's next workflow step (e.g. `/ax-resolve` when `DRAFT`) or to explicitly selecting the brief.
-    - `PLANNED` brief without `**Plan:**` line -> list by brief path, note no plan linked, direct user to explicitly select it in `/ax-plan`.
-    - No briefs exist -> direct user to `/ax-grill` only then.
+- Brief selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
+- Explicit selection path missing or outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; record `eligible:false` -> report `reason` verbatim, never offer.
+- An explicit `PLANNED` brief may gain missing sub-plans.
+- Plannable briefs = records with kind `LOCKED_BRIEF` and `eligible:true`; multiple -> ask user to select one (names only); cancel -> stop, modify no files.
+- Zero `LOCKED_BRIEF` records -> if `PLANNED` briefs exist in `<work_dir>` root, list every `**Plan:**` path and direct user to that plan's next workflow step (e.g. `/ax-resolve` when `DRAFT`) or to explicitly selecting the brief.
+  - `PLANNED` brief without `**Plan:**` line -> list by brief path, note no plan linked, direct user to explicitly select it in `/ax-plan`.
+  - No briefs exist -> direct user to `/ax-grill` only then.
 - Plan destination:
   - Dated brief -> plan with same date and topic: `<work_dir>/02-YYYY-MM-DD-<topic>-plan.md`.
   - Multiple matching existing plans -> ask user to select.

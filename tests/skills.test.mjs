@@ -512,12 +512,13 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(!/\bVERSION\b/.test(script), 'ax-init/axis.mjs: must not define VERSION constant');
   assert.ok(!script.includes('--version'), 'ax-init/axis.mjs: must not add --version flag');
 });
-test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside plans', () => {
+test('ax-code and ax-review select via axis.mjs discover --json records', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(code.includes('axis.mjs discover <work_dir>'), 'ax-code: discover helper missing');
-  assert.ok(code.includes('LOCKED_S_BRIEF'), 'ax-code: LOCKED_S_BRIEF classification missing');
-  assert.ok(code.includes('candidate pool'), 'ax-code: combined pool missing');
-  assert.ok(code.includes('LOCKED') && code.includes('Implementation Steps') && code.includes('never auto-select'), 'ax-code: explicit S brief rule missing');
+  assert.ok(code.includes('axis.mjs discover --json'), 'ax-code: discover --json invocation missing');
+  assert.ok(code.includes('LOCKED_S_BRIEF') && code.includes('READY_PLAN'), 'ax-code: accepted kinds missing');
+  assert.ok(code.includes('Candidate pool = records with kind'), 'ax-code: candidate pool phrase missing');
+  assert.ok(code.includes('never auto-select'), 'ax-code: explicit S brief rule missing');
+  assert.ok(!code.includes('(resume-only)'), 'ax-code: stale resume-only pool remains');
   assert.ok(code.includes('(approved exception)'), 'ax-code: approved-exception marker missing');
   assert.ok(code.includes('/ax-plan'), 'ax-code: full-flow route missing');
 
@@ -527,8 +528,8 @@ test('ax-code and ax-review auto-discover eligible LOCKED S briefs alongside pla
   assert.ok(plan.includes('strip the marker'), 'ax-plan: approved-exception Size strip missing');
 
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  assert.ok(review.includes('axis.mjs discover <work_dir>'), 'ax-review: discover helper missing');
-  assert.ok(review.includes('READY_FOR_REVIEW_S_BRIEF'), 'ax-review: READY_FOR_REVIEW_S_BRIEF classification missing');
+  assert.ok(review.includes('axis.mjs discover --json'), 'ax-review: discover --json invocation missing');
+  assert.ok(review.includes('READY_FOR_REVIEW_PLAN') && review.includes('READY_FOR_REVIEW_S_BRIEF'), 'ax-review: reviewable kinds missing');
   assert.ok(review.includes('explicit LOCKED S brief') && review.includes('/ax-code'), 'ax-review: explicit LOCKED S-brief route missing');
   assert.ok(review.indexOf('Inspection mode: skip this handoff entirely') < review.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
 });
@@ -679,13 +680,15 @@ test('ax-code step 4 defines blocker escalation options and DRAFT exit', () => {
 });
 test('ax-code markerless recovery offers DRAFT exit, path-then-action, selection-as-declaration', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('MARKERLESS_IN_PROGRESS'), 'ax-code: markerless record kind missing');
+  assert.ok(code.includes('eligible:false') && code.includes('never resume'), 'ax-code: markerless ineligible stop missing');
   assert.ok(code.includes('Multiple markerless plans -> first ask which exact path'), 'ax-code: missing markerless path-then-action flow');
   assert.ok(code.includes('Markerless `IN_PROGRESS` plan with code already written -> recovery prompt'), 'ax-code: missing markerless code-written branch');
-  assert.ok(code.includes('never resume (resume requires the marker)'), 'ax-code: missing markerless no-resume rule');
+  assert.ok(!code.includes('(resume requires the marker)'), 'ax-code: stale marker rule remains');
   assert.ok(code.includes('selection itself is the no-code declaration (no git check'), 'ax-code: missing selection-as-declaration rule');
   assert.ok(!code.includes('confirm no implementation code was written'), 'ax-code: stale confirm rule remains');
   assert.ok(code.includes('is never sent to `/ax-resolve` directly'), 'ax-code: gate missing direct-send distinction');
-  const recovery = code.slice(code.indexOf('markerless `IN_PROGRESS` plan(s)'), code.indexOf('exactly one `IN_PROGRESS` plan with'));
+  const recovery = code.slice(code.indexOf('MARKERLESS_IN_PROGRESS'), code.indexOf('## Hard Gates'));
   assert.ok(recovery.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`'), 'ax-code: recovery prompt options missing');
   assert.ok(recovery.includes('set-status <selected plan path> DRAFT --clear-marker'), 'ax-code: recovery DRAFT command missing');
   assert.ok(recovery.includes('(no `- Deviation:` record; written code stays)'), 'ax-code: recovery no-Deviation rule missing');
@@ -711,15 +714,14 @@ test('workflow friction improvements are documented across skills', () => {
 test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve repairs Depends-On', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  assert.ok(code.includes('BLOCKED_READY_PLAN'), 'ax-code: BLOCKED_READY_PLAN classification missing');
-  assert.ok(code.includes('print every BLOCKED_READY_PLAN line verbatim'), 'ax-code: blocked report missing');
-  assert.ok(code.includes('never enter the candidate pool or auto-select'), 'ax-code: blocked exclusion missing');
-  assert.ok(code.includes('BFS') && code.includes('prerequisites not DONE'), 'ax-code: transitive chain walk missing');
+  assert.ok(code.includes('BLOCKED_READY_PLAN') && code.includes('eligible:false'), 'ax-code: blocked record missing');
+  assert.ok(code.includes('never enters selection'), 'ax-code: blocked exclusion missing');
+  assert.ok(code.includes('print record `reason` verbatim'), 'ax-code: blocked reason report missing');
   assert.ok(code.includes('/ax-resolve') && code.includes('Stop here'), 'ax-code: broken routing missing');
   assert.ok(code.includes('NEVER') && code.includes('**Depends-On:**') && code.includes('not DONE'), 'ax-code: Depends-On gate missing');
   assert.ok(code.includes('node <axis_root>/.axis/axis.mjs check-deps <selected plan path>'), 'ax-code: check-deps command missing');
   assert.ok(code.includes('Nonzero exit -> stop, report exact stderr output'), 'ax-code: check-deps nonzero gate missing');
-  assert.ok(code.includes('axis.mjs discover <work_dir>') && code.includes('candidate pool'), 'ax-code: discover pool missing');
+  assert.ok(code.includes('axis.mjs discover --json') && code.includes('Candidate pool'), 'ax-code: discover pool missing');
   assert.ok(code.includes('IN_PROGRESS_PLAN'), 'ax-code: IN_PROGRESS_PLAN classification missing');
   assert.ok(resolve.includes('- Depends-On repair: on a `DRAFT` or `READY` plan'), 'ax-resolve: Depends-On repair authority missing');
   assert.ok(resolve.includes("repair only the selected plan file, never set another plan's status"), 'ax-resolve: repair scope missing');

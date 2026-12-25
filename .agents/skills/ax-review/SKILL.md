@@ -21,17 +21,15 @@ description: Review repository changes against their execution plan and brief cr
 Perform a high-signal code review of current changes against the selected plan and project constraints.
 
 ## Artifact Identity
-- Resolve selected plan only when explicitly selected for this job and inside resolved `<work_dir>`.
-- Invalid explicit selection (missing/outside `<work_dir>`) -> stop, report; never candidate-listing fallback.
-- Else enumerate dated plans (`02-YYYY-MM-DD-<topic>[-<subtopic>]-plan.md`; offer only `**Status:** READY_FOR_REVIEW`) and eligible `READY_FOR_REVIEW` S briefs (dated, root only, no `**Plan:**`, `Size: S` / `S (approved exception)`, `## Implementation Steps`)
-  via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_FOR_REVIEW_PLAN`, `READY_FOR_REVIEW_S_BRIEF`) in the same pool.
-- Auto-select one candidate; multiple -> question tool, exact paths, `None—provide an exact path (Recommended)`; canceled -> stop, modify no files.
-- Zero reviewable candidates and nothing explicitly selected, but ≥1 plan -> list exact paths + `**Status:**`; route `READY`/`IN_PROGRESS` → `/ax-code`, `DRAFT` → `/ax-resolve`, `DONE` → `/ax-grill` for new job; stop.
-- Selecting non-reviewable plan -> same mapping, stop, except an explicitly selected READY plan, which enters inspection mode below.
-- Inspection mode (explicit READY plan only): audit diff and brief normally; no status change/DONE/archive/fix-loop.
-- Zero reviewable candidates and zero plan candidates -> dated briefs first; none -> `/ax-grill`; else `/ax-plan`.
-- Explicit READY_FOR_REVIEW S brief with Implementation Steps reviewable; explicit LOCKED S brief -> stop, route to `/ax-code`;
-  explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
+- Run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
+- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; record `eligible:false` -> report `reason` verbatim, never offer.
+- Review pool = records with kind `READY_FOR_REVIEW_PLAN` or `READY_FOR_REVIEW_S_BRIEF` with `eligible:true`; present exact paths, auto-select one, multiple -> question tool (`None—provide an exact path (Recommended)`); cancel -> stop, modify no files.
+- An explicit LOCKED S brief -> stop, route to `/ax-code` (record kind `LOCKED_S_BRIEF`).
+- For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
+- Explicitly selected READY plan (`READY_PLAN`) -> enters inspection mode below: Inspection mode: skip this handoff entirely; audit diff and brief normally, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` records stay the review pool.
+- Explicitly selected non-reviewable record -> route by its record kind/status to its owning skill and stop.
+- Zero reviewable records but other plan records exist -> list exact paths with kinds and route by status (`READY`/`IN_PROGRESS` -> `/ax-code`, `DRAFT` -> `/ax-resolve`, `DONE` → `/ax-grill`); stop.
+- Zero reviewable records and zero plan records -> if dated brief records exist direct to `/ax-plan`, else `/ax-grill`.
 - Linked brief read in full for step 4 AC audit (plan primary scope); never rename/delete artifacts.
 
 ## Hard Gates
