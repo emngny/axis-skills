@@ -26,7 +26,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 - Else enumerate dated candidates (`02-YYYY-MM-DD-<topic>-plan.md`, `02-YYYY-MM-DD-<topic>-<subtopic>-plan.md`).
 - Offer only if brief `PLANNED` + one filename-only `**Plan:**` link + plan `READY`; `IN_PROGRESS` resume-only; `READY_FOR_REVIEW`/`DONE` never.
 - Also enumerate eligible `LOCKED` S briefs (dated root file, no `archive/`, `Size: S`/`S (approved exception)`, `## Implementation Steps`, zero `Plan:` lines)
-  via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_PLAN`, `BLOCKED_READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, `MARKERLESS_IN_PROGRESS`) in the same candidate pool as READY plans.
+  via `node <axis_root>/.axis/axis.mjs discover <work_dir>` (`READY_PLAN`, `BLOCKED_READY_PLAN`, `STALE_READY_PLAN`, `LOCKED_S_BRIEF`, `MARKERLESS_IN_PROGRESS`, `IN_PROGRESS_PLAN` (resume-only)) in candidate pool.
 - `BLOCKED_READY_PLAN` (`prerequisites not DONE`) never enter the candidate pool or auto-select; print every BLOCKED_READY_PLAN line verbatim
 - Brief `LOCKED` or missing matching `**Plan:**` link -> stale; report, never offer.
 - Preserve resolved absolute paths.

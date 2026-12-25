@@ -715,6 +715,7 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
   assert.ok(code.includes('node <axis_root>/.axis/axis.mjs check-deps <selected plan path>'), 'ax-code: check-deps command missing');
   assert.ok(code.includes('Nonzero exit -> stop, report exact stderr output'), 'ax-code: check-deps nonzero gate missing');
   assert.ok(code.includes('axis.mjs discover <work_dir>') && code.includes('candidate pool'), 'ax-code: discover pool missing');
+  assert.ok(code.includes('IN_PROGRESS_PLAN'), 'ax-code: IN_PROGRESS_PLAN classification missing');
   assert.ok(resolve.includes('- Depends-On repair: on a `DRAFT` or `READY` plan'), 'ax-resolve: Depends-On repair authority missing');
   assert.ok(resolve.includes("repair only the selected plan file, never set another plan's status"), 'ax-resolve: repair scope missing');
 });

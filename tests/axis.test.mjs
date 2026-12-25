@@ -740,6 +740,7 @@ test('axis.mjs discover classifies active root artifacts and skips archive/DONE'
       `STALE_READY_PLAN: ${planStale}`,
       `STALE_READY_PLAN: ${planStaleStatus}`,
       `STALE_READY_PLAN: ${planStaleUnlisted}`,
+      `IN_PROGRESS_PLAN: ${planMarkedInProg}`,
       `MARKERLESS_IN_PROGRESS: ${planInProg}`,
     ]);
     assert.equal(axis(['discover']).status, 2);
@@ -833,7 +834,13 @@ test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside
     const r = axis(['discover', dir]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(lines(r), [`BLOCKED_READY_PLAN: ${pA} (broken Depends-On: missing dependency: ${pDep})`]);
-    assert.equal(axis(['next', dir]).stdout.trim(), 'Next: /ax-grill (no active work)');
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (blocked READY plans)\n${pA}`);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+  }, (dir, axis) => {
+    assert.equal(axis(['next', dir]).stdout.trim(), 'Next: /ax-code (blocked READY plans)\n02-2026-12-23-a-plan.md');
   });
   const pB = '02-2026-12-23-b-plan.md';
   const bB = '01-2026-12-23-b-brief.md';
@@ -999,6 +1006,13 @@ test('axis.mjs next routes by priority tier and README includes Workflow cheatsh
   });
   withAxisDir({
     '01-2026-12-23-lock-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
+  }, (dir, axis) => {
+    const r = axis(['next', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'Next: /ax-plan\n01-2026-12-23-lock-brief.md');
+  });
+  withAxisDir({
+    '01-2026-12-23-lock-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
     '01-2026-12-23-linked-brief.md': '# Brief\n**Status:** LOCKED\n**Plan:** 02-2026-12-23-other-plan.md\n**Size:** L\n',
     '02-2026-12-23-stale-plan.md': '# Plan\n**Status:** READY\n**Brief:** absent.md\n',
   }, (dir, axis) => {
@@ -1006,7 +1020,7 @@ test('axis.mjs next routes by priority tier and README includes Workflow cheatsh
     fs.writeFileSync(path.join(dir, 'archive', '02-2026-12-23-arch-plan.md'), '# Plan\n**Status:** READY_FOR_REVIEW\n');
     const r = axis(['next', dir]);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), 'Next: /ax-plan\n01-2026-12-23-lock-brief.md');
+    assert.equal(r.stdout.trim(), 'Next: /ax-code (blocked READY plans)\n02-2026-12-23-stale-plan.md');
     const disc = axis(['discover', dir]);
     assert.ok(!disc.stdout.includes('01-2026-12-23-lock-brief.md'), disc.stdout);
   });
@@ -1050,6 +1064,36 @@ test('axis.mjs next routes by priority tier and README includes Workflow cheatsh
   for (const cmd of ['/ax-grill', '/ax-plan', '/ax-resolve', '/ax-code', '/ax-review']) {
     assert.ok(wf.includes(cmd), `README: missing ${cmd} in cheatsheet`);
   }
+});
+test('axis.mjs next routes marked IN_PROGRESS and blocked/stale READY before draft', () => {
+  const briefA = '01-2026-12-23-a-brief.md';
+  const planA = '02-2026-12-23-a-plan.md';
+  const depPlan = '02-2026-12-23-dep-plan.md';
+  const wipPlan = '02-2026-12-23-wip-plan.md';
+  const stalePlan = '02-2026-12-23-stale-plan.md';
+  const briefAFile = `# Brief\n**Status:** PLANNED\n**Plan:** ${planA}\n`;
+  const readyAFile = `# Plan\n**Status:** READY\n**Brief:** ${briefA}\n`;
+  const markedWip = `# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n`;
+  const blockedFixture = {
+    [briefA]: briefAFile,
+    [planA]: `# Plan\n**Status:** READY\n**Brief:** ${briefA}\n**Depends-On:** ${depPlan}\n`,
+    [depPlan]: `# Plan\n**Status:** DRAFT\n`,
+  };
+  withAxisDir({ [wipPlan]: markedWip }, (dir, axis) => {
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (resume IN_PROGRESS)\n${wipPlan}`);
+  });
+  withAxisDir({ [briefA]: briefAFile, [planA]: readyAFile, [wipPlan]: markedWip }, (dir, axis) => {
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code\n${planA}`);
+  });
+  withAxisDir(blockedFixture, (dir, axis) => {
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (blocked READY plans)\n${planA}`);
+  });
+  withAxisDir({ [stalePlan]: `# Plan\n**Status:** READY\n**Brief:** absent.md\n` }, (dir, axis) => {
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (blocked READY plans)\n${stalePlan}`);
+  });
+  withAxisDir({ ...blockedFixture, [wipPlan]: markedWip }, (dir, axis) => {
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (resume IN_PROGRESS)\n${wipPlan}`);
+  });
 });
 test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {
   const briefName = '01-2026-12-19-demo-brief.md';

@@ -305,6 +305,8 @@ function discoverEntries(dir) {
     markerlessInProgress: [],
     readyForReview: [],
     readyToCode: [],
+    inProgress: [],
+    blockedReady: [],
     draftPlans: [],
     lockedBriefs: [],
   };
@@ -334,12 +336,15 @@ function discoverEntries(dir) {
         }
         if (!valid) {
           discoverLines.push(`STALE_READY_PLAN: ${name}`);
+          nextBuckets.blockedReady.push(name);
         } else {
           const dep = classifyDeps(dir, name, text);
           if (dep.kind === 'broken') {
             discoverLines.push(`BLOCKED_READY_PLAN: ${name} (broken Depends-On: ${dep.detail})`);
+            nextBuckets.blockedReady.push(name);
           } else if (dep.kind === 'blocked') {
             discoverLines.push(`BLOCKED_READY_PLAN: ${name} (prerequisites not DONE: ${dep.nonDone.join(', ')})`);
+            nextBuckets.blockedReady.push(name);
           } else {
             discoverLines.push(`READY_PLAN: ${name}`);
             nextBuckets.readyToCode.push(name);
@@ -351,6 +356,9 @@ function discoverEntries(dir) {
       } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
         discoverLines.push(`MARKERLESS_IN_PROGRESS: ${name}`);
         nextBuckets.markerlessInProgress.push(name);
+      } else if (status === 'IN_PROGRESS' && hasProvenanceMarker(text)) {
+        discoverLines.push(`IN_PROGRESS_PLAN: ${name}`);
+        nextBuckets.inProgress.push(name);
       } else if (status === 'DRAFT') {
         nextBuckets.draftPlans.push(name);
       }
@@ -526,6 +534,8 @@ if (cmd === 'status') {
     ['Next: /ax-code (recover markerless IN_PROGRESS)', nextBuckets.markerlessInProgress],
     ['Next: /ax-review', nextBuckets.readyForReview],
     ['Next: /ax-code', nextBuckets.readyToCode],
+    ['Next: /ax-code (resume IN_PROGRESS)', nextBuckets.inProgress],
+    ['Next: /ax-code (blocked READY plans)', nextBuckets.blockedReady],
     ['Next: /ax-resolve', nextBuckets.draftPlans],
     ['Next: /ax-plan', nextBuckets.lockedBriefs],
   ];
