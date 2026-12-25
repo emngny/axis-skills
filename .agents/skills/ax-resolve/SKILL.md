@@ -10,13 +10,13 @@ description: Audit a draft plan, resolve gaps, and mark it READY. Use when user 
 - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.
 
 ### Mini-Locate
-- Collect `.axis/context.md` matches: cwd, ancestors to root, child repos; dedupe; zero -> load `ax-init`
+- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- Read context.md+GLOSSARY.md; ADRs `## ADR Index`: matches (uncertain -> read), rebuild stale/missing, all if malformed
-- In memory only here; only ax-init creates; ax-grill/ax-code append; never rewrite
-- **Brief:**/**Plan:** links are filenames only in `<work_dir>` root
+- Read context+GLOSSARY; `## ADR Index`: match (uncertain:read), rebuild stale/missing, malformed->all
+- In memory only here; only ax-init creates; grill/code append; no rewrite
+- Brief/Plan links are filenames only in `<work_dir>` root
 - `Work Dir:` preserve
 
 ## Objective
@@ -94,15 +94,15 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** (or inline record) may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
      - Inline audits also require the adversarial section above; absent or short -> RESOLVE INCOMPLETE, keep DRAFT.
    - Then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY`.
-   - Script missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+   - Script missing -> load `ax-init` per ../ax-init/shared.md §Skill loading to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
-   - `auto-continue=on` -> load `ax-code` via the `skill` tool in this chat without asking (`Preference applied: auto-continue=on`).
+   - `auto-continue=on` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (4->5); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - If the plan `**Size:** M`, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Continue with ax-code in this chat (Recommended)`, `Start fresh chat & run ax-code`, `Audit again`, `Stop here`).
    - Otherwise, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Start a fresh chat for `ax-code`?"* (Options: `Start fresh chat & run ax-code (Recommended)`, `Continue with ax-code in this chat`, `Audit again`, `Stop here`).
-   - On `Continue with ax-code in this chat`, load skill `ax-code` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
+   - On `Continue with ax-code in this chat`, load `ax-code` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, print the handoff block (bare `/ax-code` on its own line, then `<selected_plan_path>` on the next line), then end.
-   - Hosts without slash commands: print instead "open a new chat, load skill ax-code via the skill tool, then give `<selected_plan_path>`" (explicit selection).
+   - Hosts without slash commands: steps (1)-(3) run in-chat; step (4) prints "open a new chat, load skill ax-code via the chain in ../ax-init/shared.md §Skill loading, then give `<selected_plan_path>`" (explicit selection).
    - On `Audit again`, return to step 2 inline (no new subagent; devil's-advocate record mandatory); on `Stop here`, end.
    - Use actual resolved `<work_dir>` path.

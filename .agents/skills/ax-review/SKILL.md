@@ -10,13 +10,13 @@ description: Review repository changes against their execution plan and brief cr
 - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.
 
 ### Mini-Locate
-- Collect `.axis/context.md` matches: cwd, ancestors to root, child repos; dedupe; zero -> load `ax-init`
+- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- Read context.md+GLOSSARY.md; ADRs `## ADR Index`: matches (uncertain -> read), rebuild stale/missing, all if malformed
-- In memory only here; only ax-init creates; ax-grill/ax-code append; never rewrite
-- **Brief:**/**Plan:** links are filenames only in `<work_dir>` root
+- Read context+GLOSSARY; `## ADR Index`: match (uncertain:read), rebuild stale/missing, malformed->all
+- In memory only here; only ax-init creates; grill/code append; no rewrite
+- Brief/Plan links are filenames only in `<work_dir>` root
 - `Work Dir:` preserve
 
 ## Objective
@@ -52,7 +52,7 @@ Review current changes against the selected plan and project constraints.
   Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
 - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
   update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
-- `axis.mjs` missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+- `axis.mjs` missing -> load `ax-init` per ../ax-init/shared.md §Skill loading to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
@@ -117,7 +117,7 @@ Review current changes against the selected plan and project constraints.
      - N<3: ask "Fix verification failed. Next step?" — `Fix again (Recommended)`, `Return plan to DRAFT and run ax-resolve` (plan), `Stop here`.
      - N=3: ask `Fix loop exhausted after 3 attempts.` — `Stop here (Recommended)`, `Try one more fix` (reset 0/3, continue), `Return plan to DRAFT and run ax-resolve` (plan).
      - Fix again / Try one more -> continue same session, pre-loop status retained (S: IN_PROGRESS).
-   - Return plan to DRAFT: `set-status <reviewed plan path> IN_PROGRESS`, `set-status <reviewed plan path> DRAFT --clear-marker`, load `ax-resolve`; code stays.
+   - Return plan to DRAFT: `set-status <reviewed plan path> IN_PROGRESS`, `set-status <reviewed plan path> DRAFT --clear-marker`, load `ax-resolve` per ../ax-init/shared.md §Skill loading; code stays.
    - Stop here -> end turn (plan/S brief IN_PROGRESS).
    | Choice | Gate | Action / Guard |
    | :--- | :--- | :--- |

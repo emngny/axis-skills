@@ -10,13 +10,13 @@ description: Implement a READY plan or confirmed S brief with tests and verifica
 - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.
 
 ### Mini-Locate
-- Collect `.axis/context.md` matches: cwd, ancestors to root, child repos; dedupe; zero -> load `ax-init`
+- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- Read context.md+GLOSSARY.md; ADRs `## ADR Index`: matches (uncertain -> read), rebuild stale/missing, all if malformed
-- In memory only here; only ax-init creates; ax-grill/ax-code append; never rewrite
-- **Brief:**/**Plan:** links are filenames only in `<work_dir>` root
+- Read context+GLOSSARY; `## ADR Index`: match (uncertain:read), rebuild stale/missing, malformed->all
+- In memory only here; only ax-init creates; grill/code append; no rewrite
+- Brief/Plan links are filenames only in `<work_dir>` root
 - `Work Dir:` preserve
 
 ## Objective
@@ -72,7 +72,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
   Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
 - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
   update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
-- `axis.mjs` missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+- `axis.mjs` missing -> load `ax-init` per ../ax-init/shared.md §Skill loading to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Workflow
 1. **Gate Check:** Apply `Locate AXIS` + `Artifact Identity`. Read exact linked brief, selected plan paths, `<axis_root>/.axis/context.md`.
@@ -93,7 +93,8 @@ Implement the selected plan exactly as specified, including unit tests (unless w
      - Exact context test commands already passed in this chat, no edits since -> reuse that result as `Baseline:`.
      - Post-pass fix-loop failure/stop from READY_FOR_REVIEW -> IN_PROGRESS; re-enter via recovery prompt.
    - S criteria exceeded mid-flight (no `(approved exception)`) -> ask full-flow vs abort; both run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED` first.
-     - Full-flow -> rewrite Size (drop marker; **Size:** M (<=5 files and <=8 steps), else **Size:** L; keep **Status:** LOCKED), add `**Partial code:** <comma-separated relative paths written so far>` under `**Fix attempts:**` (or `**Size:**`), then load `/ax-plan`.
+     - Full-flow -> rewrite Size (drop marker; **Size:** M (<=5 files and <=8 steps), else **Size:** L; keep **Status:** LOCKED), add `**Partial code:** <comma-separated relative paths written so far>` under `**Fix attempts:**` (or `**Size:**`),
+       then load `ax-plan` per ../ax-init/shared.md §Skill loading.
      - Abort -> ask `Keep written code (Recommended)`, `Revert written code`; Keep -> end; Revert -> undo `**Partial code:**` session edits (tracked: `git checkout -- <path>`; created: remove file), end.
    - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
@@ -111,17 +112,17 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - `S` brief options: `Stop here (Recommended)`, `Continue despite contradiction`.
    - `Return plan to DRAFT and run ax-resolve`:
      - Record `- Deviation: <contradiction + touched files>` in plan Verification.
-     - Run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then load skill `ax-resolve` via the `skill` tool.
+     - Run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then load `ax-resolve` per ../ax-init/shared.md §Skill loading.
      - Written code stays in tree (no revert); re-READY resume maps existing code to Atomic Steps.
    - `Continue despite contradiction` -> plan records `- Deviation: <contradiction + touched files>` in Verification; `S` reports the deviation in chat only (brief body unchanged); continue.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
-   - `auto-continue=on` -> load `ax-review` via `skill` tool unasked (`Preference applied: auto-continue=on`).
+   - `auto-continue=on` -> load `ax-review` per ../ax-init/shared.md §Skill loading unasked (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not Recommended) if cap allows (4->5), else always-wording saves `auto-continue=on`.
    - For an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
    - For a plan: native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
-   - Continue -> load `ax-review` via `skill` tool same chat; never ask to re-run command.
+   - Continue -> load `ax-review` per ../ax-init/shared.md §Skill loading same chat; never ask to re-run command.
    - Start fresh chat -> print handoff block (bare `/ax-review`, then selected reviewed plan path next line; for S work selected brief path), end.
-   - Hosts without slash commands: print instead "open a new chat, load skill ax-review via the skill tool, then give the printed path" (explicit selection).
+   - Hosts without slash commands: steps (1)-(3) run in-chat; step (4) prints "open a new chat, load skill ax-review via the chain in ../ax-init/shared.md §Skill loading, then give the printed path" (explicit selection).
    - Fix something first -> S: `node <axis_root>/.axis/axis.mjs set-status <selected brief path> IN_PROGRESS` before fix edit (no review candidacy until re-pass);
      for plan work `set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
      Round start -> reset to 0/3 (plan: `- Fix attempts: 0/3`; S: header + chat); 3-attempt cap per round.

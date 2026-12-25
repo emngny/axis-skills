@@ -10,13 +10,13 @@ description: Clarify task requirements and produce a brief. Use when user asks t
 - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.
 
 ### Mini-Locate
-- Collect `.axis/context.md` matches: cwd, ancestors to root, child repos; dedupe; zero -> load `ax-init`
+- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- Read context.md+GLOSSARY.md; ADRs `## ADR Index`: matches (uncertain -> read), rebuild stale/missing, all if malformed
-- In memory only here; only ax-init creates; ax-grill/ax-code append; never rewrite
-- **Brief:**/**Plan:** links are filenames only in `<work_dir>` root
+- Read context+GLOSSARY; `## ADR Index`: match (uncertain:read), rebuild stale/missing, malformed->all
+- In memory only here; only ax-init creates; grill/code append; no rewrite
+- Brief/Plan links are filenames only in `<work_dir>` root
 - `Work Dir:` preserve
 
 ## Objective
@@ -110,11 +110,11 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Demotion set-status runs the local `.axis/axis.mjs` as-is without a sync compare (ADR 0016 exception for this one demotion command); sync ritual stays in ax-plan/ax-resolve/ax-code/ax-review.
    - A brief is LOCKED until `/ax-plan` writes its plan.
    - Record `**Size:** S (approved exception)` when the user approved an S exception at triage, `**Size:** S` for confirmed S without an exception, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
-   - `auto-continue=on` -> load `ax-code` (confirmed S) or `ax-plan` without asking (`Preference applied: auto-continue=on`).
+   - `auto-continue=on` -> load `ax-code` (confirmed S) or `ax-plan` without asking per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
-   - On the continue option, load skill `ax-plan` via the `skill` tool and continue in this same chat; never ask the user to re-run a command.
+   - On the continue option, load `ax-plan` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Revise brief`, return to step 3 carrying `<selected_brief_path>`; on `Stop here`, end.
    - Confirmed S -> step 6 options `Continue with ax-code in this chat (Recommended)`, `Revise brief`, `Stop here` instead of ax-plan options.
    - Use actual resolved `<work_dir>` path in the handoff.

@@ -2,7 +2,7 @@
 - Collect `.axis/context.md` matches: current folder, every ancestor to filesystem root, immediate child Git repos (`.git` file/dir); deduplicate.
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
 - `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.
-  Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via the `skill` tool and initialize.
+  Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via §Skill loading and initialize.
 - Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md` and `<axis_root>/.axis/GLOSSARY.md`.
 - ADRs: use `## ADR Index` in `context.md` (1 line/ADR: path — title [keywords]); read matching ADRs in full (when relevance is uncertain, read it).
@@ -25,3 +25,6 @@
 - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, skipped step, half-specified contract, fake-green test, missed change source.
 - Adversarial section missing/short -> incomplete (skill reports its status label: ax-resolve `RESOLVE INCOMPLETE, keep DRAFT`; ax-review `REVIEW INCOMPLETE`).
 
+## Skill loading
+- Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/`, and adopt it as the active skill; (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.
+- Announce when step (2), (3) or (4) is used: `Skill loading fallback: <name> via <step>`.

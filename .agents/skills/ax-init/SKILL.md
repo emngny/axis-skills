@@ -139,16 +139,16 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - Denied/unanswered follows bundle denial rule (no AGENTS write, stop before step 10).
    - If malformed-marker repair approved in step 3, shown diff covers only remaining block write.
 10. **Report & Handoff:** Print 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with path.
-   - Determine calling skill from chat: skill auto-loaded ax-init, if any (direct /ax-init: none; unidentifiable: unknown).
-   - `auto-continue=on` -> known caller loads `<caller>`, direct loads `ax-grill`, unasked (`Preference applied: auto-continue=on`); unknown asks which skill.
+   - Determine calling skill: skill auto-loaded ax-init, if any (direct: none; unidentifiable: unknown).
+   - `auto-continue=on` -> load `<caller>` (known) or `ax-grill` (direct) via §Skill loading, unasked (`Preference applied: auto-continue=on`); unknown asks which skill.
    - At `ask`, known/direct gain `and remember auto-continue` if cap allows (saves `auto-continue=on`).
    - Known caller: ask *"AXIS is initialized. Continue with `<caller>` in this chat?"* (Options: `Continue with <caller> in this chat (Recommended)`,
      `Continue with ax-grill in this chat`, `Stop here`; if `<caller>` is ax-grill omit duplicate option).
-   - Continue with `<caller>` (or `ax-grill` when chosen) -> load via `skill` tool same chat; it re-runs Locate/selection from top; never ask user to re-run.
+   - Continue with `<caller>` (or `ax-grill` when chosen) -> load `<caller>`/`ax-grill` via §Skill loading; it re-runs Locate/selection from top; never ask user to re-run.
    - Direct invocation: ask with `ax-grill` caller (Options: `Continue with ax-grill in this chat (Recommended)`, `Stop here`).
    - Unknown caller: ask *"AXIS is initialized. Which skill should continue?"* (Options: `Continue with ax-grill in this chat (Recommended)`, `Continue with ax-plan in this chat`,
-     `Continue with ax-resolve in this chat`, `Continue with ax-code in this chat`, `Continue with ax-review in this chat`, `Stop here`); load chosen same chat.
-   - Reload loop: reloaded caller auto-loads ax-init again for same missing target -> stop, report exact missing path/root mismatch.
+     `Continue with ax-resolve in this chat`, `Continue with ax-code in this chat`, `Continue with ax-review in this chat`, `Stop here`); load chosen via §Skill loading.
+   - Reload loop: caller auto-loads ax-init for same missing target -> stop, report exact missing path/root mismatch.
    - On `Stop here`, end.
 
 ## Templates

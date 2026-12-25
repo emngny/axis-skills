@@ -10,13 +10,13 @@ description: Turn an approved brief into a self-contained execution plan, splitt
 - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.
 
 ### Mini-Locate
-- Collect `.axis/context.md` matches: cwd, ancestors to root, child repos; dedupe; zero -> load `ax-init`
+- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- Read context.md+GLOSSARY.md; ADRs `## ADR Index`: matches (uncertain -> read), rebuild stale/missing, all if malformed
-- In memory only here; only ax-init creates; ax-grill/ax-code append; never rewrite
-- **Brief:**/**Plan:** links are filenames only in `<work_dir>` root
+- Read context+GLOSSARY; `## ADR Index`: match (uncertain:read), rebuild stale/missing, malformed->all
+- In memory only here; only ax-init creates; grill/code append; no rewrite
+- Brief/Plan links are filenames only in `<work_dir>` root
 - `Work Dir:` preserve
 
 ## Objective
@@ -109,17 +109,17 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
      - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
        update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
      - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under the `**Size:**` line (existing `**Plan:**` lines stay put; new lines go alongside them).
-   - Script missing -> load `ax-init` via the `skill` tool to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+   - Script missing -> load `ax-init` per ../ax-init/shared.md §Skill loading to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - Write the plan file before editing the brief only in branch (a).
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.
 5. **Handoff:**
-   - If the plan `**Size:** M`, load `ax-resolve` via `skill` tool same chat without asking; never print handoff question for M work.
-   - `auto-continue=on` -> load `ax-resolve` unasked (`Preference applied: auto-continue=on`).
+   - If the plan `**Size:** M`, load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat without asking; never print handoff question for M work.
+   - `auto-continue=on` -> load `ax-resolve` unasked per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not Recommended) if host cap allows (3->4), else always-wording (`Preference saved: <key>=<value>`).
    - Otherwise, native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"* (Options: `Continue with ax-resolve in this chat (Recommended)`, `Revise plan`, `Stop here`).
    - Multiple sub-plans created (accepted split) -> list every created sub-plan path in `Depends-On` order, then ask with `<first_sub_plan_path>` (no unmet `**Depends-On:**` prerequisite) as target.
-   - Continue -> load `ax-resolve` via `skill` tool same chat; never ask user to re-run a command.
+   - Continue -> load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat; never ask user to re-run a command.
    - `Revise plan` -> return to drafting.
    - `Stop here` -> end.
 

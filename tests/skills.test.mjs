@@ -307,6 +307,35 @@ test('shared Locate block and mini-Locate stay consistent across skills', () => 
     assert.ok(mini.includes(phrase), `mini-Locate: missing shared rule "${phrase}"`);
   }
 });
+test('Skill loading chain canonical contract lives in shared.md', () => {
+  const shared = sharedText();
+  for (const phrase of ['## Skill loading', 'host equivalent', 'read installed', 'handoff block', 'Skill loading fallback: <name> via <step>', '.agents/skills/', '~/.agents/skills/']) {
+    assert.ok(shared.includes(phrase), `shared Skill loading: missing "${phrase}"`);
+  }
+});
+test('host-adaptive loading pointers replace skill-tool mandates in skills', () => {
+  for (const name of EXPECTED_SKILLS) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(!/via (the )?`?skill`? tool/.test(content), `${name}: unconditional skill tool mandate remains`);
+    for (const line of content.split(/\r?\n/)) {
+      for (const match of line.matchAll(/load (skill )?`?\/?ax-[a-z]+`?/g)) {
+        assert.ok(line.includes('§Skill loading'), `${name}: unconditional load mandate remains: ${match[0]}`);
+      }
+    }
+    assert.ok(content.includes('§Skill loading'), `${name}: Skill loading pointer missing`);
+  }
+  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  assert.ok(code.includes('then load `ax-plan` per ../ax-init/shared.md §Skill loading'), 'ax-code: full-flow ax-plan load pointer missing');
+  for (const name of ['ax-resolve', 'ax-code']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const slashless = content.split(/\r?\n/).find((line) => line.includes('Hosts without slash commands'));
+    assert.ok(slashless && slashless.includes('§Skill loading'), `${name}: slashless handoff missing Skill loading chain pointer`);
+  }
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading'), `${name}: mini-Locate zero line missing Skill loading pointer`);
+  }
+});
 test('shared Locate file carries the full Locate AXIS block moved from skills', () => {
   const shared = sharedLocateSection().join('\n');
   for (const phrase of [
@@ -317,7 +346,7 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
     'every ancestor to filesystem root',
     'nearest-to-current-folder',
     'Zero matches',
-    'load `ax-init` via the `skill` tool and initialize',
+    'load `ax-init` via §Skill loading and initialize',
     'append to it',
   ]) {
     assert.ok(shared.includes(phrase), `shared Locate: missing "${phrase}"`);
@@ -891,10 +920,10 @@ test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
 });
 test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init syncs ADR README', () => {
   const locate = sharedLocateSection().join('\n');
-  assert.ok(locate.includes('load `ax-init` via the `skill` tool and initialize'), 'shared Locate: missing auto ax-init rule');
+  assert.ok(locate.includes('load `ax-init` via §Skill loading and initialize'), 'shared Locate: missing auto ax-init rule');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('load `ax-init` via the `skill` tool to create it'), `${name}: missing auto ax-init on missing axis.mjs`);
+    assert.ok(content.includes('load `ax-init` per ../ax-init/shared.md §Skill loading to create it'), `${name}: missing auto ax-init on missing axis.mjs`);
     assert.ok(content.includes('Exit nonzero -> stop, report exact path/command/exit'), `${name}: missing nonzero exit stop`);
   }
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
@@ -938,7 +967,7 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.includes('Return plan to DRAFT and run ax-resolve'), 'ax-code: missing DRAFT return option');
   assert.ok(code.includes('set-status <selected plan path> DRAFT --clear-marker'), 'ax-code: missing DRAFT --clear-marker command');
-  assert.ok(code.includes('load skill `ax-resolve` via the `skill` tool'), 'ax-code: missing ax-resolve skill load');
+  assert.ok(code.includes('load `ax-resolve` per ../ax-init/shared.md §Skill loading'), 'ax-code: missing ax-resolve skill load');
   assert.ok(code.includes('Stop here (Recommended)') && code.includes('Try one more fix'), 'ax-code: missing S brief exclusion');
   const draftPlan = '02-2026-01-01-target-plan.md';
   const draftClear = runAxis(['set-status', draftPlan, 'DRAFT', '--clear-marker'], {
