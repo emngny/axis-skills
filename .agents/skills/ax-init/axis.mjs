@@ -13,7 +13,7 @@ function fail(message, code) {
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
 function preambleEnd(text) { const m = /^## /m.exec(text); return m ? m.index : text.length; }
 function hasProvenanceMarker(text) { const lines = text.slice(0, preambleEnd(text)).split(/\r\n|[\r\n\u2028\u2029]/); const i = lines.findIndex((l) => /^\*\*Status:\*\*[ \t]+\S+/.test(l)); return i >= 0 && i + 1 < lines.length && /^\*\*Implementation started from:\*\* READY[ \t]*$/.test(lines[i + 1]); }
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next <work_dir>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir>';
 const dedupeKey = (p) => {
   const r = path.resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
@@ -301,6 +301,7 @@ function discoverEntries(dir) {
     try { return fs.statSync(path.join(dir, n)).isFile(); } catch { return false; }
   }).sort();
   const discoverLines = [];
+  const decisionRecords = [];
   const nextBuckets = {
     markerlessInProgress: [],
     readyForReview: [],
@@ -337,30 +338,38 @@ function discoverEntries(dir) {
         if (!valid) {
           discoverLines.push(`STALE_READY_PLAN: ${name}`);
           nextBuckets.blockedReady.push(name);
+          decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: null });
         } else {
           const dep = classifyDeps(dir, name, text);
           if (dep.kind === 'broken') {
             discoverLines.push(`BLOCKED_READY_PLAN: ${name} (broken Depends-On: ${dep.detail})`);
             nextBuckets.blockedReady.push(name);
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-code ${name}` });
           } else if (dep.kind === 'blocked') {
             discoverLines.push(`BLOCKED_READY_PLAN: ${name} (prerequisites not DONE: ${dep.nonDone.join(', ')})`);
             nextBuckets.blockedReady.push(name);
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${name}` });
           } else {
             discoverLines.push(`READY_PLAN: ${name}`);
             nextBuckets.readyToCode.push(name);
+            decisionRecords.push({ name, kind: 'READY_PLAN', eligible: true, reason: 'READY plan, Depends-On prerequisites DONE', next: `/ax-code ${name}` });
           }
         }
       } else if (status === 'READY_FOR_REVIEW') {
         discoverLines.push(`READY_FOR_REVIEW_PLAN: ${name}`);
         nextBuckets.readyForReview.push(name);
+        decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_PLAN', eligible: true, reason: 'READY_FOR_REVIEW plan awaiting ax-review', next: `/ax-review ${name}` });
       } else if (status === 'IN_PROGRESS' && !hasProvenanceMarker(text)) {
         discoverLines.push(`MARKERLESS_IN_PROGRESS: ${name}`);
         nextBuckets.markerlessInProgress.push(name);
+        decisionRecords.push({ name, kind: 'MARKERLESS_IN_PROGRESS', eligible: false, reason: 'IN_PROGRESS without READY provenance marker', next: `/ax-code ${name}` });
       } else if (status === 'IN_PROGRESS' && hasProvenanceMarker(text)) {
         discoverLines.push(`IN_PROGRESS_PLAN: ${name}`);
         nextBuckets.inProgress.push(name);
+        decisionRecords.push({ name, kind: 'IN_PROGRESS_PLAN', eligible: true, reason: 'resume READY provenance marker present', next: `/ax-code ${name}` });
       } else if (status === 'DRAFT') {
         nextBuckets.draftPlans.push(name);
+        decisionRecords.push({ name, kind: 'DRAFT_PLAN', eligible: true, reason: 'DRAFT plan', next: `/ax-resolve ${name}` });
       }
     } else if (DATED_BRIEF_RE.test(name)) {
       const hasPlans = /^\*\*Plan:\*\*[ \t]+\S+/m.test(preamble);
@@ -368,16 +377,19 @@ function discoverEntries(dir) {
         if (status === 'LOCKED') {
           discoverLines.push(`LOCKED_S_BRIEF: ${name}`);
           nextBuckets.readyToCode.push(name);
+          decisionRecords.push({ name, kind: 'LOCKED_S_BRIEF', eligible: true, reason: 'LOCKED S brief with Implementation Steps', next: `/ax-code ${name}` });
         } else if (status === 'READY_FOR_REVIEW') {
           discoverLines.push(`READY_FOR_REVIEW_S_BRIEF: ${name}`);
           nextBuckets.readyForReview.push(name);
+          decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF', eligible: true, reason: 'READY_FOR_REVIEW S brief awaiting ax-review', next: `/ax-review ${name}` });
         }
       } else if (!hasPlans && status === 'LOCKED') {
         nextBuckets.lockedBriefs.push(name);
+        decisionRecords.push({ name, kind: 'LOCKED_BRIEF', eligible: true, reason: 'LOCKED brief without Plan lines', next: `/ax-plan ${name}` });
       }
     }
   }
-  return { discoverLines, nextBuckets };
+  return { discoverLines, nextBuckets, decisionRecords };
 }
 
 if (cmd === 'status') {
@@ -524,25 +536,39 @@ if (cmd === 'status') {
     }
   }
 } else if (cmd === 'discover') {
-  if (args.length !== 1) fail(USAGE, 2);
-  const { discoverLines } = discoverEntries(args[0]);
-  console.log(discoverLines.length ? discoverLines.join('\n') : 'NONE');
+  if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
+  const json = args[0] === '--json';
+  const dir = json ? args[1] : args[0];
+  const { discoverLines, decisionRecords } = discoverEntries(dir);
+  if (json) console.log(JSON.stringify(decisionRecords));
+  else console.log(discoverLines.length ? discoverLines.join('\n') : 'NONE');
 } else if (cmd === 'next') {
-  if (args.length !== 1) fail(USAGE, 2);
-  const { nextBuckets } = discoverEntries(args[0]);
+  if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
+  const json = args[0] === '--json';
+  const dir = json ? args[1] : args[0];
+  const { nextBuckets, decisionRecords } = discoverEntries(dir);
   const tiers = [
-    ['Next: /ax-code (recover markerless IN_PROGRESS)', nextBuckets.markerlessInProgress],
-    ['Next: /ax-review', nextBuckets.readyForReview],
-    ['Next: /ax-code', nextBuckets.readyToCode],
-    ['Next: /ax-code (resume IN_PROGRESS)', nextBuckets.inProgress],
-    ['Next: /ax-code (blocked READY plans)', nextBuckets.blockedReady],
-    ['Next: /ax-resolve', nextBuckets.draftPlans],
-    ['Next: /ax-plan', nextBuckets.lockedBriefs],
+    ['/ax-code (recover markerless IN_PROGRESS)', nextBuckets.markerlessInProgress],
+    ['/ax-review', nextBuckets.readyForReview],
+    ['/ax-code', nextBuckets.readyToCode],
+    ['/ax-code (resume IN_PROGRESS)', nextBuckets.inProgress],
+    ['/ax-code (blocked READY plans)', nextBuckets.blockedReady],
+    ['/ax-resolve', nextBuckets.draftPlans],
+    ['/ax-plan', nextBuckets.lockedBriefs],
   ];
   const hit = tiers.find(([, items]) => items.length > 0);
   if (hit) {
-    console.log(hit[0]);
-    for (const name of hit[1]) console.log(name);
+    if (json) {
+      const hitName = hit[1][0];
+      const record = decisionRecords.find((r) => r.name === hitName);
+      if (!record) fail(`axis: decision record missing: ${hitName}`, 1);
+      console.log(JSON.stringify({ ...record, tier: hit[0] }));
+    } else {
+      console.log(`Next: ${hit[0]}`);
+      for (const name of hit[1]) console.log(name);
+    }
+  } else if (json) {
+    console.log(JSON.stringify({ name: null, kind: 'NONE', eligible: false, reason: 'no active work', next: '/ax-grill', tier: '/ax-grill (no active work)' }));
   } else {
     console.log('Next: /ax-grill (no active work)');
   }

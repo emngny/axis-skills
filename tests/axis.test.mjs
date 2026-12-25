@@ -753,6 +753,125 @@ test('axis.mjs discover classifies active root artifacts and skips archive/DONE'
     assert.equal(r.stdout.trim(), 'NONE');
   });
 });
+test('axis.mjs discover --json emits decision records', () => {
+  const briefPlanned = '01-2026-12-23-a-brief.md';
+  const briefLockedOther = '01-2026-12-23-locked-other-brief.md';
+  const briefUnlisted = '01-2026-12-23-unlisted-brief.md';
+  const planReady = '02-2026-12-23-a-plan.md';
+  const planStale = '02-2026-12-23-stale-plan.md';
+  const planStaleStatus = '02-2026-12-23-stale-status-plan.md';
+  const planStaleUnlisted = '02-2026-12-23-stale-unlisted-plan.md';
+  const planStaleNonPlain = '02-2026-12-23-stale-nonplain-plan.md';
+  const planReview = '02-2026-12-23-rev-plan.md';
+  const planInProg = '02-2026-12-23-wip-plan.md';
+  const planMarkedInProg = '02-2026-12-23-wip-marked-plan.md';
+  const planDone = '02-2026-12-23-done-plan.md';
+  const sLocked = '01-2026-12-23-s1-brief.md';
+  const sExc = '01-2026-12-23-s2-brief.md';
+  const sReview = '01-2026-12-23-s3-brief.md';
+  const sWithPlan = '01-2026-12-23-s4-brief.md';
+  const sNoSteps = '01-2026-12-23-s5-brief.md';
+  const mainBrief = '01-2026-01-01-main-brief.md';
+  const plainBrief = '01-2026-01-02-plain-brief.md';
+  const bReady = '02-2026-01-01-b-ready-plan.md';
+  const hDraft = '02-2026-01-01-h-draft-plan.md';
+  const cBlocked = '02-2026-01-01-c-blocked-plan.md';
+  const dStale = '02-2026-01-01-d-stale-plan.md';
+  const rec = (name, kind, eligible, reason, next) => ({ name, kind, eligible, reason, next });
+  const expected = [
+    rec(plainBrief, 'LOCKED_BRIEF', true, 'LOCKED brief without Plan lines', `/ax-plan ${plainBrief}`),
+    rec(briefLockedOther, 'LOCKED_BRIEF', true, 'LOCKED brief without Plan lines', `/ax-plan ${briefLockedOther}`),
+    rec(sLocked, 'LOCKED_S_BRIEF', true, 'LOCKED S brief with Implementation Steps', `/ax-code ${sLocked}`),
+    rec(sExc, 'LOCKED_S_BRIEF', true, 'LOCKED S brief with Implementation Steps', `/ax-code ${sExc}`),
+    rec(sReview, 'READY_FOR_REVIEW_S_BRIEF', true, 'READY_FOR_REVIEW S brief awaiting ax-review', `/ax-review ${sReview}`),
+    rec(sNoSteps, 'LOCKED_BRIEF', true, 'LOCKED brief without Plan lines', `/ax-plan ${sNoSteps}`),
+    rec(bReady, 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', `/ax-code ${bReady}`),
+    rec(cBlocked, 'BLOCKED_READY_PLAN', false, `prerequisites not DONE: ${hDraft} (DRAFT)`, `/ax-code ${cBlocked}`),
+    rec(dStale, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', null),
+    rec(hDraft, 'DRAFT_PLAN', true, 'DRAFT plan', `/ax-resolve ${hDraft}`),
+    rec(planReady, 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', `/ax-code ${planReady}`),
+    rec(planReview, 'READY_FOR_REVIEW_PLAN', true, 'READY_FOR_REVIEW plan awaiting ax-review', `/ax-review ${planReview}`),
+    rec(planStaleNonPlain, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', null),
+    rec(planStale, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', null),
+    rec(planStaleStatus, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', null),
+    rec(planStaleUnlisted, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', null),
+    rec(planMarkedInProg, 'IN_PROGRESS_PLAN', true, 'resume READY provenance marker present', `/ax-code ${planMarkedInProg}`),
+    rec(planInProg, 'MARKERLESS_IN_PROGRESS', false, 'IN_PROGRESS without READY provenance marker', `/ax-code ${planInProg}`),
+  ];
+  const mixed = {
+    [briefPlanned]: `# Brief\n**Status:** PLANNED\n**Plan:** ${planReady}\n`,
+    [briefLockedOther]: `# Brief\n**Status:** LOCKED\n**Size:** L\n`,
+    [briefUnlisted]: `# Brief\n**Status:** PLANNED\n**Plan:** other-plan.md\n`,
+    [planReady]: `# Plan\n**Status:** READY\n**Brief:** ${briefPlanned}\n`,
+    [planStale]: `# Plan\n**Status:** READY\n**Brief:** missing-brief.md\n`,
+    [planStaleStatus]: `# Plan\n**Status:** READY\n**Brief:** ${briefLockedOther}\n`,
+    [planStaleUnlisted]: `# Plan\n**Status:** READY\n**Brief:** ${briefUnlisted}\n`,
+    [planStaleNonPlain]: `# Plan\n**Status:** READY\n**Brief:** ../escape.md\n`,
+    [planReview]: `# Plan\n**Status:** READY_FOR_REVIEW\n`,
+    [planInProg]: `# Plan\n**Status:** IN_PROGRESS\n`,
+    [planMarkedInProg]: `# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n`,
+    [planDone]: `# Plan\n**Status:** DONE\n`,
+    [sLocked]: `# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n`,
+    [sExc]: `# Brief\n**Status:** LOCKED\n**Size:** S (approved exception)\n## Implementation Steps\n- x\n`,
+    [sReview]: `# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n`,
+    [sWithPlan]: `# Brief\n**Status:** LOCKED\n**Size:** S\n**Plan:** ${planReady}\n## Implementation Steps\n- x\n`,
+    [sNoSteps]: `# Brief\n**Status:** LOCKED\n**Size:** S\n`,
+    [mainBrief]: `# Brief\n**Status:** PLANNED\n**Plan:** ${bReady}\n**Plan:** ${cBlocked}\n**Plan:** ${hDraft}\n`,
+    [plainBrief]: `# Brief\n**Status:** LOCKED\n`,
+    [bReady]: `# Plan\n**Status:** READY\n**Brief:** ${mainBrief}\n`,
+    [hDraft]: `# Plan\n**Status:** DRAFT\n**Brief:** ${mainBrief}\n`,
+    [cBlocked]: `# Plan\n**Status:** READY\n**Brief:** ${mainBrief}\n**Depends-On:** ${hDraft}\n`,
+    [dStale]: `# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-missing-brief.md\n`,
+  };
+  withAxisDir(mixed, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), JSON.stringify(expected));
+    assert.deepEqual(JSON.parse(r.stdout), expected);
+    const legacy = axis(['discover', dir]);
+    assert.equal(legacy.status, 0, legacy.stderr);
+    assert.equal(legacy.stdout.trim(), [
+      `LOCKED_S_BRIEF: ${sLocked}`,
+      `LOCKED_S_BRIEF: ${sExc}`,
+      `READY_FOR_REVIEW_S_BRIEF: ${sReview}`,
+      `READY_PLAN: ${bReady}`,
+      `BLOCKED_READY_PLAN: ${cBlocked} (prerequisites not DONE: ${hDraft} (DRAFT))`,
+      `STALE_READY_PLAN: ${dStale}`,
+      `READY_PLAN: ${planReady}`,
+      `READY_FOR_REVIEW_PLAN: ${planReview}`,
+      `STALE_READY_PLAN: ${planStaleNonPlain}`,
+      `STALE_READY_PLAN: ${planStale}`,
+      `STALE_READY_PLAN: ${planStaleStatus}`,
+      `STALE_READY_PLAN: ${planStaleUnlisted}`,
+      `IN_PROGRESS_PLAN: ${planMarkedInProg}`,
+      `MARKERLESS_IN_PROGRESS: ${planInProg}`,
+    ].join('\n'));
+    const noDir = axis(['discover', '--json']);
+    assert.equal(noDir.status, 2);
+    assert.equal(noDir.stdout, '');
+    const doubleFlag = axis(['discover', '--json', '--json']);
+    assert.equal(doubleFlag.status, 2);
+    assert.equal(doubleFlag.stdout, '');
+    const bogusFlag = axis(['discover', '--bogus', dir]);
+    assert.equal(bogusFlag.status, 2);
+    assert.equal(bogusFlag.stdout, '');
+  });
+  withAxisDir({}, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '[]');
+  });
+  withAxisDir({
+    '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-x-plan.md\n',
+    '02-2026-01-01-x-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-main-brief.md\n**Depends-On:** 02-2026-01-01-missing-plan.md\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), [
+      rec('02-2026-01-01-x-plan.md', 'BLOCKED_READY_PLAN', false, 'broken Depends-On: missing dependency: 02-2026-01-01-missing-plan.md', '/ax-code 02-2026-01-01-x-plan.md'),
+    ]);
+  });
+});
 test('axis.mjs discover ignores stray note with duplicate Status and lists READY plan', () => {
   const briefName = '01-2026-12-23-a-brief.md';
   const planName = '02-2026-12-23-a-plan.md';
@@ -1094,6 +1213,80 @@ test('axis.mjs next routes marked IN_PROGRESS and blocked/stale READY before dra
   });
   withAxisDir({ ...blockedFixture, [wipPlan]: markedWip }, (dir, axis) => {
     assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (resume IN_PROGRESS)\n${wipPlan}`);
+  });
+});
+test('axis.mjs next --json emits picked decision record with tier', () => {
+  const rec = (name, kind, eligible, reason, next, tier) => ({ name, kind, eligible, reason, next, tier });
+  withAxisDir({}, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), JSON.stringify(rec(null, 'NONE', false, 'no active work', '/ax-grill', '/ax-grill (no active work)')));
+    assert.deepEqual(JSON.parse(r.stdout), rec(null, 'NONE', false, 'no active work', '/ax-grill', '/ax-grill (no active work)'));
+  });
+  withAxisDir({
+    '02-2026-12-23-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+    '02-2026-12-23-wip-plan.md': '# Plan\n**Status:** IN_PROGRESS\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-12-23-wip-plan.md', 'MARKERLESS_IN_PROGRESS', false, 'IN_PROGRESS without READY provenance marker', '/ax-code 02-2026-12-23-wip-plan.md', '/ax-code (recover markerless IN_PROGRESS)'));
+    assert.equal(axis(['next', dir]).stdout.trim(), 'Next: /ax-code (recover markerless IN_PROGRESS)\n02-2026-12-23-wip-plan.md');
+  });
+  withAxisDir({
+    '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-a-plan.md\n',
+    '02-2026-01-01-a-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-main-brief.md\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-a-plan.md', 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', '/ax-code 02-2026-01-01-a-plan.md', '/ax-code'));
+  });
+  withAxisDir({
+    '02-2026-12-23-d1-plan.md': '# Plan\n**Status:** DRAFT\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-12-23-d1-plan.md', 'DRAFT_PLAN', true, 'DRAFT plan', '/ax-resolve 02-2026-12-23-d1-plan.md', '/ax-resolve'));
+  });
+  withAxisDir({
+    '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-c-blocked-plan.md\n**Plan:** 02-2026-01-01-h-draft-plan.md\n',
+    '02-2026-01-01-h-draft-plan.md': '# Plan\n**Status:** DRAFT\n**Brief:** 01-2026-01-01-main-brief.md\n',
+    '02-2026-01-01-c-blocked-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-main-brief.md\n**Depends-On:** 02-2026-01-01-h-draft-plan.md\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-c-blocked-plan.md', 'BLOCKED_READY_PLAN', false, 'prerequisites not DONE: 02-2026-01-01-h-draft-plan.md (DRAFT)', '/ax-code 02-2026-01-01-c-blocked-plan.md', '/ax-code (blocked READY plans)'));
+  });
+  withAxisDir({
+    '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-x-plan.md\n',
+    '02-2026-01-01-x-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-main-brief.md\n**Depends-On:** 02-2026-01-01-missing-plan.md\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).kind, 'BLOCKED_READY_PLAN');
+    assert.ok(JSON.parse(r.stdout).reason.startsWith('broken Depends-On: missing dependency:'), r.stdout);
+    assert.equal(JSON.parse(r.stdout).tier, '/ax-code (blocked READY plans)');
+  });
+  withAxisDir({
+    '02-2026-01-01-d-stale-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-missing-brief.md\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-d-stale-plan.md', 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', null, '/ax-code (blocked READY plans)'));
+    const noDir = axis(['next', '--json']);
+    assert.equal(noDir.status, 2);
+    assert.equal(noDir.stdout, '');
+    const doubleFlag = axis(['next', '--json', '--json']);
+    assert.equal(doubleFlag.status, 2);
+    assert.equal(doubleFlag.stdout, '');
+    const bogusFlag = axis(['next', '--bogus', dir]);
+    assert.equal(bogusFlag.status, 2);
+    assert.equal(bogusFlag.stdout, '');
+    const extraArg = axis(['next', '--json', dir, dir]);
+    assert.equal(extraArg.status, 2);
+    assert.equal(extraArg.stdout, '');
+    const missing = axis(['next', '--json', path.join(dir, 'nope')]);
+    assert.equal(missing.status, 1);
+    assert.equal(missing.stdout, '');
   });
 });
 test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {
