@@ -46,8 +46,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6, except stored `auto-continue=on`.
 - NEVER append to GLOSSARY.md or create an ADR file without explicit user approval via the native question tool.
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock" or picks `Lock brief as-is`).
-- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)`.
-  - Fall back to plain text only if no such tool exists.
+- ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it.
   - Instruct the subagent to return only a concise summary (file paths, symbols, findings).
 - One assertion per Acceptance Criteria item; split compound items.

@@ -71,7 +71,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 - Every step MUST name exact file paths, exact symbol names (functions/classes/methods), and exact existing utilities to reuse.
 - Every plan MUST include a dedicated unit test file in `File Map` and explicit step in `Atomic Steps` to write unit tests (unless the selected brief's `## Test Waiver` section gives a reason other than the exact `None` (case-sensitive)).
   - Exception: for new files/interfaces whose types do not yet exist, you may place `Write Unit Tests` immediately after the creation step.
-- ALWAYS ask user questions (including handoff) via host's native question tool as multiple-choice options, exactly one marked `(Recommended)`. Plain text fallback only if no such tool exists.
+- ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to subagent if host supports it; subagent returns only concise summary (file paths, symbols, findings).
 - Split `Change:` items into numbered sub-items (a)(b)(c) when compound.
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
@@ -112,7 +112,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
      - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
        update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
      - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under the `**Size:**` line (existing `**Plan:**` lines stay put; new lines go alongside them).
-   - Script missing -> load `ax-init` per ../ax-init/shared.md §Skill loading to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+   - Script missing -> ../ax-init/shared.md §Sync gate.
    - Write the plan file before editing the brief only in branch (a).
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.

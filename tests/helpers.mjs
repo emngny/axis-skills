@@ -29,14 +29,17 @@ export function locateSection(skillName) {
 export function sharedText() {
   return fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'shared.md'), 'utf8');
 }
-export function sharedLocateSection() {
+export function sharedSection(heading) {
   const lines = sharedText().split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === '## Locate');
-  assert.ok(start >= 0, 'shared.md: Locate heading missing');
-  const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
+  assert.ok(start >= 0, `shared.md: ${heading} heading missing`);
+  const next = lines.findIndex((line, index) => index > start && line.trimStart().startsWith('## '));
   const section = lines.slice(start, next < 0 ? lines.length : next);
   while (section.length && section[section.length - 1] === '') section.pop();
   return section;
+}
+export function sharedLocateSection() {
+  return sharedSection('Locate');
 }
 export function filesRecursively(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

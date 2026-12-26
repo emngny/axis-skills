@@ -12,6 +12,9 @@
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
 
+## Stage precedence
+- Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
+
 ## Sync gate
 - Once per chat per unchanged local/sibling pair, run the skill's `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` where `<canonical>` = `axis.mjs` resolved by the candidate order below; exit `0` = `MATCH`, no prompt/write.
 - Candidate order (same for `axis.mjs` and `shared.md`, `<file>` substituted): (1) `../ax-init/<file>` relative to the active skill's installed directory; (2) `<axis_root>/.agents/skills/ax-init/<file>`; (3) `~/.agents/skills/ax-init/<file>`. First existing readable regular file wins; unreadable candidate -> try next; candidate (2)/(3) winner announced `Canonical <file> resolved via <path>`; `<axis_root>` unresolved -> candidates (1) and (3) only.
@@ -22,6 +25,7 @@
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
 - Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); always/never writes.
 - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
+- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further.
 
 ## Adversarial audit
 - Inline audit is adversarial: before READY/PASSED/DONE, the record must contain a devil's-advocate section.
@@ -32,3 +36,4 @@
 ## Skill loading
 - Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/`, and adopt it as the active skill; (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.
 - Announce when step (2), (3) or (4) is used: `Skill loading fallback: <name> via <step>`.
+- Ask user: ALWAYS ask questions (including handoff) (except stored preferences) via the host's native question tool as multiple-choice options, exactly one marked `(Recommended)`; fall back to plain text only if no such tool exists.
