@@ -337,11 +337,14 @@ function discoverEntries(dir) {
         const bm = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
         const briefName = bm ? stripBackticks(bm[1]) : '';
         let valid = false;
+        let briefExists = false, briefStatusValue = '';
         if (isPlainFilename(briefName)) {
           const briefPath = path.join(dir, briefName);
           try {
             if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
+              briefExists = true;
               const { text: bt, status: bs } = readStatus(briefPath, false);
+              briefStatusValue = bs;
               if (bs === 'PLANNED') {
                 const bp = bt.slice(0, preambleEnd(bt));
                 const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
@@ -352,15 +355,22 @@ function discoverEntries(dir) {
         }
         if (!valid) {
           nextBuckets.blockedReady.push(name);
-          decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: null });
+          if (!briefName || (isPlainFilename(briefName) && !briefExists)) {
+            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: `/ax-grill ${name}` });
+          } else if (briefStatusValue === 'DONE') {
+            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief DONE (terminal)', next: `/ax-grill ${name}` });
+          } else {
+            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief link invalid (brief not PLANNED or plan unlisted)', next: `/ax-resolve ${name}` });
+          }
         } else {
           const dep = classifyDeps(dir, name, text);
           if (dep.kind === 'broken') {
             nextBuckets.blockedReady.push(name);
-            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-code ${name}` });
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-resolve ${name}` });
           } else if (dep.kind === 'blocked') {
             nextBuckets.blockedReady.push(name);
-            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${name}` });
+            const firstNonDone = dep.nonDone[0].replace(/\s*\([^)]*\)$/, '');
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${firstNonDone}` });
           } else {
             nextBuckets.readyToCode.push(name);
             decisionRecords.push({ name, kind: 'READY_PLAN', eligible: true, reason: 'READY plan, Depends-On prerequisites DONE', next: `/ax-code ${name}` });
@@ -391,6 +401,8 @@ function discoverEntries(dir) {
         } else if (status === 'IN_PROGRESS') {
           nextBuckets.markerlessInProgress.push(name);
           decisionRecords.push({ name, kind: 'IN_PROGRESS_S_BRIEF', eligible: false, reason: 'IN_PROGRESS S brief; ax-code recovery required', next: `/ax-code ${name}` });
+        } else if (status === 'PLANNED') {
+          decisionRecords.push({ name, kind: 'PLANNED_BRIEF', eligible: true, reason: 'PLANNED brief; explicitly selectable to gain sub-plans', next: `/ax-plan ${name}` });
         }
       } else if (!hasPlans && status === 'LOCKED') {
         nextBuckets.lockedBriefs.push(name);
@@ -398,6 +410,8 @@ function discoverEntries(dir) {
       } else if (!hasPlans && status === 'IN_PROGRESS') {
         nextBuckets.markerlessInProgress.push(name);
         decisionRecords.push({ name, kind: 'IN_PROGRESS_BRIEF', eligible: false, reason: 'IN_PROGRESS brief; ax-code recovery required', next: `/ax-code ${name}` });
+      } else if (status === 'PLANNED') {
+        decisionRecords.push({ name, kind: 'PLANNED_BRIEF', eligible: true, reason: 'PLANNED brief; explicitly selectable to gain sub-plans', next: `/ax-plan ${name}` });
       }
     }
   }
