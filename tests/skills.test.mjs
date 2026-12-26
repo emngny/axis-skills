@@ -1140,9 +1140,9 @@ test('skills honor persistent preferences from context.md', () => {
   assert.ok(texts['ax-init'].includes('(on = same-chat-Recommended handoffs only)'), 'ax-init: auto-continue scope missing');
   assert.ok(texts['ax-resolve'].includes('`auto-continue=on` + plan `Size:** M`'), 'ax-resolve: M-scoped auto-continue missing');
   assert.ok(texts['ax-resolve'].includes('auto-continue ignored for fresh-chat handoff` only when stored on, then ask below'), 'ax-resolve: fresh-chat notice must still ask');
-  assert.ok(texts['ax-code'].includes('+ S brief or plan `Size:** M`'), 'ax-code: S/M-scoped auto-continue missing');
-  assert.ok(texts['ax-code'].includes('(or missing/unrecognized)'), 'ax-code: missing/unrecognized Size scope missing');
-  assert.ok(texts['ax-code'].includes('auto-continue ignored for fresh-chat handoff'), 'ax-code: fresh-chat notice missing');
+  assert.ok(texts['ax-code'].includes('`auto-continue=on` + S brief ->'), 'ax-code: S-scoped auto-continue missing');
+  assert.ok(texts['ax-code'].includes('+ plan (any Size, or missing/unrecognized)'), 'ax-code: any-plan fresh-chat scope missing');
+  assert.ok(texts['ax-code'].includes('auto-continue ignored for fresh-chat handoff` only when stored on'), 'ax-code: fresh-chat notice missing');
   const resolveAuto = texts['ax-resolve'].indexOf('`auto-continue=on` + plan `Size:** M`');
   const resolveL = texts['ax-resolve'].indexOf('Otherwise (Size L');
   assert.ok(resolveL > -1 && texts['ax-resolve'].split('Otherwise (Size L').length === 2, 'ax-resolve: Size L branch missing or not unique');
