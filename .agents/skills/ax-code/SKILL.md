@@ -40,7 +40,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
   - S brief -> ask `Resume S brief (Recommended)`, `Reset brief to LOCKED (no code written)`, `Stop here`; Resume -> map Implementation Steps to existing code.
   - `IN_PROGRESS_BRIEF` -> ask `Reset brief to LOCKED (no code written) (Recommended)`, `Stop here` (no Resume).
   - Reset -> `set-status <brief path> LOCKED`; re-offers as `LOCKED_S_BRIEF`/`LOCKED_BRIEF` (`/ax-plan`); Stop/cancel -> no edits.
-- `BLOCKED_READY_PLAN` (`eligible:false`) -> print record `reason` verbatim, never enters selection, route `/ax-resolve` or stop.
+- `BLOCKED_READY_PLAN` (`eligible:false`) -> print record `reason` verbatim, never enters selection, follow record `next` (`/ax-resolve` broken Depends-On; `/ax-code` first non-DONE prereq), else stop.
 - `IN_PROGRESS_PLAN` (`eligible:true`) -> resume only when explicitly selected; `IN_PROGRESS` plan with code already written -> never offer `Reset to READY`; resume it and use step 4 `Return plan to DRAFT and run ax-resolve` to exit.
   - No `READY_PLAN` or `LOCKED_S_BRIEF` record + exactly one `IN_PROGRESS_PLAN` record -> ask: `Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`.
   - Two or more `IN_PROGRESS_PLAN` records -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.

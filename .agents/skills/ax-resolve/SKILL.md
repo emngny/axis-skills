@@ -24,7 +24,12 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 
 ## Artifact Identity
 - Plan selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
-- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; record `eligible:false` -> report `reason` verbatim, never offer.
+- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`;
+  record `eligible:false` -> report `reason` verbatim, never offer (except repair-only admission below).
+- Repair-only explicit admission:
+  explicit `BLOCKED_READY_PLAN` -> admitted repair-only (Depends-On repair per Hard Gates);
+  explicit `STALE_READY_PLAN` discriminated by record `next`: next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search);
+  next starts with `/ax-grill` -> stop, direct to `/ax-grill`; all other `eligible:false` -> report `reason` verbatim, never offer.
 - Resolvable plans = records with kind `DRAFT_PLAN` and `eligible:true`; present selected candidates by resolved absolute path; exactly one -> auto-select, announce `Auto-selected only candidate: <exact path>`;
   multiple -> ask user to select one (include `None—provide an exact path (Recommended)`); never choose by date or mix jobs.
 - Zero `DRAFT_PLAN` records -> if any `READY_FOR_REVIEW_PLAN` or `READY_FOR_REVIEW_S_BRIEF` record exists (`READY_FOR_REVIEW` → `/ax-review`), stop and report `/ax-review` (or `/ax-code` when review handoff needs code fixes), never offer `/ax-plan`; else direct user to `/ax-plan`.
@@ -35,8 +40,9 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - The resolved path must exist inside `<work_dir>`.
   - Both filenames dated -> date must match exactly and plan topic equals brief topic or starts with `<brief-topic>-` (sub-plan).
   - Dated plan without metadata, missing/out-of-directory link, identity mismatch, or conflicting current-job selection -> blocker: ask the user to select/correct the pair; never guess a path.
+  - PAIRING EXCEPTION: the pairing rules above do not stop a `STALE_READY_PLAN` bad-link repair entry (`next` starts with `/ax-resolve`); defer to the step 5 candidate search. Pairing rules still bind every other entry.
 - Missing brief:
-  - Selected plan's linked brief is missing -> stop and direct the user to `/ax-grill`.
+  - Selected plan's linked brief is missing -> stop and direct the user to `/ax-grill` (except PAIRING EXCEPTION entries above: step 5 candidate search instead).
   - Patch only the selected plan file (sole exception: step 5 brief-link repair); preserve its path and all other plans.
   - Never rename or delete artifacts.
 
@@ -86,6 +92,10 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Set DRAFT via `set-status` on the selected plan (same-status no-op when already DRAFT), then STOP.
 5. **Lock & Handoff:** Proceed only when every critical ambiguity is resolved, including repository scope; never promote while critical ambiguity remains.
    - Before setting `READY`, verify the linked brief link:
+     - Brief link bad (`**Brief:**` filename missing/mismatched), PAIRING EXCEPTION entry only (pairing date/topic mismatch):
+       strip `02-` + `YYYY-MM-DD-` prefix and `-plan.md` suffix from the plan filename -> plan date+topic; strip `01-` + `YYYY-MM-DD-` prefix and `-brief.md` suffix likewise -> brief date+topic.
+       Candidates = briefs in `<work_dir>` root with date == plan date. Set A = candidates whose `**Plan:**` lines name this plan filename; set B = candidates whose topic equals plan topic or where plan topic starts with brief topic + `-`. Use A when A non-empty else B.
+       Exactly one in the chosen set -> fix plan `**Brief:**` line to it, then normal step 5 link repair; zero, or more than one -> stop, direct to `/ax-grill`.
      - Brief `**Status:**` is `LOCKED` and plan filename absent from `**Plan:**` lines -> repair brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under the `**Size:**` line beside existing `**Plan:**` lines.
      - Brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines -> add `**Plan:** <plan filename>` directly under the `**Size:**` line alongside existing `**Plan:**` lines, then continue.
      - This plan's filename is already present among the `**Plan:**` lines -> continue without editing the brief.

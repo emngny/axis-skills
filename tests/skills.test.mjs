@@ -947,7 +947,9 @@ test('ax-resolve step 5 verifies brief link and inspection record before set-sta
   const recordCheck = resolve.indexOf("subagent's inspection record is present");
   const setReady = resolve.indexOf('set-status <selected plan path> READY');
   assert.ok(briefCheck > 0 && recordCheck > 0 && setReady > 0, 'ax-resolve: step 5 anchors missing');
-  assert.ok(briefCheck < setReady, 'ax-resolve: brief check must precede set-status READY');
+  assert.ok(resolve.indexOf('Brief link bad') < resolve.indexOf('Brief `**Status:**` is `LOCKED`'), 'ax-resolve: bad-link candidate search must precede status branches');
+  assert.ok(resolve.includes('never offer (except repair-only admission below)'), 'ax-resolve: eligible:false carve-out missing');
+  assert.ok(resolve.includes('(except PAIRING EXCEPTION entries above: step 5 candidate search instead)'), 'ax-resolve: missing-brief pairing-exception carve-out missing');
   assert.ok(recordCheck < setReady, 'ax-resolve: inspection record check must precede set-status READY');
 });
 test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
@@ -1072,6 +1074,18 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
   assert.ok(code.includes('IN_PROGRESS_PLAN'), 'ax-code: IN_PROGRESS_PLAN classification missing');
   assert.ok(resolve.includes('- Depends-On repair: on a `DRAFT` or `READY` plan'), 'ax-resolve: Depends-On repair authority missing');
   assert.ok(resolve.includes("repair only the selected plan file, never set another plan's status"), 'ax-resolve: repair scope missing');
+  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.ok(plan.includes('record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans'), 'ax-plan: PLANNED_BRIEF explicit-selection admission missing');
+  assert.ok(plan.indexOf('record `PLANNED_BRIEF`') < plan.indexOf('record `eligible:false`'), 'ax-plan: PLANNED_BRIEF admission must precede eligible:false clause');
+  assert.ok(plan.includes('Plannable briefs = `LOCKED_BRIEF`'), 'ax-plan: LOCKED_BRIEF candidate pin missing');
+  assert.ok(!plan.slice(plan.indexOf('Plannable briefs ='), plan.indexOf('\n', plan.indexOf('Plannable briefs ='))).includes('PLANNED_BRIEF'), 'ax-plan: PLANNED_BRIEF must not be a fresh-plan candidate');
+  assert.ok(resolve.includes('explicit `BLOCKED_READY_PLAN` -> admitted repair-only'), 'ax-resolve: BLOCKED repair-only admission missing');
+  assert.ok(resolve.includes('explicit `STALE_READY_PLAN`') && resolve.includes('next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search)'), 'ax-resolve: STALE bad-link repair admission missing');
+  assert.ok(resolve.includes('next starts with `/ax-grill` -> stop, direct to `/ax-grill`'), 'ax-resolve: STALE missing-brief /ax-grill stop missing');
+  assert.ok(resolve.includes('PAIRING EXCEPTION'), 'ax-resolve: pairing exception for STALE repair entry missing');
+  assert.ok(resolve.includes('Exactly one in the chosen set -> fix plan `**Brief:**` line'), 'ax-resolve: unique-candidate link-fix rule missing');
+  assert.ok(code.includes('follow record `next` (`/ax-resolve` broken Depends-On; `/ax-code` first non-DONE prereq), else stop'), 'ax-code: BLOCKED routing must follow record next');
+  assert.ok(!code.includes('route `/ax-resolve` or stop'), 'ax-code: hardcoded BLOCKED route must be gone');
 });
 test('ax-review inspection mode is explicit-READY-only', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
