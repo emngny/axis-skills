@@ -362,13 +362,13 @@ function discoverEntries(dir) {
         if (!valid) {
           if (!briefName || (isPlainFilename(briefName) && !briefExists)) {
             nextBuckets.grillStale.push(name);
-            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: `/ax-grill ${name}` });
+            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing', next: `/ax-grill ${name}` });
           } else if (briefStatusValue === 'DONE') {
             nextBuckets.grillStale.push(name);
             decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief DONE (terminal)', next: `/ax-grill ${name}` });
           } else {
             nextBuckets.resolveRepair.push(name);
-            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief link invalid (brief not PLANNED or plan unlisted)', next: `/ax-resolve ${name}` });
+            decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)', next: `/ax-resolve ${name}` });
           }
         } else {
           const dep = classifyDeps(dir, name, text);

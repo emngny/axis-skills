@@ -842,10 +842,10 @@ test('axis.mjs discover classifies active root artifacts and skips archive/DONE'
       `READY_FOR_REVIEW_S_BRIEF: ${sReview}`,
       `READY_PLAN: ${planReady}`,
       `READY_FOR_REVIEW_PLAN: ${planReview}`,
-      `STALE_READY_PLAN: ${planStaleNonPlain} (linked brief link invalid (brief not PLANNED or plan unlisted))`,
-      `STALE_READY_PLAN: ${planStale} (linked brief missing, unreadable, not plain filename, or outside work dir)`,
-      `STALE_READY_PLAN: ${planStaleStatus} (linked brief link invalid (brief not PLANNED or plan unlisted))`,
-      `STALE_READY_PLAN: ${planStaleUnlisted} (linked brief link invalid (brief not PLANNED or plan unlisted))`,
+      `STALE_READY_PLAN: ${planStaleNonPlain} (linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir))`,
+      `STALE_READY_PLAN: ${planStale} (linked brief missing)`,
+      `STALE_READY_PLAN: ${planStaleStatus} (linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir))`,
+      `STALE_READY_PLAN: ${planStaleUnlisted} (linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir))`,
       `IN_PROGRESS_PLAN: ${planMarkedInProg}`,
       `MARKERLESS_IN_PROGRESS: ${planInProg}`,
     ]);
@@ -895,14 +895,14 @@ test('axis.mjs discover --json emits decision records', () => {
     rec(briefUnlisted, 'PLANNED_BRIEF', true, 'PLANNED brief; explicitly selectable to gain sub-plans', `/ax-plan ${briefUnlisted}`),
     rec(bReady, 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', `/ax-code ${bReady}`),
     rec(cBlocked, 'BLOCKED_READY_PLAN', false, `prerequisites not DONE: ${hDraft} (DRAFT)`, `/ax-resolve ${hDraft}`),
-    rec(dStale, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', `/ax-grill ${dStale}`),
+    rec(dStale, 'STALE_READY_PLAN', false, 'linked brief missing', `/ax-grill ${dStale}`),
     rec(hDraft, 'DRAFT_PLAN', true, 'DRAFT plan', `/ax-resolve ${hDraft}`),
     rec(planReady, 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', `/ax-code ${planReady}`),
     rec(planReview, 'READY_FOR_REVIEW_PLAN', true, 'READY_FOR_REVIEW plan awaiting ax-review', `/ax-review ${planReview}`),
-    rec(planStaleNonPlain, 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted)', `/ax-resolve ${planStaleNonPlain}`),
-    rec(planStale, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', `/ax-grill ${planStale}`),
-    rec(planStaleStatus, 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted)', `/ax-resolve ${planStaleStatus}`),
-    rec(planStaleUnlisted, 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted)', `/ax-resolve ${planStaleUnlisted}`),
+    rec(planStaleNonPlain, 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)', `/ax-resolve ${planStaleNonPlain}`),
+    rec(planStale, 'STALE_READY_PLAN', false, 'linked brief missing', `/ax-grill ${planStale}`),
+    rec(planStaleStatus, 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)', `/ax-resolve ${planStaleStatus}`),
+    rec(planStaleUnlisted, 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)', `/ax-resolve ${planStaleUnlisted}`),
     rec(planMarkedInProg, 'IN_PROGRESS_PLAN', true, 'resume READY provenance marker present', `/ax-code ${planMarkedInProg}`),
     rec(planInProg, 'MARKERLESS_IN_PROGRESS', false, 'IN_PROGRESS without READY provenance marker', `/ax-code ${planInProg}`),
   ];
@@ -944,13 +944,13 @@ test('axis.mjs discover --json emits decision records', () => {
       `READY_FOR_REVIEW_S_BRIEF: ${sReview}`,
       `READY_PLAN: ${bReady}`,
       `BLOCKED_READY_PLAN: ${cBlocked} (prerequisites not DONE: ${hDraft} (DRAFT))`,
-      `STALE_READY_PLAN: ${dStale} (linked brief missing, unreadable, not plain filename, or outside work dir)`,
+      `STALE_READY_PLAN: ${dStale} (linked brief missing)`,
       `READY_PLAN: ${planReady}`,
       `READY_FOR_REVIEW_PLAN: ${planReview}`,
-      `STALE_READY_PLAN: ${planStaleNonPlain} (linked brief link invalid (brief not PLANNED or plan unlisted))`,
-      `STALE_READY_PLAN: ${planStale} (linked brief missing, unreadable, not plain filename, or outside work dir)`,
-      `STALE_READY_PLAN: ${planStaleStatus} (linked brief link invalid (brief not PLANNED or plan unlisted))`,
-      `STALE_READY_PLAN: ${planStaleUnlisted} (linked brief link invalid (brief not PLANNED or plan unlisted))`,
+      `STALE_READY_PLAN: ${planStaleNonPlain} (linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir))`,
+      `STALE_READY_PLAN: ${planStale} (linked brief missing)`,
+      `STALE_READY_PLAN: ${planStaleStatus} (linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir))`,
+      `STALE_READY_PLAN: ${planStaleUnlisted} (linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir))`,
       `IN_PROGRESS_PLAN: ${planMarkedInProg}`,
       `MARKERLESS_IN_PROGRESS: ${planInProg}`,
     ].join('\n'));
@@ -1147,7 +1147,7 @@ test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside
   }, (dir, axis) => {
     const r = axis(['discover', dir]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(lines(r), [`STALE_READY_PLAN: ${pA} (linked brief missing, unreadable, not plain filename, or outside work dir)`]);
+    assert.deepEqual(lines(r), [`STALE_READY_PLAN: ${pA} (linked brief missing)`]);
   });
   withAxisDir({
     [bA]: brief([pA]),
@@ -1178,7 +1178,7 @@ test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(lines(r), [
       `BLOCKED_READY_PLAN: ${pA} (prerequisites not DONE: ${pDep2} (READY), ${pDep1} (DRAFT))`,
-      `STALE_READY_PLAN: ${pDep2} (linked brief missing, unreadable, not plain filename, or outside work dir)`,
+      `STALE_READY_PLAN: ${pDep2} (linked brief missing)`,
     ]);
   });
   withAxisDir({
@@ -1425,7 +1425,7 @@ test('axis.mjs next --json emits picked decision record with tier', () => {
   }, (dir, axis) => {
     const r = axis(['next', '--json', dir]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-e-stale-plan.md', 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted)', '/ax-resolve 02-2026-01-01-e-stale-plan.md', '/ax-resolve'));
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-e-stale-plan.md', 'STALE_READY_PLAN', false, 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)', '/ax-resolve 02-2026-01-01-e-stale-plan.md', '/ax-resolve'));
   });
   withAxisDir({
     '01-2026-01-01-done-brief.md': '# Brief\n**Status:** DONE\n',
@@ -1440,7 +1440,7 @@ test('axis.mjs next --json emits picked decision record with tier', () => {
   }, (dir, axis) => {
     const r = axis(['next', '--json', dir]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-d-stale-plan.md', 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', '/ax-grill 02-2026-01-01-d-stale-plan.md', '/ax-grill'));
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-d-stale-plan.md', 'STALE_READY_PLAN', false, 'linked brief missing', '/ax-grill 02-2026-01-01-d-stale-plan.md', '/ax-grill'));
     const noDir = axis(['next', '--json']);
     assert.equal(noDir.status, 2);
     assert.equal(noDir.stdout, '');
