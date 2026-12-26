@@ -2652,3 +2652,277 @@ test('axis.mjs locate --json includes symlink/junction child repos', (t) => {
     fs.rmSync(target, { recursive: true, force: true });
   }
 });
+
+test('axis.mjs adr --json scores keyword, title, and slug token matches', () => {
+  const index = [
+    'docs/adr/0002-second.md — Beta review title [review]',
+    'docs/adr/0001-first.md — Alpha done title [DONE]',
+    'docs/adr/0003-third.md — Gamma review title [review, DONE]',
+    'docs/adr/0004-turkish.md — Türkçe başlık [aramanın, READY_FOR_REVIEW]',
+  ].join('\n');
+  withAxisDir({
+    '.axis/context.md': `# Context\n\n## ADR Index\n${index}\n\n## Other\n`,
+    'docs/adr/0001-first.md': '# 0001: Disk alpha title\n',
+    'docs/adr/0002-second.md': '# 0002: Disk beta title\n',
+    'docs/adr/0003-third.md': '# 0003: Disk gamma title\n',
+    'docs/adr/0004-turkish.md': '# 0004: Disk Turkish title\n',
+  }, (dir, axis) => {
+    const run = (keywords) => {
+      const r = axis(['adr', '--json', dir, ...keywords]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    const score = run(['review', 'DONE']);
+    assert.deepEqual(score, {
+      matches: [
+        { path: path.resolve(dir, 'docs/adr/0003-third.md'), title: 'Gamma review title', keywords: ['review', 'DONE'], score: 2 },
+        { path: path.resolve(dir, 'docs/adr/0001-first.md'), title: 'Alpha done title', keywords: ['DONE'], score: 1 },
+        { path: path.resolve(dir, 'docs/adr/0002-second.md'), title: 'Beta review title', keywords: ['review'], score: 1 },
+      ],
+      uncertain: false,
+      index: { present: true, total: 4, stale: false, malformed: false },
+    });
+    assert.equal(run(['alpha']).matches[0].path, path.resolve(dir, 'docs/adr/0001-first.md'));
+    assert.equal(run(['second']).matches[0].path, path.resolve(dir, 'docs/adr/0002-second.md'));
+    assert.equal(run(['0003']).matches[0].path, path.resolve(dir, 'docs/adr/0003-third.md'));
+    assert.equal(run(['aramanın']).matches[0].path, path.resolve(dir, 'docs/adr/0004-turkish.md'));
+    assert.equal(run(['READY_FOR_REVIEW']).matches[0].path, path.resolve(dir, 'docs/adr/0004-turkish.md'));
+    assert.equal(run(['tu\u0308rkçe']).matches[0].path, path.resolve(dir, 'docs/adr/0004-turkish.md'));
+    for (const query of ['ready', 'rev', 'zzz']) {
+      const miss = run([query]);
+      assert.deepEqual(miss.matches, [], query);
+      assert.equal(miss.uncertain, true, query);
+      assert.equal(miss.index.malformed, false, query);
+      assert.equal(miss.index.stale, false, query);
+    }
+  });
+});
+
+test('axis.mjs adr --json falls back to all disk ADRs when index is malformed or absent', () => {
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\ndocs/adr/0001-first.md — Index title [alpha]\nbad line here\n',
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'anything']).stdout);
+    assert.deepEqual(out, {
+      matches: [{ path: path.resolve(dir, 'docs/adr/0001-first.md'), title: 'Disk title', keywords: [], score: 0 }],
+      uncertain: false,
+      index: { present: true, total: 1, stale: false, malformed: true },
+    });
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\n',
+    'docs/adr/0002-noheading.md': 'body without heading\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'anything']).stdout);
+    assert.deepEqual(out, {
+      matches: [{ path: path.resolve(dir, 'docs/adr/0002-noheading.md'), title: '0002-noheading.md', keywords: [], score: 0 }],
+      uncertain: false,
+      index: { present: false, total: 0, stale: true, malformed: true },
+    });
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\n\n',
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'anything']).stdout);
+    assert.equal(out.matches.length, 1);
+    assert.equal(out.matches[0].title, 'Disk title');
+    assert.deepEqual(out.index, { present: true, total: 0, stale: true, malformed: true });
+    assert.equal(out.uncertain, false);
+  });
+  withAxisDir({ '.axis/context.md': '# Context\n\n## ADR Index\n\n' }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'anything']).stdout);
+    assert.deepEqual(out, {
+      matches: [],
+      uncertain: true,
+      index: { present: true, total: 0, stale: false, malformed: false },
+    });
+  });
+});
+
+test('axis.mjs adr --json reports each stale cause and parses CRLF context', () => {
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\ndocs/adr/0001-first.md — Alpha [alpha]\ndocs/adr/0001-first.md — Alpha [alpha]\n',
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'zzz']).stdout);
+    assert.deepEqual(out.index, { present: true, total: 2, stale: true, malformed: false });
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\ndocs/adr/0001-first.md — Alpha [alpha]\ndocs/adr/0002-second.md — Beta [beta]\n',
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'alpha', 'beta']).stdout);
+    assert.deepEqual(out.matches.map((m) => m.path), [path.resolve(dir, 'docs/adr/0001-first.md')]);
+    assert.deepEqual(out.index, { present: true, total: 2, stale: true, malformed: false });
+    const beta = JSON.parse(axis(['adr', '--json', dir, 'beta']).stdout);
+    assert.deepEqual(beta.matches, []);
+    assert.equal(beta.uncertain, true);
+    assert.equal(beta.index.stale, true);
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\ndocs/adr/0001-first.md — Alpha [alpha]\n',
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+    'docs/adr/0002-second.md': '# 0002: Disk beta\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'alpha', 'beta']).stdout);
+    assert.deepEqual(out.matches.map((m) => m.path), [path.resolve(dir, 'docs/adr/0001-first.md')]);
+    assert.deepEqual(out.index, { present: true, total: 1, stale: true, malformed: false });
+    const beta = JSON.parse(axis(['adr', '--json', dir, '0002']).stdout);
+    assert.deepEqual(beta.matches, []);
+    assert.equal(beta.index.stale, true);
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\r\n\r\n## ADR Index\r\ndocs/adr/0001-first.md — Alpha [alpha]\r\n',
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'alpha']).stdout);
+    assert.equal(out.matches.length, 1);
+    assert.equal(out.matches[0].title, 'Alpha');
+    assert.deepEqual(out.index, { present: true, total: 1, stale: false, malformed: false });
+  });
+});
+
+test('axis.mjs glossary --json matches terms and avoid synonyms case-insensitively', () => {
+  const glossary = [
+    '# Glossary',
+    '',
+    '- **AXIS:** Five stages. *Avoid: pipeline, process*',
+    '- **Brief:** Clarified requirements. *Avoid: spec, requirements doc*',
+    '- Malformed line without pattern',
+    '- **Parity:** Equality between guides. *Avoid: birebir çeviri, metin eşitliği*',
+  ].join('\n');
+  withAxisDir({ '.axis/GLOSSARY.md': glossary }, (dir, axis) => {
+    const run = (...terms) => {
+      const r = axis(['glossary', '--json', dir, ...terms]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    assert.deepEqual(run('axis'), {
+      matches: [{ term: 'AXIS', definition: 'Five stages.', avoid: ['pipeline', 'process'] }],
+      found: true,
+    });
+    assert.deepEqual(run('PIPELINE'), {
+      matches: [{ term: 'AXIS', definition: 'Five stages.', avoid: ['pipeline', 'process'] }],
+      found: true,
+    });
+    assert.deepEqual(run('brief', 'metin eşitliği'), {
+      matches: [
+        { term: 'Brief', definition: 'Clarified requirements.', avoid: ['spec', 'requirements doc'] },
+        { term: 'Parity', definition: 'Equality between guides.', avoid: ['birebir çeviri', 'metin eşitliği'] },
+      ],
+      found: true,
+    });
+    assert.deepEqual(run('malformed'), { matches: [], found: false });
+    assert.deepEqual(run('nonexistent'), { matches: [], found: false });
+  });
+});
+
+test('axis.mjs adr/glossary reject bad args, missing roots, and extend USAGE', () => {
+  withAxisDir({ '.axis/context.md': '# Context\n\n## ADR Index\n' }, (dir, axis) => {
+    for (const args of [
+      ['adr', dir, 'x'],
+      ['adr', '--json', dir],
+      ['adr', '--json', dir, '-x'],
+      ['glossary', dir, 'x'],
+      ['glossary', '--json', dir],
+      ['glossary', '--json', dir, '-x'],
+    ]) {
+      const r = axis(args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '');
+      assert.ok(r.stderr.startsWith('axis: usage:'), r.stderr);
+    }
+    const missingAdr = axis(['adr', '--json', path.join(dir, 'nope'), 'x']);
+    assert.equal(missingAdr.status, 1);
+    assert.equal(missingAdr.stdout, '');
+    assert.ok(missingAdr.stderr.includes('axis: adr axis root not found:'), missingAdr.stderr);
+    const missingGlossary = axis(['glossary', '--json', dir, 'x']);
+    assert.equal(missingGlossary.status, 1);
+    assert.equal(missingGlossary.stdout, '');
+    assert.equal(missingGlossary.stderr.trim(), `axis: glossary not found: ${path.join(dir, '.axis', 'GLOSSARY.md')}`);
+    const unknown = axis(['bogus']);
+    assert.equal(unknown.status, 2);
+    assert.ok(unknown.stderr.startsWith('axis: usage:'), unknown.stderr);
+    for (const token of ['adr --json <axisRoot> <keyword...>', 'glossary --json <axisRoot> <term...>', 'locate --json', 'select --json']) {
+      assert.ok(unknown.stderr.includes(token), `usage missing ${token}: ${unknown.stderr}`);
+    }
+  });
+});
+
+test('axis.mjs adr --json handles long whitespace malformed lines quickly', () => {
+  const longLine = `docs/adr/0001-first.md — ${'x'.repeat(500)} ${' '.repeat(20000)}no-bracket`;
+  withAxisDir({
+    '.axis/context.md': `# Context\n\n## ADR Index\n${longLine}\n`,
+    'docs/adr/0001-first.md': '# 0001: Disk title\n',
+  }, (dir, axis) => {
+    const r = axis(['adr', '--json', dir, 'anything']);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.index.malformed, true);
+    assert.deepEqual(out.matches, [{ path: path.resolve(dir, 'docs/adr/0001-first.md'), title: 'Disk title', keywords: [], score: 0 }]);
+  });
+});
+
+test('axis.mjs adr --json treats traversal index entries as malformed and excludes outside files', () => {
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\ndocs/adr/0001-../../outside.md — X [secret]\n',
+    'docs/adr/0001-first.md': '# 0001: First\n',
+    'docs/outside.md': '# Outside\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'secret']).stdout);
+    assert.equal(out.index.malformed, true);
+    assert.deepEqual(out.matches, [{ path: path.resolve(dir, 'docs/adr/0001-first.md'), title: 'First', keywords: [], score: 0 }]);
+    assert.ok(!out.matches.some((match) => match.path.endsWith('outside.md')));
+  });
+});
+
+test('axis.mjs adr --json sorts malformed-branch disk matches by path ascending', () => {
+  withAxisDir({
+    '.axis/context.md': '# Context\n\n## ADR Index\nbad line\n',
+    'docs/adr/0002-second.md': '# 0002: Second\n',
+    'docs/adr/0001-first.md': '# 0001: First\n',
+  }, (dir, axis) => {
+    const out = JSON.parse(axis(['adr', '--json', dir, 'anything']).stdout);
+    assert.deepEqual(out.matches.map((match) => match.path), [
+      path.resolve(dir, 'docs/adr/0001-first.md'),
+      path.resolve(dir, 'docs/adr/0002-second.md'),
+    ]);
+  });
+});
+
+test('axis.mjs glossary --json handles Turkish case, last Avoid anchor, CRLF, and compact Avoid', () => {
+  const glossary = [
+    '- **İşlem:** Turkish term. *Avoid: x*',
+    '- **Mid:** Text with *Avoid: mention inside and more. *Avoid: real, synonym*',
+    '- **Tick:** Uses `code` here. *Avoid:p,q*',
+    '- **Crlf:** CRLF definition. *Avoid: a, b*',
+  ].join('\r\n');
+  withAxisDir({ '.axis/GLOSSARY.md': glossary }, (dir, axis) => {
+    const run = (...terms) => {
+      const r = axis(['glossary', '--json', dir, ...terms]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    assert.deepEqual(run('işlem'), {
+      matches: [{ term: 'İşlem', definition: 'Turkish term.', avoid: ['x'] }],
+      found: true,
+    });
+    assert.deepEqual(run('real'), {
+      matches: [{ term: 'Mid', definition: 'Text with *Avoid: mention inside and more.', avoid: ['real', 'synonym'] }],
+      found: true,
+    });
+    assert.deepEqual(run('p'), {
+      matches: [{ term: 'Tick', definition: 'Uses `code` here.', avoid: ['p', 'q'] }],
+      found: true,
+    });
+    assert.deepEqual(run('crlf'), {
+      matches: [{ term: 'Crlf', definition: 'CRLF definition.', avoid: ['a', 'b'] }],
+      found: true,
+    });
+  });
+});

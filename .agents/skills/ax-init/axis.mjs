@@ -10,7 +10,7 @@ const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN
 
 const [cmd, ...args] = process.argv.slice(2);
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir]';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | glossary --json <axisRoot> <term...>';
 
 const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
 
@@ -491,6 +491,186 @@ function resolveWorkDirValue(axisRoot, text) {
   return path.isAbsolute(value) ? value : path.resolve(axisRoot, value);
 }
 
+function tokenizeText(text) {
+  return text.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}_]+/gu) || [];
+}
+
+function isInsideDir(baseDir, targetPath) {
+  let baseReal = path.resolve(baseDir);
+  let targetReal = path.resolve(targetPath);
+  try { baseReal = fs.realpathSync(baseReal); } catch { baseReal = path.resolve(baseDir); }
+  try { if (fs.existsSync(targetReal)) targetReal = fs.realpathSync(targetReal); } catch { targetReal = path.resolve(targetPath); }
+  const baseKey = process.platform === 'win32' ? baseReal.toLowerCase() : baseReal;
+  const targetKey = process.platform === 'win32' ? targetReal.toLowerCase() : targetReal;
+  const rel = path.relative(baseKey, targetKey);
+  return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+}
+
+function parseAdrIndex(contextText, axisRoot) {
+  const lines = contextText.split(/\r\n|[\r\n]/);
+  const start = lines.findIndex((line) => line.trim() === '## ADR Index');
+  const present = start >= 0;
+  const entries = [];
+  let malformedLine = false;
+  const adrDir = path.join(axisRoot, 'docs', 'adr');
+  if (present) {
+    for (let i = start + 1; i < lines.length; i++) {
+      const raw = lines[i];
+      if (raw.trimStart().startsWith('## ')) break;
+      const line = raw.replace(/\r/g, '').trim();
+      if (!line) continue;
+      const prefix = /^(docs\/adr\/\d{4}-[^ \t\/][^ \t]*\.md)\s+—\s+/.exec(line);
+      if (!prefix) {
+        malformedLine = true;
+        continue;
+      }
+      const suffixIndex = line.lastIndexOf(' [');
+      if (!line.endsWith(']') || suffixIndex < prefix[0].length) {
+        malformedLine = true;
+        continue;
+      }
+      const title = line.slice(prefix[0].length, suffixIndex).trim();
+      if (!title) {
+        malformedLine = true;
+        continue;
+      }
+      const relPath = prefix[1];
+      if (relPath.split(/[\\/]/).includes('..') || !isInsideDir(adrDir, path.resolve(axisRoot, relPath))) {
+        malformedLine = true;
+        continue;
+      }
+      const keywords = line.slice(suffixIndex + 2, -1).split(',').map((keyword) => keyword.trim()).filter(Boolean);
+      entries.push({ relPath, title, keywords });
+    }
+  }
+  return { present, entries, malformedLine };
+}
+
+function listAdrFiles(axisRoot) {
+  const adrDir = path.join(axisRoot, 'docs', 'adr');
+  let names = [];
+  try {
+    names = fs.readdirSync(adrDir)
+      .filter((name) => /^\d{4}-.*\.md$/.test(name))
+      .filter((name) => {
+        try { return fs.statSync(path.join(adrDir, name)).isFile(); } catch { return false; }
+      })
+      .sort();
+  } catch { /* docs/adr absent -> no disk ADRs */ }
+  return names;
+}
+
+function adrTitleFromFile(fullPath, fileName, adrDir) {
+  if (!isInsideDir(adrDir, fullPath)) return fileName;
+  try {
+    const lines = fs.readFileSync(fullPath, 'utf8').split(/\r\n|[\r\n]/);
+    for (const line of lines) {
+      if (line.startsWith('# ')) {
+        const heading = line.slice(2).trim().replace(/^\d{4}:\s*/, '');
+        return heading || fileName;
+      }
+    }
+  } catch { /* fall back to filename */ }
+  return fileName;
+}
+
+function adrSearch(axisRoot, keywords) {
+  const contextPath = path.join(axisRoot, '.axis', 'context.md');
+  let contextIsFile = false;
+  try { contextIsFile = fs.existsSync(contextPath) && fs.statSync(contextPath).isFile(); } catch { contextIsFile = false; }
+  if (!contextIsFile) fail(`axis: adr axis root not found: ${axisRoot}`, 1);
+  const contextText = fs.readFileSync(contextPath, 'utf8');
+  const parsed = parseAdrIndex(contextText, axisRoot);
+  const diskNames = listAdrFiles(axisRoot);
+  const diskRelPaths = diskNames.map((name) => `docs/adr/${name}`);
+  const diskSet = new Set(diskRelPaths);
+  const indexSet = new Set(parsed.entries.map((entry) => entry.relPath));
+  const stale = parsed.entries.length !== diskNames.length
+    || parsed.entries.some((entry) => !diskSet.has(entry.relPath))
+    || diskRelPaths.some((relPath) => !indexSet.has(relPath));
+  const malformed = !parsed.present || parsed.malformedLine || (parsed.entries.length === 0 && diskNames.length > 0);
+  const queryTokens = new Set();
+  for (const keyword of keywords) {
+    for (const token of tokenizeText(keyword)) queryTokens.add(token);
+  }
+  const adrDir = path.join(axisRoot, 'docs', 'adr');
+  let matches = [];
+  if (malformed) {
+    matches = diskNames.map((name) => {
+      const relPath = `docs/adr/${name}`;
+      const fullPath = path.resolve(axisRoot, relPath);
+      return { path: fullPath, title: adrTitleFromFile(fullPath, name, adrDir), keywords: [], score: 0 };
+    });
+  } else {
+    matches = parsed.entries
+      .filter((entry) => {
+        try { return fs.statSync(path.resolve(axisRoot, entry.relPath)).isFile(); } catch { return false; }
+      })
+      .map((entry) => {
+        const slug = path.basename(entry.relPath, '.md');
+        const lineTokens = new Set(tokenizeText(`${entry.keywords.join(' ')} ${entry.title} ${slug}`));
+        let score = 0;
+        for (const token of queryTokens) {
+          if (lineTokens.has(token)) score++;
+        }
+        return {
+          path: path.resolve(axisRoot, entry.relPath),
+          title: entry.title,
+          keywords: entry.keywords,
+          score,
+        };
+      })
+      .filter((match) => match.score > 0);
+  }
+  matches.sort((a, b) => (b.score - a.score) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return {
+    matches,
+    uncertain: matches.length === 0 && !malformed,
+    index: { present: parsed.present, total: parsed.entries.length, stale, malformed },
+  };
+}
+
+function parseGlossary(text) {
+  const records = [];
+  const avoidMarker = '*Avoid' + ':';
+  for (const raw of text.split(/\r\n|[\r\n]/)) {
+    const line = raw.replace(/\r/g, '');
+    const main = /^-\s+\*\*([^*]+):\*\*\s*(.*?)\s*$/.exec(line);
+    if (!main) continue;
+    const term = main[1].trim();
+    const body = main[2];
+    const markerIndex = body.lastIndexOf(avoidMarker);
+    let definition = body.trim();
+    let avoid = [];
+    if (markerIndex >= 0) {
+      definition = body.slice(0, markerIndex).trim();
+      let avoidText = body.slice(markerIndex + avoidMarker.length).trim();
+      if (avoidText.endsWith('*')) avoidText = avoidText.slice(0, -1).trim();
+      avoid = avoidText.split(',').map((item) => item.trim()).filter(Boolean);
+    }
+    records.push({ term, definition, avoid });
+  }
+  return records;
+}
+
+function caseVariants(value) {
+  return [value.toLowerCase(), value.toLocaleLowerCase('tr')];
+}
+
+function glossarySearch(axisRoot, terms) {
+  const glossaryPath = path.join(axisRoot, '.axis', 'GLOSSARY.md');
+  let glossaryIsFile = false;
+  try { glossaryIsFile = fs.existsSync(glossaryPath) && fs.statSync(glossaryPath).isFile(); } catch { glossaryIsFile = false; }
+  if (!glossaryIsFile) fail(`axis: glossary not found: ${glossaryPath}`, 1);
+  const records = parseGlossary(fs.readFileSync(glossaryPath, 'utf8'));
+  const wanted = new Set(terms.flatMap((term) => caseVariants(term)));
+  const matches = records.filter((record) => {
+    const names = [record.term, ...record.avoid].flatMap((name) => caseVariants(name));
+    return names.some((name) => wanted.has(name));
+  });
+  return { matches, found: matches.length > 0 };
+}
+
 const SELECT_POOLS = {
   plan: (r) => r.kind === 'LOCKED_BRIEF' && r.eligible === true,
   resolve: (r) => r.kind === 'DRAFT_PLAN' && r.eligible === true,
@@ -810,6 +990,16 @@ if (cmd === 'status') {
   if (skill.startsWith('-') || workDir.startsWith('-') || (explicit !== undefined && explicit.startsWith('-'))) fail(USAGE, 2);
   if (!Object.prototype.hasOwnProperty.call(SELECT_POOLS, skill)) fail(USAGE, 2);
   console.log(JSON.stringify(selectDecision(skill, workDir, explicit)));
+} else if (cmd === 'adr') {
+  if (args[0] !== '--json' || args.length < 3) fail(USAGE, 2);
+  if (args.slice(1).some((arg) => arg.startsWith('-'))) fail(USAGE, 2);
+  const axisRoot = path.resolve(args[1]);
+  console.log(JSON.stringify(adrSearch(axisRoot, args.slice(2))));
+} else if (cmd === 'glossary') {
+  if (args[0] !== '--json' || args.length < 3) fail(USAGE, 2);
+  if (args.slice(1).some((arg) => arg.startsWith('-'))) fail(USAGE, 2);
+  const axisRoot = path.resolve(args[1]);
+  console.log(JSON.stringify(glossarySearch(axisRoot, args.slice(2))));
 } else if (cmd === 'discover') {
   if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
   const json = args[0] === '--json';
