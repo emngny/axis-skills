@@ -7,10 +7,10 @@ description: Review repository changes against their execution plan and brief cr
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.
+- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable -> mini-Locate below + warn `shared.md missing; using mini-Locate`; else §Locate absent -> mini-Locate below + warn `shared.md §Locate absent; using mini-Locate`.
 
 ### Mini-Locate
-- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading
+- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
@@ -112,9 +112,9 @@ Review current changes against the selected plan and project constraints.
    - Apply fixes, re-run verification. `set-status` below uses `node <axis_root>/.axis/axis.mjs`.
    | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
    | :--- | :--- | :--- | :--- |
-   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` | leave IN_PROGRESS (marker present or absent; never restore READY_FOR_REVIEW), increment Fix attempts, report failure, no DONE re-review |
-   | S brief | `READY_FOR_REVIEW` | pass -> `set-status <linked brief path> READY_FOR_REVIEW`, then as Plan pass row | S brief verification fails -> brief stays IN_PROGRESS, increment **Fix attempts:** header, report failure, no DONE re-review |
-   - Post-loop fail: increment `- Fix attempts: N/3` first (S: **Fix attempts:** header).
+   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` | leave IN_PROGRESS (marker present or absent; never restore READY_FOR_REVIEW), see post-loop increment once, report failure, no DONE re-review |
+   | S brief | `READY_FOR_REVIEW` | pass -> `set-status <linked brief path> READY_FOR_REVIEW`, then as Plan pass row | S brief verification fails -> brief stays IN_PROGRESS, see post-loop increment once, report failure, no DONE re-review |
+   - Post-loop fail: increment `- Fix attempts: N/3` first, once per failure (S: **Fix attempts:** header).
      - N<3: ask "Fix verification failed. Next step?" — `Fix again (Recommended)`, `Return plan to DRAFT and run ax-resolve` (plan), `Stop here`.
      - N=3: ask `Fix loop exhausted after 3 attempts.` — `Stop here (Recommended)`, `Try one more fix` (reset 0/3, continue), `Return plan to DRAFT and run ax-resolve` (plan).
      - Fix again / Try one more -> continue same session, pre-loop status retained (S: IN_PROGRESS).

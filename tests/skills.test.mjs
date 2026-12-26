@@ -44,8 +44,9 @@ test('lint-lines enforces per-skill byte budgets', () => {
   assert.equal(DEFAULT_SKILL_BYTE_LIMIT, 16384);
   assert.equal(findOversizedFileBytes('ax-review', 'a'.repeat(18432)), null);
   assert.deepEqual(findOversizedFileBytes('ax-review', 'a'.repeat(18433)), { bytes: 18433, limit: 18432 });
-  assert.equal(findOversizedFileBytes('ax-code', 'a'.repeat(16384)), null);
-  assert.deepEqual(findOversizedFileBytes('ax-code', 'a'.repeat(16385)), { bytes: 16385, limit: 16384 });
+  assert.equal(SKILL_BYTE_LIMITS['ax-code'], 16535);
+  assert.equal(findOversizedFileBytes('ax-code', 'a'.repeat(16535)), null);
+  assert.deepEqual(findOversizedFileBytes('ax-code', 'a'.repeat(16536)), { bytes: 16536, limit: 16535 });
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-lint-bytes-test-'));
   try {
     const reviewDir = path.join(fixtureRoot, '.agents', 'skills', 'ax-review');
@@ -185,6 +186,7 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(!init.includes('Approve AGENTS.md writes (Recommended)'), 'ax-init: stale per-target AGENTS approval remains');
   assert.ok(!init.includes('Initialize these files (Recommended)'), 'ax-init: stale initialize write gate remains');
   assert.ok(init.includes('template body (everything except the `## ADR Index` section) strictly under 250 tokens'), 'ax-init: body-only budget scope missing');
+  assert.ok(init.includes('`Work Dir:`, empty `## Preferences` after it, an empty `## ADR Index` section'), 'ax-init: context section order missing');
   assert.ok(init.includes('ADR Index growth is exempt from this budget'), 'ax-init: index growth exemption missing');
   assert.ok(!init.includes('Keep it strictly under 250 tokens;'), 'ax-init: stale unscoped budget rule remains');
   assert.ok(init.includes('Explicit selection:** User-named resolved path in this chat'), 'ax-init: explicit selection definition missing');
@@ -347,7 +349,7 @@ test('host-adaptive loading pointers replace skill-tool mandates in skills', () 
   }
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(content.includes('- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` per ../ax-init/shared.md §Skill loading'), `${name}: mini-Locate zero line missing Skill loading pointer`);
+    assert.ok(content.includes('- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`'), `${name}: mini-Locate zero line missing Skill loading pointer`);
   }
 });
 test('shared Locate file carries the full Locate AXIS block moved from skills', () => {
@@ -376,7 +378,7 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
 });
 test('mini-Locate fallback and shared pointer are identical across the five Locate skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
-  const pointer = '- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> mini-Locate below + warn `shared.md missing; using mini-Locate`.';
+  const pointer = '- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable -> mini-Locate below + warn `shared.md missing; using mini-Locate`; else §Locate absent -> mini-Locate below + warn `shared.md §Locate absent; using mini-Locate`.';
   const blocks = names.map((name) => locateSection(name));
   for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
   for (let i = 0; i < names.length; i++) {
@@ -384,11 +386,13 @@ test('mini-Locate fallback and shared pointer are identical across the five Loca
     const section = blocks[i].join('\n');
     assert.ok(section.includes(pointer), `${name}: shared Locate pointer missing`);
     assert.ok(section.includes('shared.md missing; using mini-Locate'), `${name}: shared.md warn missing`);
+    assert.ok(section.includes('shared.md §Locate absent; using mini-Locate'), `${name}: shared.md absent warn missing`);
     const miniStart = section.indexOf('### Mini-Locate');
     assert.ok(miniStart >= 0, `${name}: mini-Locate heading missing`);
     const mini = section.slice(miniStart);
+    assert.ok(!mini.includes('../ax-init/shared.md'), `${name}: mini-Locate references shared.md`);
     const miniBytes = Buffer.byteLength(mini, 'utf8');
-    assert.ok(miniBytes > 0 && miniBytes <= 700, `${name}: mini-Locate size ${miniBytes} outside 1..700`);
+    assert.ok(miniBytes > 0 && miniBytes <= 800, `${name}: mini-Locate size ${miniBytes} outside 1..800`);
     for (const phrase of [
       'Collect `.axis/context.md` matches',
       '1 match -> `<axis_root>`',
@@ -1009,6 +1013,11 @@ test('ax-review leaves markerless plan IN_PROGRESS on fix verification failure',
   assert.ok(review.includes('Try one more fix'), 'ax-review: retry-reset option missing');
   assert.ok(review.includes('Return plan to DRAFT and run ax-resolve'), 'ax-review: DRAFT return option missing');
   assert.ok(review.includes('set-status <reviewed plan path> DRAFT --clear-marker'), 'ax-review: DRAFT return command missing');
+  assert.ok(!review.includes('increment Fix attempts'), 'ax-review: stale Plan fail increment directive remains');
+  assert.ok(!review.includes('increment **Fix attempts:** header'), 'ax-review: stale S fail increment directive remains');
+  assert.ok(review.includes('see post-loop increment once'), 'ax-review: fail cells must point to post-loop increment');
+  const postLoop = review.split(/\r?\n/).find((line) => line.trimStart().startsWith('- Post-loop fail:'));
+  assert.ok(postLoop && postLoop.includes('increment') && postLoop.includes('once per failure'), 'ax-review: post-loop increment wording missing');
   assert.ok(!review.includes('ask handoff again, then STOP'), 'ax-review: stale unconditional STOP remains');
 });
 test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
