@@ -10,7 +10,7 @@ const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN
 
 const [cmd, ...args] = process.argv.slice(2);
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir]';
 
 const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
 
@@ -432,6 +432,189 @@ function discoverEntries(dir) {
   return { decisionRecords, nextBuckets };
 }
 
+// --- locate and select ---
+function locateCandidates(startDir) {
+  const candidates = [];
+  let current = path.resolve(startDir);
+  while (true) {
+    candidates.push(current);
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  let childNames = [];
+  try {
+    childNames = fs.readdirSync(startDir, { withFileTypes: true })
+      .filter((entry) => {
+        if (entry.isDirectory()) return true;
+        if (!entry.isSymbolicLink()) return false;
+        try { return fs.statSync(path.join(startDir, entry.name)).isDirectory(); } catch { return false; }
+      })
+      .map((entry) => entry.name)
+      .sort();
+  } catch { /* unreachable after start dir existence check */ }
+  for (const name of childNames) {
+    const child = path.join(startDir, name);
+    if (fs.existsSync(path.join(child, '.git'))) candidates.push(path.resolve(child));
+  }
+  const seen = new Set();
+  const unique = [];
+  for (const candidate of candidates) {
+    const resolved = path.resolve(candidate);
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+    unique.push(resolved);
+  }
+  return unique;
+}
+
+function parsePreferences(text) {
+  const lines = text.split(/\r\n|[\r\n]/);
+  const start = lines.findIndex((line) => line.trim() === '## Preferences');
+  if (start < 0) return { preferences: {}, preferencesPresent: false };
+  const preferences = {};
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trimStart().startsWith('## ')) break;
+    const match = /^-\s+\*\*([^*:]+):\*\*\s*(.*)$/.exec(line);
+    if (!match) continue;
+    const key = match[1].trim();
+    if (!Object.prototype.hasOwnProperty.call(preferences, key)) preferences[key] = match[2].trim();
+  }
+  return { preferences, preferencesPresent: true };
+}
+
+function resolveWorkDirValue(axisRoot, text) {
+  const match = /^Work Dir:[ \t]*(.*)$/m.exec(text);
+  const value = match ? match[1].trim() : '';
+  if (!value) return path.join(axisRoot, '.axis', 'work');
+  return path.isAbsolute(value) ? value : path.resolve(axisRoot, value);
+}
+
+const SELECT_POOLS = {
+  plan: (r) => r.kind === 'LOCKED_BRIEF' && r.eligible === true,
+  resolve: (r) => r.kind === 'DRAFT_PLAN' && r.eligible === true,
+  code: (r) => (r.kind === 'READY_PLAN' || r.kind === 'LOCKED_S_BRIEF') && r.eligible === true,
+  review: (r) => (r.kind === 'READY_FOR_REVIEW_PLAN' || r.kind === 'READY_FOR_REVIEW_S_BRIEF') && r.eligible === true,
+};
+
+const CODE_RECOVERY_KINDS = new Set(['MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
+
+function selectDecision(skill, workDir, explicit) {
+  const { decisionRecords } = discoverEntries(workDir);
+  const base = path.resolve(workDir);
+  const withPath = (record) => ({ ...record, path: path.resolve(workDir, record.name) });
+  const recoveryCopy = (record) => ({ ...withPath(record), needsGitCheck: true });
+  const pool = decisionRecords.filter(SELECT_POOLS[skill]).map(withPath);
+  const result = {
+    skill,
+    action: null,
+    pool,
+    planned: [],
+    recovery: [],
+    explicit: null,
+    explicitError: null,
+    reason: null,
+    route: null,
+  };
+  if (skill === 'code') {
+    result.recovery = decisionRecords.filter((r) => CODE_RECOVERY_KINDS.has(r.kind)).map(recoveryCopy);
+  }
+  if (explicit !== undefined) {
+    const target = path.isAbsolute(explicit) ? path.resolve(explicit) : path.resolve(base, explicit);
+    let baseReal = base;
+    try { baseReal = fs.realpathSync(base); } catch { baseReal = base; }
+    let targetReal = target;
+    try { if (fs.existsSync(target)) targetReal = fs.realpathSync(target); } catch { targetReal = target; }
+    const baseKey = process.platform === 'win32' ? baseReal.toLowerCase() : baseReal;
+    const targetKey = process.platform === 'win32' ? targetReal.toLowerCase() : targetReal;
+    const rel = path.relative(baseKey, targetKey);
+    const inside = rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+    if (!inside) {
+      result.action = 'stop';
+      result.explicitError = `explicit selection outside work dir: ${explicit}`;
+      return result;
+    }
+    let isFile = false;
+    try { isFile = fs.existsSync(target) && fs.statSync(target).isFile(); } catch { isFile = false; }
+    if (!isFile) {
+      result.action = 'stop';
+      result.explicitError = `explicit selection not found: ${explicit}`;
+      return result;
+    }
+    const record = decisionRecords.find((r) => dedupeKey(path.resolve(workDir, r.name)) === dedupeKey(target));
+    if (!record) {
+      result.action = 'stop';
+      result.explicitError = 'no matching entry';
+      return result;
+    }
+    result.explicit = withPath(record);
+    if (skill === 'resolve') {
+      if (record.kind === 'BLOCKED_READY_PLAN') {
+        result.action = 'admitted-repair-only';
+        return result;
+      }
+      if (record.kind === 'STALE_READY_PLAN') {
+        const next = record.next || '';
+        if (next.startsWith('/ax-resolve')) {
+          result.action = 'admitted-repair-only';
+          return result;
+        }
+        if (next.startsWith('/ax-grill')) {
+          result.action = 'route';
+          result.route = '/ax-grill';
+          return result;
+        }
+      }
+    }
+    if (skill === 'code' && record.kind === 'BLOCKED_READY_PLAN') {
+      result.action = 'route';
+      result.route = record.next;
+      return result;
+    }
+    if (skill === 'review') {
+      if (record.kind === 'LOCKED_S_BRIEF') {
+        result.action = 'route';
+        result.route = '/ax-code';
+        return result;
+      }
+      if (record.kind === 'READY_PLAN') {
+        result.action = 'proceed';
+        result.reason = 'inspection-mode';
+        return result;
+      }
+    }
+    if (record.eligible === true) {
+      result.action = 'proceed';
+      return result;
+    }
+    result.action = 'stop';
+    result.reason = record.reason;
+    return result;
+  }
+  if (pool.length === 1) {
+    result.action = 'auto-select';
+  } else if (pool.length > 1) {
+    result.action = 'ask';
+  } else if (skill === 'plan') {
+    result.action = 'route';
+    result.route = 'list-planned';
+    result.planned = decisionRecords.filter((r) => r.kind === 'PLANNED_BRIEF').map(withPath);
+  } else if (skill === 'resolve') {
+    result.action = 'route';
+    const hasReview = decisionRecords.some((r) => r.kind === 'READY_FOR_REVIEW_PLAN' || r.kind === 'READY_FOR_REVIEW_S_BRIEF');
+    result.route = hasReview ? '/ax-review' : '/ax-plan';
+  } else if (skill === 'code') {
+    result.action = 'route';
+    result.route = 'empty-records';
+  } else {
+    result.action = 'route';
+    result.route = 'review-zero-pool';
+    result.recovery = decisionRecords.filter((r) => !SELECT_POOLS.review(r)).map(recoveryCopy);
+  }
+  return result;
+}
+
 function formatDiscoverLines(decisionRecords) {
   const plain = new Set(['READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
   const lines = [];
@@ -596,6 +779,37 @@ if (cmd === 'status') {
   const file = dryRun ? args[1] : args[0];
   if (!file) fail(USAGE, 2);
   completePlan(file, dryRun);
+} else if (cmd === 'locate') {
+  if (args[0] !== '--json' || args.length > 2 || (args.length === 2 && args[1].startsWith('-'))) fail(USAGE, 2);
+  const startDir = path.resolve(args[1] || process.cwd());
+  if (!fs.existsSync(startDir) || !fs.statSync(startDir).isDirectory()) fail(`axis: locate start dir not found: ${startDir}`, 1);
+  const matches = locateCandidates(startDir).filter((dir) => {
+    try { return fs.statSync(path.join(dir, '.axis', 'context.md')).isFile(); } catch { return false; }
+  });
+  const result = {
+    matches,
+    axisRoot: matches.length === 1 ? matches[0] : null,
+    workDir: null,
+    preferences: {},
+    preferencesPresent: false,
+  };
+  if (matches.length === 1) {
+    const text = fs.readFileSync(path.join(matches[0], '.axis', 'context.md'), 'utf8');
+    const parsed = parsePreferences(text);
+    result.workDir = resolveWorkDirValue(matches[0], text);
+    result.preferences = parsed.preferences;
+    result.preferencesPresent = parsed.preferencesPresent;
+  }
+  console.log(JSON.stringify(result));
+  if (matches.length === 0) process.exitCode = 1;
+} else if (cmd === 'select') {
+  if (args[0] !== '--json' || args.length < 3 || args.length > 4) fail(USAGE, 2);
+  const skill = args[1];
+  const workDir = args[2];
+  const explicit = args[3];
+  if (skill.startsWith('-') || workDir.startsWith('-') || (explicit !== undefined && explicit.startsWith('-'))) fail(USAGE, 2);
+  if (!Object.prototype.hasOwnProperty.call(SELECT_POOLS, skill)) fail(USAGE, 2);
+  console.log(JSON.stringify(selectDecision(skill, workDir, explicit)));
 } else if (cmd === 'discover') {
   if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
   const json = args[0] === '--json';

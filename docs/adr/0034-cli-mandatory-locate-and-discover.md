@@ -1,0 +1,9 @@
+# 0034: CLI-mandatory locate and discover interpretation
+Status: Accepted
+Context: Token-efficiency parts 1-2 centralized shared skill text in `ax-init/shared.md` and converted verbatim test pins to structural checks, while deliberately keeping embedded fallbacks (mini-Locate, sync options, stage-precedence line) so standalone installs keep working (ADR-0029). The remaining large prose blocks in skill bodies are the Locate procedure and the per-skill interpretation of `axis.mjs discover --json` records (selection pools, eligibility, next-step routing), repeated with stage-specific variations across five skills and re-derived by the agent on every run.
+Decision: Move locate resolution and discover-record interpretation into `axis.mjs` commands whose compact output the skills consume directly. For locate and discover interpretation the CLI is mandatory: when the command is absent from the resolved `axis.mjs`, the skill stops and reports instead of falling back to embedded prose. `ax-init` remains the path that creates or updates `axis.mjs` (existing sync gate), so a missing command is repaired by loading `ax-init`, not by a parallel prose implementation. Embedded fallbacks outside this scope (mini-Locate body text, sync fallback options, stage-precedence line) stay as ADR-0029 decided. This narrows ADR-0029's fallback preservation to sync/audit/stage surfaces only.
+Consequences:
+- Skill bodies shrink rule text for locate and selection; the agent stops re-deriving record routing from prose on every run.
+- Standalone installs with an older `axis.mjs` stop at locate/discover steps until `ax-init` updates the CLI; degraded prose operation no longer exists for those two surfaces.
+- `axis.mjs` becomes the single home of selection semantics, pinned by CLI tests (`tests/axis.test.mjs`) instead of per-skill prose pins.
+- ADR-0029 byte budgets stay unchanged; freed headroom funds future decompression.

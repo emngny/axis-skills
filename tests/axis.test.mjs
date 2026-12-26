@@ -2328,3 +2328,327 @@ test('axis.mjs allows ..notes.md inside workDir and rejects escaping symlinks', 
     assert.equal(inArch.status, 0, inArch.stderr);
   }, { cwdSubdir: 'work' });
 });
+
+function selectFixture() {
+  return {
+    '01-2026-01-01-locked-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
+    '01-2026-01-01-locked-second-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
+    '01-2026-01-01-planned-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-ready-plan.md\n**Plan:** 02-2026-01-01-blocked-plan.md\n',
+    '02-2026-01-01-ready-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-planned-brief.md\n',
+    '01-2026-01-01-s-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n',
+    '02-2026-01-01-draft-plan.md': '# Plan\n**Status:** DRAFT\n',
+    '02-2026-01-01-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+    '01-2026-01-01-s-rfr-brief.md': '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n## Implementation Steps\n- x\n',
+    '02-2026-01-01-markerless-plan.md': '# Plan\n**Status:** IN_PROGRESS\n',
+    '02-2026-01-01-wip-plan.md': '# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+    '01-2026-01-01-wip-s-brief.md': '# Brief\n**Status:** IN_PROGRESS\n**Size:** S\n## Implementation Steps\n- x\n',
+    '01-2026-01-01-wip-brief.md': '# Brief\n**Status:** IN_PROGRESS\n',
+    '02-2026-01-01-blocked-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-planned-brief.md\n**Depends-On:** 02-2026-01-01-draft-plan.md\n',
+    '02-2026-01-01-stale-resolve-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-locked-brief.md\n',
+    '02-2026-01-01-stale-grill-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-missing-brief.md\n',
+  };
+}
+
+test('axis.mjs locate --json resolves single axis root, workDir, and preferences', () => {
+  const context = '# AXIS Context\n\nWork Dir: relative/work\n\n## Preferences\n- **review-scope:** working-tree\n- **commit:** commit-push\n- **commit:** never\n\n## ADR Index\n';
+  withAxisDir({ '.axis/context.md': context }, (dir, axis) => {
+    const r = axis(['locate', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.equal(r.stdout.trim().split('\n').length, 1);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      matches: [path.resolve(dir)],
+      axisRoot: path.resolve(dir),
+      workDir: path.resolve(dir, 'relative', 'work'),
+      preferences: { 'review-scope': 'working-tree', commit: 'commit-push' },
+      preferencesPresent: true,
+    });
+  });
+});
+
+test('axis.mjs locate --json finds ancestor from nested cwd and handles Work Dir variants', () => {
+  withAxisDir({ '.axis/context.md': '# Context\n\nWork Dir: .axis/custom\n' }, (nested, axis) => {
+    const root = path.resolve(nested, '..', '..');
+    const r = axis(['locate', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out, {
+      matches: [root],
+      axisRoot: root,
+      workDir: path.resolve(root, '.axis/custom'),
+      preferences: {},
+      preferencesPresent: false,
+    });
+  }, { cwdSubdir: 'sub/deep' });
+  withAxisDir({ '.axis/context.md': '# Context\n\n## Preferences\n\n## ADR Index\n' }, (dir, axis) => {
+    const r = axis(['locate', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.workDir, path.join(dir, '.axis', 'work'));
+    assert.deepEqual(out.preferences, {});
+    assert.equal(out.preferencesPresent, true);
+  });
+  withAxisDir({ '.axis/context.md': '# Context\n' }, (dir, axis) => {
+    fs.writeFileSync(path.join(dir, '.axis', 'context.md'), `# Context\n\nWork Dir: ${path.join(dir, 'absolute-work')}\n`);
+    const out = JSON.parse(axis(['locate', '--json', dir]).stdout);
+    assert.equal(out.workDir, path.join(dir, 'absolute-work'));
+  });
+});
+
+test('axis.mjs locate --json orders matches self before ancestor before sorted child repos', () => {
+  withAxisDir({
+    '.axis/context.md': '# Root\n',
+    'repo/.axis/context.md': '# Repo\n\nWork Dir: .axis/work\n',
+    'repo/child-b/.git/config': 'gitdir: x\n',
+    'repo/child-b/.axis/context.md': '# Child B\n',
+    'repo/child-a/.git': 'gitdir: x\n',
+    'repo/child-a/.axis/context.md': '# Child A\n',
+    'repo/not-a-repo/.axis/context.md': '# Not repo\n',
+    'repo/no-context/.git': 'gitdir: x\n',
+  }, (dir, axis) => {
+    const repo = path.resolve(dir, 'repo');
+    const r = axis(['locate', '--json', repo]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.deepEqual(out.matches, [repo, path.resolve(dir), path.resolve(repo, 'child-a'), path.resolve(repo, 'child-b')]);
+    assert.equal(out.axisRoot, null);
+    assert.equal(out.workDir, null);
+    assert.deepEqual(out.preferences, {});
+    assert.equal(out.preferencesPresent, false);
+  });
+});
+
+test('axis.mjs locate --json handles zero matches, missing start dir, and usage errors', () => {
+  withAxisDir({}, (dir, axis) => {
+    const zero = axis(['locate', '--json', dir]);
+    assert.equal(zero.status, 1);
+    assert.equal(zero.stderr, '');
+    assert.deepEqual(JSON.parse(zero.stdout), {
+      matches: [],
+      axisRoot: null,
+      workDir: null,
+      preferences: {},
+      preferencesPresent: false,
+    });
+    const missing = axis(['locate', '--json', path.join(dir, 'nope')]);
+    assert.equal(missing.status, 1);
+    assert.equal(missing.stdout, '');
+    assert.ok(missing.stderr.includes('axis: locate start dir not found:'), missing.stderr);
+    const noJson = axis(['locate', dir]);
+    assert.equal(noJson.status, 2);
+    assert.equal(noJson.stdout, '');
+    assert.ok(noJson.stderr.startsWith('axis: usage:'), noJson.stderr);
+    const bogus = axis(['locate', '--json', '--bogus']);
+    assert.equal(bogus.status, 2);
+    assert.equal(bogus.stdout, '');
+    assert.ok(bogus.stderr.startsWith('axis: usage:'), bogus.stderr);
+    for (const args of [['locate', '--json', '-x'], ['locate', '-j', dir]]) {
+      const r = axis(args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '');
+      assert.ok(r.stderr.startsWith('axis: usage:'), r.stderr);
+    }
+  });
+});
+
+test('axis.mjs select --json derives skill pools and non-explicit decisions', () => {
+  withAxisDir(selectFixture(), (dir, axis) => {
+    const read = (args) => {
+      const r = axis(['select', '--json', ...args]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    const rec = (name, kind, eligible, reason, next) => ({ name, kind, eligible, reason, next, path: path.resolve(dir, name) });
+    const plan = read(['plan', dir]);
+    assert.equal(plan.skill, 'plan');
+    assert.equal(plan.action, 'ask');
+    assert.deepEqual(plan.pool, [
+      rec('01-2026-01-01-locked-brief.md', 'LOCKED_BRIEF', true, 'LOCKED brief without Plan lines', '/ax-plan 01-2026-01-01-locked-brief.md'),
+      rec('01-2026-01-01-locked-second-brief.md', 'LOCKED_BRIEF', true, 'LOCKED brief without Plan lines', '/ax-plan 01-2026-01-01-locked-second-brief.md'),
+    ]);
+    assert.deepEqual(plan.planned, []);
+    assert.deepEqual(plan.recovery, []);
+    const resolve = read(['resolve', dir]);
+    assert.equal(resolve.action, 'auto-select');
+    assert.deepEqual(resolve.pool, [rec('02-2026-01-01-draft-plan.md', 'DRAFT_PLAN', true, 'DRAFT plan', '/ax-resolve 02-2026-01-01-draft-plan.md')]);
+    const code = read(['code', dir]);
+    assert.equal(code.action, 'ask');
+    assert.deepEqual(code.pool, [
+      rec('01-2026-01-01-s-brief.md', 'LOCKED_S_BRIEF', true, 'LOCKED S brief with Implementation Steps', '/ax-code 01-2026-01-01-s-brief.md'),
+      rec('02-2026-01-01-ready-plan.md', 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', '/ax-code 02-2026-01-01-ready-plan.md'),
+    ]);
+    assert.equal(code.pool.every((r) => !('needsGitCheck' in r)), true);
+    assert.deepEqual(code.recovery.map((r) => [r.name, r.kind, r.needsGitCheck]), [
+      ['01-2026-01-01-wip-brief.md', 'IN_PROGRESS_BRIEF', true],
+      ['01-2026-01-01-wip-s-brief.md', 'IN_PROGRESS_S_BRIEF', true],
+      ['02-2026-01-01-markerless-plan.md', 'MARKERLESS_IN_PROGRESS', true],
+      ['02-2026-01-01-wip-plan.md', 'IN_PROGRESS_PLAN', true],
+    ]);
+    const review = read(['review', dir]);
+    assert.equal(review.action, 'ask');
+    assert.deepEqual(review.pool, [
+      rec('01-2026-01-01-s-rfr-brief.md', 'READY_FOR_REVIEW_S_BRIEF', true, 'READY_FOR_REVIEW S brief awaiting ax-review', '/ax-review 01-2026-01-01-s-rfr-brief.md'),
+      rec('02-2026-01-01-rfr-plan.md', 'READY_FOR_REVIEW_PLAN', true, 'READY_FOR_REVIEW plan awaiting ax-review', '/ax-review 02-2026-01-01-rfr-plan.md'),
+    ]);
+  });
+});
+
+test('axis.mjs select --json covers zero-pool routes and recovery', () => {
+  withAxisDir({
+    '01-2026-01-01-planned-brief.md': '# Brief\n**Status:** PLANNED\n',
+    '02-2026-01-01-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+  }, (dir, axis) => {
+    const read = (args) => {
+      const r = axis(['select', '--json', ...args]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    const plan = read(['plan', dir]);
+    assert.equal(plan.action, 'route');
+    assert.equal(plan.route, 'list-planned');
+    assert.deepEqual(plan.planned.map((r) => r.name), ['01-2026-01-01-planned-brief.md']);
+    assert.equal(plan.planned[0].path, path.resolve(dir, '01-2026-01-01-planned-brief.md'));
+    const reviewRoute = read(['resolve', dir]);
+    assert.equal(reviewRoute.action, 'route');
+    assert.equal(reviewRoute.route, '/ax-review');
+  });
+  withAxisDir({}, (dir, axis) => {
+    const r = axis(['select', '--json', 'resolve', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'route');
+    assert.equal(out.route, '/ax-plan');
+  });
+  withAxisDir({ '02-2026-01-01-draft-plan.md': '# Plan\n**Status:** DRAFT\n' }, (dir, axis) => {
+    const codeRun = axis(['select', '--json', 'code', dir]);
+    assert.equal(codeRun.status, 0, codeRun.stderr);
+    assert.equal(codeRun.stderr, '');
+    const code = JSON.parse(codeRun.stdout);
+    assert.equal(code.action, 'route');
+    assert.equal(code.route, 'empty-records');
+    assert.deepEqual(code.recovery, []);
+    const reviewRun = axis(['select', '--json', 'review', dir]);
+    assert.equal(reviewRun.status, 0, reviewRun.stderr);
+    assert.equal(reviewRun.stderr, '');
+    const review = JSON.parse(reviewRun.stdout);
+    assert.equal(review.action, 'route');
+    assert.equal(review.route, 'review-zero-pool');
+    assert.deepEqual(review.recovery.map((r) => r.name), ['02-2026-01-01-draft-plan.md']);
+    assert.equal(review.recovery[0].needsGitCheck, true);
+  });
+});
+
+test('axis.mjs select --json handles explicit matches, special routes, and explicit errors', () => {
+  withAxisDir({ ...selectFixture(), 'notes.md': '# Notes\n' }, (dir, axis) => {
+    const read = (args) => {
+      const r = axis(['select', '--json', ...args]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    const planProceed = read(['plan', dir, '01-2026-01-01-locked-brief.md']);
+    assert.equal(planProceed.action, 'proceed');
+    assert.equal(planProceed.explicit.name, '01-2026-01-01-locked-brief.md');
+    assert.equal(planProceed.explicit.path, path.resolve(dir, '01-2026-01-01-locked-brief.md'));
+    const planPlanned = read(['plan', dir, '01-2026-01-01-planned-brief.md']);
+    assert.equal(planPlanned.action, 'proceed');
+    const resolveBlocked = read(['resolve', dir, '02-2026-01-01-blocked-plan.md']);
+    assert.equal(resolveBlocked.action, 'admitted-repair-only');
+    const resolveStale = read(['resolve', dir, '02-2026-01-01-stale-resolve-plan.md']);
+    assert.equal(resolveStale.action, 'admitted-repair-only');
+    const resolveGrill = read(['resolve', dir, '02-2026-01-01-stale-grill-plan.md']);
+    assert.equal(resolveGrill.action, 'route');
+    assert.equal(resolveGrill.route, '/ax-grill');
+    const codeBlocked = read(['code', dir, '02-2026-01-01-blocked-plan.md']);
+    assert.equal(codeBlocked.action, 'route');
+    assert.equal(codeBlocked.route, '/ax-resolve 02-2026-01-01-draft-plan.md');
+    const reviewLocked = read(['review', dir, '01-2026-01-01-s-brief.md']);
+    assert.equal(reviewLocked.action, 'route');
+    assert.equal(reviewLocked.route, '/ax-code');
+    const reviewReady = read(['review', dir, '02-2026-01-01-ready-plan.md']);
+    assert.equal(reviewReady.action, 'proceed');
+    assert.equal(reviewReady.reason, 'inspection-mode');
+    const codeStop = read(['code', dir, '02-2026-01-01-markerless-plan.md']);
+    assert.equal(codeStop.action, 'stop');
+    assert.equal(codeStop.reason, 'IN_PROGRESS without READY provenance marker');
+    assert.equal(codeStop.explicit.name, '02-2026-01-01-markerless-plan.md');
+    const byPath = read(['plan', dir, path.join(dir, '01-2026-01-01-locked-brief.md')]);
+    assert.equal(byPath.action, 'proceed');
+    const noMatch = read(['plan', dir, 'notes.md']);
+    assert.equal(noMatch.action, 'stop');
+    assert.equal(noMatch.explicitError, 'no matching entry');
+    assert.equal(noMatch.explicit, null);
+    const outside = read(['plan', dir, '../outside.md']);
+    assert.equal(outside.action, 'stop');
+    assert.equal(outside.explicitError, 'explicit selection outside work dir: ../outside.md');
+    const siblingArg = '../' + path.basename(dir) + '-sibling.md';
+    const sibling = read(['plan', dir, siblingArg]);
+    assert.equal(sibling.action, 'stop');
+    assert.equal(sibling.explicitError, `explicit selection outside work dir: ${siblingArg}`);
+    const notFound = read(['plan', dir, '02-2026-01-01-absent-plan.md']);
+    assert.equal(notFound.action, 'stop');
+    assert.equal(notFound.explicitError, 'explicit selection not found: 02-2026-01-01-absent-plan.md');
+  });
+});
+
+test('axis.mjs locate/select usage lines and missing-command stub behavior', () => {
+  withAxisDir({}, (dir, axis) => {
+    const unknown = axis(['bogus']);
+    assert.equal(unknown.status, 2);
+    assert.ok(unknown.stderr.startsWith('axis: usage:'), unknown.stderr);
+    assert.ok(unknown.stderr.includes('locate --json'), unknown.stderr);
+    assert.ok(unknown.stderr.includes('select --json'), unknown.stderr);
+    const badSkill = axis(['select', '--json', 'bogus', dir]);
+    assert.equal(badSkill.status, 2);
+    assert.equal(badSkill.stdout, '');
+    for (const args of [
+      ['select', '--json', '-p', dir],
+      ['select', '--json', 'plan', '-work'],
+      ['select', '--json', 'plan', dir, '-explicit'],
+    ]) {
+      const r = axis(args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '');
+      assert.ok(r.stderr.startsWith('axis: usage:'), r.stderr);
+    }
+    const missingWorkDir = axis(['select', '--json', 'plan', path.join(dir, 'nope')]);
+    assert.equal(missingWorkDir.status, 1);
+    assert.equal(missingWorkDir.stdout, '');
+  });
+  withAxisDir({ 'axis.mjs': "console.error('axis: usage: legacy'); process.exit(2);\n" }, (dir, axis) => {
+    const locate = axis(['locate', '--json', dir]);
+    assert.equal(locate.status, 2);
+    assert.ok(locate.stderr.startsWith('axis: usage:'), locate.stderr);
+    const select = axis(['select', '--json', 'plan', dir]);
+    assert.equal(select.status, 2);
+    assert.ok(select.stderr.startsWith('axis: usage:'), select.stderr);
+  });
+});
+
+test('axis.mjs locate --json includes symlink/junction child repos', (t) => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-link-target-'));
+  try {
+    fs.mkdirSync(path.join(target, '.git'));
+    fs.mkdirSync(path.join(target, '.axis'));
+    fs.writeFileSync(path.join(target, '.axis', 'context.md'), '# Linked\n');
+    withAxisDir({}, (dir, axis) => {
+      const link = path.join(dir, 'linked-repo');
+      try {
+        fs.symlinkSync(target, link, 'junction');
+      } catch (err) {
+        t.skip(`junction creation unavailable: ${err.code || err.message}`);
+        return;
+      }
+      const r = axis(['locate', '--json', dir]);
+      assert.equal(r.status, 0, r.stderr);
+      const out = JSON.parse(r.stdout);
+      assert.deepEqual(out.matches, [path.resolve(link)]);
+      assert.equal(out.axisRoot, path.resolve(link));
+    });
+  } finally {
+    fs.rmSync(target, { recursive: true, force: true });
+  }
+});
