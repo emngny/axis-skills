@@ -56,7 +56,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - Only when the audit finds a broken Depends-On ring or the user routes for repair; no gating decision here.
 - After `Locate AXIS`, apply `Artifact Identity`; if no valid brief/plan pair exists, follow its prerequisite or selection blocker.
 - Never use fixed legacy paths in place of resolved artifact paths.
-- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)` (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked).
+- ALWAYS ask user questions (including handoff) via the host's native question tool as multiple-choice options, with exactly one marked `(Recommended)` (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked on same-chat-Recommended handoffs only).
   - Fall back to plain text only if no such tool exists.
 - Once per chat before `axis.mjs`: `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
   Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
@@ -107,9 +107,10 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Script missing -> load `ax-init` per ../ax-init/shared.md §Skill loading to create it. Exit nonzero -> stop, report exact path/command/exit, edit nothing further.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
-   - `auto-continue=on` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).
+   - `auto-continue=on` + plan `Size:** M` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (4->5); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - If the plan `**Size:** M`, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Continue with ax-code in this chat (Recommended)`, `Start fresh chat & run ax-code`, `Audit again`, `Stop here`).
+   - Otherwise (Size L, or missing/unrecognized): `auto-continue=on` -> print `auto-continue ignored for fresh-chat handoff` only when stored on, then ask below.
    - Otherwise, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Start a fresh chat for `ax-code`?"* (Options: `Start fresh chat & run ax-code (Recommended)`, `Continue with ax-code in this chat`, `Audit again`, `Stop here`).
    - On `Continue with ax-code in this chat`, load `ax-code` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, print the handoff block (bare `/ax-code` on its own line, then `<selected_plan_path>` on the next line), then end.

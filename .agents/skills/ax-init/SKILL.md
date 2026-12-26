@@ -53,7 +53,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - `- **review-scope:** ask|full|working-tree`
      - `- **commit:** ask|commit|commit-push|never`
      - `- **push-default-branch:** ask|allowed|blocked`
-     - `- **auto-continue:** ask|on|off`
+     - `- **auto-continue:** ask|on|off (on = same-chat-Recommended handoffs only)`
      - `- **grill-triage:** ask|S|M|L`
      - Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.
      - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat instruction wins for the run (stored unchanged unless always); safety stops (S-boundary exceeded, recovery prompts, blocker escalation, illegal transitions) win and ask (preference ignored).
@@ -136,7 +136,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - Markers absent -> append complete marked block.
      - Repeat must not add another block.
      - Make AXIS paths relative to AGENTS.md.
-   - Denied/unanswered follows bundle denial rule (no AGENTS write, stop before step 10).
+   - Denied/unanswered follows bundle denial rule.
    - If malformed-marker repair approved in step 3, shown diff covers only remaining block write.
 10. **Report & Handoff:** Print 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with path.
    - Determine calling skill: skill auto-loaded ax-init, if any (direct: none; unidentifiable: unknown).

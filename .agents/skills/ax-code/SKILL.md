@@ -116,7 +116,9 @@ Implement the selected plan exactly as specified, including unit tests (unless w
      - Written code stays in tree (no revert); re-READY resume maps existing code to Atomic Steps.
    - `Continue despite contradiction` -> plan records `- Deviation: <contradiction + touched files>` in Verification; `S` reports the deviation in chat only (brief body unchanged); continue.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
-   - `auto-continue=on` -> load `ax-review` per ../ax-init/shared.md §Skill loading unasked (`Preference applied: auto-continue=on`).
+   - For a plan: read `Size:**` from the selected plan header; missing/unrecognized -> L.
+   - `auto-continue=on` + S brief or plan `Size:** M` -> load `ax-review` per ../ax-init/shared.md §Skill loading unasked (`Preference applied: auto-continue=on`).
+   - `auto-continue=on` + plan `Size:** L` (or missing/unrecognized) -> print `auto-continue ignored for fresh-chat handoff`, then ask the plan question below.
    - At `ask`, add `Continue and remember auto-continue` (not Recommended) if cap allows (4->5), else always-wording saves `auto-continue=on`.
    - For an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
    - For a plan: native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
