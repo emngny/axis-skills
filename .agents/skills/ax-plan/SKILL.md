@@ -86,6 +86,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Eliminate every implicit assumption.
    - Define inputs, outputs, error states, reused helpers, execution order.
    - Map every affected file to its Git repository and list each affected repository once under `Repository Review Bases`.
+   - Selected brief carries `**Partial code:**` -> read its listed paths first; map each into File Map/Atomic Steps as existing partial code to reuse or complete, never plan a blind rewrite of a listed file.
    - Repository scope unclear -> ask user before drafting.
    - Record an established comparison branch as fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` ref, or full commit object ID; write `Unknown—ask at review` when base unknown.
    - Do not invent a base or ask for an unknown base during planning.

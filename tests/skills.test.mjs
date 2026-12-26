@@ -232,6 +232,18 @@ test('ax-code reports S-brief baseline in chat and fix attempts in brief header'
   assert.ok(code.includes('set-status <selected brief path> IN_PROGRESS'), 'ax-code: S-start IN_PROGRESS missing');
   assert.ok(code.includes('Partial code'), 'ax-code: Partial code header missing');
   assert.ok(!code.includes('without editing the `LOCKED` S brief'), 'ax-code: stale chat-only counter rule remains');
+  assert.ok(code.includes('BEFORE asking'), 'ax-code: Partial code written before ask missing');
+  assert.ok(code.includes('Continue as full flow (Recommended)'), 'ax-code: full-flow option missing');
+  assert.ok(code.includes('Stop here'), 'ax-code: stop-here option missing');
+  assert.ok(code.includes('Keep written code (Recommended)'), 'ax-code: keep-code option missing');
+  assert.ok(code.includes('Revert written code'), 'ax-code: revert option missing');
+  for (const phrase of ['staged -> skip + warn', 'unstaged stays', 'pre-session-dirty tracked', 'per-file approval', 'unapproved stays + warn', 'listed once', 'show list, remove only approved', '(pre-existing untracked untouched)']) {
+    assert.ok(code.includes(phrase), `ax-code: safe-revert phrase missing: ${phrase}`);
+  }
+  const sBriefLine = code.split('\n').find((l) => l.startsWith('  - S brief ->'));
+  assert.ok(sBriefLine && !sBriefLine.includes('(no code written)'), 'ax-code: S-brief recovery option still claims no code written');
+  assert.ok(sBriefLine && sBriefLine.includes('Reset brief to LOCKED (code may be written; Partial code header if present)'), 'ax-code: S-brief recovery qualified reset missing');
+  assert.ok(code.includes('- Stop here -> ask `Keep written code (Recommended)`, `Revert written code`; Keep -> end.'), 'ax-code: Stop-here Abort bullet missing');
 });
 test('brief template has Test Waiver section and ax-plan reads it', () => {
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
@@ -244,6 +256,8 @@ test('brief template has Test Waiver section and ax-plan reads it', () => {
   assert.ok(code.includes('unless the linked brief') && code.includes('## Test Waiver has a reason other than exact `None`'), 'ax-code: Test Waiver gate missing');
   assert.ok(resolve.includes('skip if linked brief') && resolve.includes('## Test Waiver has reason other than exact `None`'), 'ax-resolve: Test Waiver gate missing');
   assert.ok(review.includes('(waived brief: missing-unit-tests HIGH suppressed)') && review.includes('waived-Test-Waiver absence is not a finding'), 'ax-review: Test Waiver suppression missing');
+  assert.ok(plan.includes('Selected brief carries `**Partial code:**` -> read its listed paths first; map each into File Map/Atomic Steps as existing partial code to reuse or complete, never plan a blind rewrite of a listed file.'), 'ax-plan: Partial code accounting missing');
+  assert.ok(grill.includes('**Partial code:** <comma-separated paths suffixed (modified)/(created)'), 'ax-grill: Partial code template field missing');
 });
 test('lifecycle recovery rules are documented', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');

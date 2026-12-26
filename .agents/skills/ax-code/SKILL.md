@@ -37,7 +37,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
   - `Return plan to DRAFT and run ax-resolve` -> `node <axis_root>/.axis/axis.mjs set-status <selected plan path> DRAFT --clear-marker`, then as step 4 (no `- Deviation:` record; written code stays).
   - Markerless `IN_PROGRESS` plan with code already written -> recovery prompt above; never resume.
 - `IN_PROGRESS_S_BRIEF`/`IN_PROGRESS_BRIEF` (`eligible:false`) -> recovery prompt only; list exact resolved paths (plain text, 1/line) pre-selection.
-  - S brief -> ask `Resume S brief (Recommended)`, `Reset brief to LOCKED (no code written)`, `Stop here`; Resume -> map Implementation Steps to existing code.
+  - S brief -> ask `Resume S brief (Recommended)`, `Reset brief to LOCKED (code may be written; Partial code header if present)`, `Stop here`; Resume -> map Implementation Steps to existing code.
   - `IN_PROGRESS_BRIEF` -> ask `Reset brief to LOCKED (no code written) (Recommended)`, `Stop here` (no Resume).
   - Reset -> `set-status <brief path> LOCKED`; re-offers as `LOCKED_S_BRIEF`/`LOCKED_BRIEF` (`/ax-plan`); Stop/cancel -> no edits.
 - `BLOCKED_READY_PLAN` (`eligible:false`) -> print record `reason` verbatim, never enters selection, follow record `next` (`/ax-resolve` broken Depends-On; `/ax-code` first non-DONE prereq), else stop.
@@ -58,7 +58,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
   - A new implementation requires `**Status:** READY`.
   - An explicitly selected resume requires `**Status:** IN_PROGRESS` and `**Implementation started from:** READY`.
   - `DRAFT` plan -> `/ax-resolve`.
-  - `IN_PROGRESS` plan without marker is never sent to `/ax-resolve` directly: recovery prompt (`Stop here (Recommended)` / `Reset to READY (no code written)` / `Return plan to DRAFT and run ax-resolve`).
+  - `IN_PROGRESS` plan without marker is never sent to `/ax-resolve` directly: recovery prompt above.
   - `READY_FOR_REVIEW` or `DONE` plans -> `/ax-review`.
 - Start new implementation only when one AXIS location selected, brief+plan exist, plan `READY`.
 - Resume only explicitly selected `IN_PROGRESS` plan with READY provenance marker.
@@ -88,14 +88,17 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - Resume: map Atomic Steps to code, record leftovers, do only those, run every `Verification` command; refuse `READY_FOR_REVIEW` until done.
    - Crashed `IN_PROGRESS`: `Reset to READY` -> `node <axis_root>/.axis/axis.mjs set-status <plan path> READY --clear-marker`; selection itself is the no-code declaration (no git check; never auto; cancel -> no edits).
    - S execution: run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> IN_PROGRESS` after selection before edits (failure -> stop, report exact command/exit, edit nothing); follow Implementation Steps; Verification = Acceptance Criteria + context test commands.
+     Snapshot `git status --porcelain` before first edit (baseline; baseline-dirty = pre-session); track created/modified paths.
    - S completion: all pass -> run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`.
    - S verification: baseline + 3-attempt cap; report `Baseline:` and `Fix attempts: N/3` in chat output; `**Fix attempts:** N/3` under `**Size:**` in place (resume reads header).
      - Exact context test commands already passed in this chat, no edits since -> reuse that result as `Baseline:`.
      - Post-pass fix-loop failure/stop from READY_FOR_REVIEW -> IN_PROGRESS; re-enter via recovery prompt.
-   - S criteria exceeded mid-flight (no `(approved exception)`) -> ask full-flow vs abort; both run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> LOCKED` first.
-     - Full-flow -> rewrite Size (drop marker; **Size:** M (<=5 files and <=8 steps), else **Size:** L; keep **Status:** LOCKED), add `**Partial code:** <comma-separated relative paths written so far>` under `**Fix attempts:**` (or `**Size:**`),
-       then load `ax-plan` per ../ax-init/shared.md §Skill loading.
-     - Abort -> ask `Keep written code (Recommended)`, `Revert written code`; Keep -> end; Revert -> undo `**Partial code:**` session edits (tracked: `git checkout -- <path>`; created: remove file), end.
+   - S criteria exceeded mid-flight (no `(approved exception)`) -> write `**Partial code:** <path> (modified), <path> (created)` header (all written files) under `**Fix attempts:**` BEFORE asking.
+   - Ask `Continue as full flow (Recommended)`, `Stop here`; both run `set-status <selected brief path> LOCKED` first.
+     - Full-flow -> rewrite Size (drop marker; **Size:** M (<=5 files and <=8 steps), else **Size:** L; keep **Status:** LOCKED), then load `ax-plan` per ../ax-init/shared.md §Skill loading.
+     - Stop here -> ask `Keep written code (Recommended)`, `Revert written code`; Keep -> end.
+     - Revert per `**Partial code:**`: staged -> skip + warn (unstaged stays); pre-session-dirty tracked -> show `git diff -- <path>`, revert only on per-file approval (unapproved stays + warn).
+     - Clean tracked -> `git checkout -- <path>` (no per-file prompt; listed once); created -> show list, remove only approved (pre-existing untracked untouched); trim `**Partial code:**` header to survivors (delete if none); end.
    - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
@@ -128,6 +131,6 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - Fix something first -> S: `node <axis_root>/.axis/axis.mjs set-status <selected brief path> IN_PROGRESS` before fix edit (no review candidacy until re-pass);
      for plan work `set-status <selected plan path> IN_PROGRESS` (`**Implementation started from:** READY` marker from step 1 remains).
      Round start -> reset to 0/3 (plan: `- Fix attempts: 0/3`; S: header + chat); 3-attempt cap per round.
-   - Apply fix, re-run step 3 verification; all pass -> plan `READY_FOR_REVIEW`, S `node <axis_root>/.axis/axis.mjs set-status <selected brief path> READY_FOR_REVIEW`, repeat handoff.
+   - Apply fix, re-run step 3 verification; all pass -> plan `READY_FOR_REVIEW`, S completion (step 1), repeat handoff.
    - Loop repeatable, full status reset + re-run; stop before pass -> plan IN_PROGRESS, S brief stays IN_PROGRESS (never READY_FOR_REVIEW with unverified edits).
    - Stop here -> end.
