@@ -1107,7 +1107,7 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
   assert.ok(resolve.includes('next starts with `/ax-grill` -> stop, direct to `/ax-grill`'), 'ax-resolve: STALE missing-brief /ax-grill stop missing');
   assert.ok(resolve.includes('PAIRING EXCEPTION'), 'ax-resolve: pairing exception for STALE repair entry missing');
   assert.ok(resolve.includes('Exactly one in the chosen set -> fix plan `**Brief:**` line'), 'ax-resolve: unique-candidate link-fix rule missing');
-  assert.ok(code.includes('follow record `next` (`/ax-resolve` broken Depends-On; `/ax-code` first non-DONE prereq), else stop'), 'ax-code: BLOCKED routing must follow record next');
+  assert.ok(code.includes('follow record `next` (`/ax-resolve` broken Depends-On; prereq owner by status), else stop'), 'ax-code: BLOCKED routing must follow record next');
   assert.ok(!code.includes('route `/ax-resolve` or stop'), 'ax-code: hardcoded BLOCKED route must be gone');
 });
 test('ax-review inspection mode is explicit-READY-only', () => {

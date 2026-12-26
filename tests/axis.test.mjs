@@ -894,7 +894,7 @@ test('axis.mjs discover --json emits decision records', () => {
     rec(sNoSteps, 'LOCKED_BRIEF', true, 'LOCKED brief without Plan lines', `/ax-plan ${sNoSteps}`),
     rec(briefUnlisted, 'PLANNED_BRIEF', true, 'PLANNED brief; explicitly selectable to gain sub-plans', `/ax-plan ${briefUnlisted}`),
     rec(bReady, 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', `/ax-code ${bReady}`),
-    rec(cBlocked, 'BLOCKED_READY_PLAN', false, `prerequisites not DONE: ${hDraft} (DRAFT)`, `/ax-code ${hDraft}`),
+    rec(cBlocked, 'BLOCKED_READY_PLAN', false, `prerequisites not DONE: ${hDraft} (DRAFT)`, `/ax-resolve ${hDraft}`),
     rec(dStale, 'STALE_READY_PLAN', false, 'linked brief missing, unreadable, not plain filename, or outside work dir', `/ax-grill ${dStale}`),
     rec(hDraft, 'DRAFT_PLAN', true, 'DRAFT plan', `/ax-resolve ${hDraft}`),
     rec(planReady, 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', `/ax-code ${planReady}`),
@@ -1358,7 +1358,7 @@ test('axis.mjs next routes marked IN_PROGRESS and blocked/stale READY before dra
     assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code (resume IN_PROGRESS)\n${wipPlan}`);
   });
   withAxisDir(blockedFixture, (dir, axis) => {
-    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-code\n${planA}`);
+    assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-resolve\n${planA}`);
   });
   withAxisDir({ [stalePlan]: `# Plan\n**Status:** READY\n**Brief:** absent.md\n` }, (dir, axis) => {
     assert.equal(axis(['next', dir]).stdout.trim(), `Next: /ax-grill\n${stalePlan}`);
@@ -1406,7 +1406,7 @@ test('axis.mjs next --json emits picked decision record with tier', () => {
   }, (dir, axis) => {
     const r = axis(['next', '--json', dir]);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-c-blocked-plan.md', 'BLOCKED_READY_PLAN', false, 'prerequisites not DONE: 02-2026-01-01-h-draft-plan.md (DRAFT)', '/ax-code 02-2026-01-01-h-draft-plan.md', '/ax-code'));
+    assert.deepEqual(JSON.parse(r.stdout), rec('02-2026-01-01-c-blocked-plan.md', 'BLOCKED_READY_PLAN', false, 'prerequisites not DONE: 02-2026-01-01-h-draft-plan.md (DRAFT)', '/ax-resolve 02-2026-01-01-h-draft-plan.md', '/ax-resolve'));
   });
   withAxisDir({
     '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-x-plan.md\n',
@@ -1456,6 +1456,31 @@ test('axis.mjs next --json emits picked decision record with tier', () => {
     const missing = axis(['next', '--json', path.join(dir, 'nope')]);
     assert.equal(missing.status, 1);
     assert.equal(missing.stdout, '');
+  });
+});
+test('axis.mjs derives blocked prereq next from first non-DONE prereq status', () => {
+  withAxisDir({
+    '01-2026-12-24-a-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-12-24-a-plan.md\n',
+    '02-2026-12-24-a-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-12-24-a-brief.md\n**Depends-On:** 02-2026-12-24-rfr-plan.md\n',
+    '02-2026-12-24-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const blocked = JSON.parse(r.stdout).find((x) => x.name === '02-2026-12-24-a-plan.md');
+    assert.equal(blocked.kind, 'BLOCKED_READY_PLAN');
+    assert.equal(blocked.next, '/ax-review 02-2026-12-24-rfr-plan.md');
+    assert.equal(axis(['next', dir]).stdout.trim(), 'Next: /ax-review\n02-2026-12-24-rfr-plan.md');
+  });
+  withAxisDir({
+    '01-2026-12-24-a-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-12-24-a-plan.md\n',
+    '01-2026-12-24-locked-brief.md': '# Brief\n**Status:** LOCKED\n',
+    '02-2026-12-24-a-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-12-24-a-brief.md\n**Depends-On:** 01-2026-12-24-locked-brief.md\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const blocked = JSON.parse(r.stdout).find((x) => x.name === '02-2026-12-24-a-plan.md');
+    assert.equal(blocked.kind, 'BLOCKED_READY_PLAN');
+    assert.equal(blocked.next, '/ax-plan 01-2026-12-24-locked-brief.md');
   });
 });
 test('axis.mjs archive --dry-run reports would-archive for a not-DONE chain without moving', () => {

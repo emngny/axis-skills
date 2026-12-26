@@ -326,6 +326,9 @@ function discoverEntries(dir) {
     readyToCode: [],
     inProgress: [],
     resolveRepair: [],
+    prereqResolve: [],
+    prereqReview: [],
+    prereqPlan: [],
     codePrereq: [],
     grillStale: [],
     draftPlans: [],
@@ -373,9 +376,15 @@ function discoverEntries(dir) {
             nextBuckets.resolveRepair.push(name);
             decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-resolve ${name}` });
           } else if (dep.kind === 'blocked') {
-            nextBuckets.codePrereq.push(name);
-            const firstNonDone = dep.nonDone[0].replace(/\s*\([^)]*\)$/, '');
-            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${firstNonDone}` });
+            const m = dep.nonDone[0].match(/^(.*) \(([^)]*)\)$/);
+            const firstName = m ? m[1] : dep.nonDone[0];
+            const firstStatus = m ? m[2] : '';
+            const [prefix, bucket] = firstStatus === 'DRAFT' ? ['/ax-resolve', 'prereqResolve']
+              : firstStatus === 'READY_FOR_REVIEW' ? ['/ax-review', 'prereqReview']
+              : firstStatus === 'LOCKED' || firstStatus === 'PLANNED' ? ['/ax-plan', 'prereqPlan']
+              : ['/ax-code', 'codePrereq'];
+            nextBuckets[bucket].push(name);
+            decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `${prefix} ${firstName}` });
           } else {
             nextBuckets.readyToCode.push(name);
             decisionRecords.push({ name, kind: 'READY_PLAN', eligible: true, reason: 'READY plan, Depends-On prerequisites DONE', next: `/ax-code ${name}` });
@@ -610,6 +619,9 @@ if (cmd === 'status') {
     ['/ax-code (resume IN_PROGRESS)', nextBuckets.inProgress],
     ['/ax-code', nextBuckets.readyToCode],
     ['/ax-resolve', nextBuckets.resolveRepair],
+    ['/ax-resolve', nextBuckets.prereqResolve],
+    ['/ax-review', nextBuckets.prereqReview],
+    ['/ax-plan', nextBuckets.prereqPlan],
     ['/ax-code', nextBuckets.codePrereq],
     ['/ax-grill', nextBuckets.grillStale],
     ['/ax-resolve', nextBuckets.draftPlans],
