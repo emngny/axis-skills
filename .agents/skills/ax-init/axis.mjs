@@ -320,11 +320,14 @@ function discoverEntries(dir) {
   const entries = scanDatedEntries(dir);
   const decisionRecords = [];
   const nextBuckets = {
+    briefRecovery: [],
     markerlessInProgress: [],
     readyForReview: [],
     readyToCode: [],
     inProgress: [],
-    blockedReady: [],
+    resolveRepair: [],
+    codePrereq: [],
+    grillStale: [],
     draftPlans: [],
     lockedBriefs: [],
   };
@@ -354,21 +357,23 @@ function discoverEntries(dir) {
           } catch { valid = false; }
         }
         if (!valid) {
-          nextBuckets.blockedReady.push(name);
           if (!briefName || (isPlainFilename(briefName) && !briefExists)) {
+            nextBuckets.grillStale.push(name);
             decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief missing, unreadable, not plain filename, or outside work dir', next: `/ax-grill ${name}` });
           } else if (briefStatusValue === 'DONE') {
+            nextBuckets.grillStale.push(name);
             decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief DONE (terminal)', next: `/ax-grill ${name}` });
           } else {
+            nextBuckets.resolveRepair.push(name);
             decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief link invalid (brief not PLANNED or plan unlisted)', next: `/ax-resolve ${name}` });
           }
         } else {
           const dep = classifyDeps(dir, name, text);
           if (dep.kind === 'broken') {
-            nextBuckets.blockedReady.push(name);
+            nextBuckets.resolveRepair.push(name);
             decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-resolve ${name}` });
           } else if (dep.kind === 'blocked') {
-            nextBuckets.blockedReady.push(name);
+            nextBuckets.codePrereq.push(name);
             const firstNonDone = dep.nonDone[0].replace(/\s*\([^)]*\)$/, '');
             decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `prerequisites not DONE: ${dep.nonDone.join(', ')}`, next: `/ax-code ${firstNonDone}` });
           } else {
@@ -399,7 +404,7 @@ function discoverEntries(dir) {
           nextBuckets.readyForReview.push(name);
           decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF', eligible: true, reason: 'READY_FOR_REVIEW S brief awaiting ax-review', next: `/ax-review ${name}` });
         } else if (status === 'IN_PROGRESS') {
-          nextBuckets.markerlessInProgress.push(name);
+          nextBuckets.briefRecovery.push(name);
           decisionRecords.push({ name, kind: 'IN_PROGRESS_S_BRIEF', eligible: false, reason: 'IN_PROGRESS S brief; ax-code recovery required', next: `/ax-code ${name}` });
         } else if (status === 'PLANNED') {
           decisionRecords.push({ name, kind: 'PLANNED_BRIEF', eligible: true, reason: 'PLANNED brief; explicitly selectable to gain sub-plans', next: `/ax-plan ${name}` });
@@ -408,7 +413,7 @@ function discoverEntries(dir) {
         nextBuckets.lockedBriefs.push(name);
         decisionRecords.push({ name, kind: 'LOCKED_BRIEF', eligible: true, reason: 'LOCKED brief without Plan lines', next: `/ax-plan ${name}` });
       } else if (!hasPlans && status === 'IN_PROGRESS') {
-        nextBuckets.markerlessInProgress.push(name);
+        nextBuckets.briefRecovery.push(name);
         decisionRecords.push({ name, kind: 'IN_PROGRESS_BRIEF', eligible: false, reason: 'IN_PROGRESS brief; ax-code recovery required', next: `/ax-code ${name}` });
       } else if (status === 'PLANNED') {
         decisionRecords.push({ name, kind: 'PLANNED_BRIEF', eligible: true, reason: 'PLANNED brief; explicitly selectable to gain sub-plans', next: `/ax-plan ${name}` });
@@ -419,10 +424,10 @@ function discoverEntries(dir) {
 }
 
 function formatDiscoverLines(decisionRecords) {
-  const plain = new Set(['READY_PLAN', 'STALE_READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
+  const plain = new Set(['READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
   const lines = [];
   for (const { kind, name, reason } of decisionRecords) {
-    if (kind === 'BLOCKED_READY_PLAN') lines.push(`${kind}: ${name} (${reason})`);
+    if (kind === 'BLOCKED_READY_PLAN' || kind === 'STALE_READY_PLAN') lines.push(`${kind}: ${name} (${reason})`);
     else if (plain.has(kind)) lines.push(`${kind}: ${name}`);
   }
   return lines;
@@ -597,12 +602,16 @@ if (cmd === 'status') {
   const json = args[0] === '--json';
   const dir = json ? args[1] : args[0];
   const { nextBuckets, decisionRecords } = discoverEntries(dir);
+  // Recovery/resume before new work; repair/stale tiers below new READY work.
   const tiers = [
+    ['/ax-code (recover IN_PROGRESS brief)', nextBuckets.briefRecovery],
     ['/ax-code (recover markerless IN_PROGRESS)', nextBuckets.markerlessInProgress],
     ['/ax-review', nextBuckets.readyForReview],
-    ['/ax-code', nextBuckets.readyToCode],
     ['/ax-code (resume IN_PROGRESS)', nextBuckets.inProgress],
-    ['/ax-code (blocked READY plans)', nextBuckets.blockedReady],
+    ['/ax-code', nextBuckets.readyToCode],
+    ['/ax-resolve', nextBuckets.resolveRepair],
+    ['/ax-code', nextBuckets.codePrereq],
+    ['/ax-grill', nextBuckets.grillStale],
     ['/ax-resolve', nextBuckets.draftPlans],
     ['/ax-plan', nextBuckets.lockedBriefs],
   ];
