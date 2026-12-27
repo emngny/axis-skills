@@ -42,3 +42,4 @@
 - Session identity = selected brief filename (resolved path in `<work_dir>`). Same brief — including all its plans/subplans and audit/execution/review/repair rounds — MAY reuse the same subagent sessionID.
 - Different brief -> MUST spawn a new subagent session; NEVER message the old sessionID. Context carries via brief/plan files, not session memory.
 - No brief selected yet: sessions MAY be reused within this chat for the same topic work; MUST NOT reuse after a brief locks.
+- Brief **Host subagents:** record is sole truth at transitions (no re-detection; record frozen at lock — later host changes do not update it): supported -> plan->resolve and code->review handoffs pass without asking; absent or unsupported -> existing question flows. Spawn failure -> existing retry/fallback flow.

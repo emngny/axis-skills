@@ -1005,6 +1005,20 @@ test('shared Subagent sessions canonical rule with per-skill pointers', () => {
   const initContent = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(Buffer.byteLength(initContent, 'utf8') <= 17408, 'ax-init: byte budget 17408 exceeded');
 });
+test('brief records host subagents and shared uses it at transitions', () => {
+  const grillLines = skillFullText('ax-grill').split(/\r?\n/);
+  const sizeIdx = grillLines.findIndex((line) => line.startsWith('**Size:** <S|M|L'));
+  const hostIdx = grillLines.findIndex((line) => line === '**Host subagents:** <supported|unsupported>');
+  const goalIdx = grillLines.findIndex((line) => line === '## Goal');
+  assert.ok(sizeIdx >= 0 && goalIdx > sizeIdx, 'ax-grill: Size template line or ## Goal anchor missing');
+  assert.ok(hostIdx > sizeIdx && hostIdx < goalIdx, 'ax-grill: Host subagents template line must follow Size and precede ## Goal');
+  const grill = skillFullText('ax-grill');
+  const lockLine = grill.split(/\r?\n/).find((line) => line.includes("if a subagent tool exists in this host's tool catalog")) || '';
+  assert.ok(lockLine.includes("Host subagents: if a subagent tool exists in this host's tool catalog write **Host subagents:** supported"), 'ax-grill: host subagent detection sentence missing');
+  assert.ok(lockLine.includes('else unsupported'), 'ax-grill: host subagent unsupported branch missing');
+  assert.ok(grill.includes('On resume keep an existing record as-is; never add it to an old brief that lacks it (one-time migration backfill excepted).'), 'ax-grill: host subagent resume rule missing');
+  assert.ok(sharedSection('Subagent sessions').includes('- Brief **Host subagents:** record is sole truth at transitions (no re-detection; record frozen at lock — later host changes do not update it): supported -> plan->resolve and code->review handoffs pass without asking; absent or unsupported -> existing question flows. Spawn failure -> existing retry/fallback flow.'), 'shared Subagent sessions: host subagents bullet missing or drifted');
+});
 test('embedded sync gate fallback stays self-contained in every sync skill', () => {
   const ordered = /Update axis\.mjs \(Recommended\), Show diff, Keep existing \(diff: Update axis\.mjs \(Recommended\) \/ Keep existing\);[\s\S]*Preference applied: axis-sync=update; error -> stop, report path\/error[\s\S]*Preference saved: <key>=<value>/;
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {

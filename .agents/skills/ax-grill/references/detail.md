@@ -85,6 +85,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Demotion set-status runs the local `.axis/axis.mjs` as-is without a sync compare (ADR 0016 exception for this one demotion command); sync ritual stays in ax-plan/ax-resolve/ax-code/ax-review.
    - A brief is LOCKED until `/ax-plan` writes its plan.
    - Record `**Size:** S (approved exception)` when the user approved an S exception at triage, `**Size:** S` for confirmed S without an exception, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
+   - Host subagents: if a subagent tool exists in this host's tool catalog write **Host subagents:** supported, else unsupported. On resume keep an existing record as-is; never add it to an old brief that lacks it (one-time migration backfill excepted).
    - `auto-continue=on` -> load `ax-code` (confirmed S) or `ax-plan` without asking per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
@@ -98,6 +99,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 # Brief: <Title>
 **Status:** LOCKED
 **Size:** <S|M|L — S when S path confirmed (append " (approved exception)" when the user approved an S exception), M when M path confirmed, otherwise L>
+**Host subagents:** <supported|unsupported>
 **Fix attempts:** <0/3 — S briefs only; omit otherwise>
 **Partial code:** <comma-separated paths suffixed (modified)/(created) — ax-code writes only at the S-bounds stop; omit otherwise>
 **Plan:** <plan filename — include only when resuming a brief that already has one; omit otherwise> — one such line per sub-plan when the brief has multiple plans
