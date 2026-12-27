@@ -1,6 +1,6 @@
 ---
 name: ax-review
-description: Review repository changes against their execution plan and brief criteria. Use when user asks to review, audit, or check changes before shipping.
+description: Review changes against plan and brief. Use when asked to review, audit, or check changes. Do NOT use when plan is DRAFT (ax-resolve) or nothing else is READY_FOR_REVIEW (ax-code); a READY plan is inspection-only (ax-review).
 ---
 
 # Skill: ax-review (Diff & Plan Audit)

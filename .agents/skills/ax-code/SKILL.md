@@ -1,6 +1,6 @@
 ---
 name: ax-code
-description: Implement a READY plan or confirmed S brief with tests and verification. Use when user asks to execute a plan, build the feature, or start coding.
+description: Implement a READY plan or S brief with tests. Use when asked to execute a plan or code. Do NOT use when plan is DRAFT (ax-resolve) or absent (ax-plan; LOCKED S briefs excepted) or READY_FOR_REVIEW or DONE (ax-review).
 ---
 
 # Skill: ax-code (Strict Plan Execution)

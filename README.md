@@ -66,7 +66,7 @@ npx skills update --source emngny/axis-skills -g
 
 | Skill | What it does |
 | :--- | :--- |
-| `ax-init` | Initialize AXIS in a repository or multi-repo workspace. |
+| `ax-init` | Set up AXIS in a chosen root. |
 | `ax-grill` | Clarify task requirements and produce a brief. |
 | `ax-plan` | Turn an approved brief into a self-contained execution plan. |
 | `ax-resolve` | Audit a draft plan, resolve gaps, and mark it READY. |

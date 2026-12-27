@@ -72,6 +72,14 @@ test('skill set is exactly EXPECTED_SKILLS', () => {
   assert.deepEqual(actual, expected);
 });
 test('each skill has valid frontmatter', () => {
+  const negativePins = {
+    'ax-init': ['Set up AXIS in a chosen root', 'already set up (ax-grill)', 'separate-root/reuse-report/axis.mjs update excepted (ax-init)'],
+    'ax-grill': ['no .axis context exists (ax-init)', 'new work on a LOCKED brief (ax-plan; ax-code for confirmed S)', 'LOCKED resume/revision is grill work (ax-grill)'],
+    'ax-plan': ['no eligible brief exists (ax-grill if none exist)', 'its plan is DRAFT (ax-resolve)', 'PLANNED sub-plans stay plan work (ax-plan)'],
+    'ax-resolve': ['no DRAFT or unstarted READY plan exists (ax-plan)', 'READY_FOR_REVIEW (ax-review)', 'IN_PROGRESS or DONE (ax-code, ax-review)'],
+    'ax-code': ['plan is DRAFT (ax-resolve)', 'absent (ax-plan; LOCKED S briefs excepted)', 'READY_FOR_REVIEW or DONE (ax-review)'],
+    'ax-review': ['plan is DRAFT (ax-resolve)', 'nothing else is READY_FOR_REVIEW (ax-code)', 'READY plan is inspection-only (ax-review)'],
+  };
   for (const name of EXPECTED_SKILLS) {
     const directory = path.join(SKILLS_DIR, name);
     assert.ok(fs.existsSync(directory), `${name}: missing skill directory`);
@@ -95,6 +103,16 @@ test('each skill has valid frontmatter', () => {
       frontmatter.some((line) => line.startsWith('description:') && line.includes('Use when')),
       `${name}: description must contain trigger phrases`,
     );
+    const description = frontmatter.find((line) => line.startsWith('description:'));
+    assert.match(description, /^description: .*Use when .*\. Do NOT use when .*\(.*\)\.$/, `${name}: description must end with a Do NOT use when clause`);
+    assert.ok(description.length <= 285, `${name}: description line must be <=285 chars`);
+    assert.equal((description.match(/Do NOT use when/g) || []).length, 1, `${name}: description must contain exactly one Do NOT use when clause`);
+    let lastPinIndex = -1;
+    for (const pin of negativePins[name]) {
+      const pinIndex = description.indexOf(pin);
+      assert.ok(pinIndex > lastPinIndex, `${name}: description segment pins must appear in order: ${pin}`);
+      lastPinIndex = pinIndex;
+    }
   }
 });
 test('ax-code resumes only a READY-origin implementation', () => {

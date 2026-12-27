@@ -1,6 +1,6 @@
 ---
 name: ax-init
-description: Initialize AXIS in a repository or multi-repo workspace. Use when user asks to set up AXIS, bootstrap the workflow, or add .axis context.
+description: Set up AXIS in a chosen root. Use when setting up. Do NOT use when already set up (ax-grill); separate-root/reuse-report/axis.mjs update excepted (ax-init).
 ---
 
 # Skill: ax-init (Repository Bootstrap)
