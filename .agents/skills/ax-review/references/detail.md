@@ -23,7 +23,7 @@ Review current changes against the selected plan and project constraints.
    | Dirty in-scope path at `ask` | `Full review (committed + working tree) (Recommended)`, `Full review and remember`, `Review working-tree changes only`, `Working-tree only and remember` (cap <4 -> drop remember). | Record review_scope; remember saves `review-scope=full|working-tree`, one-off writes nothing. |
    | Scope question canceled | Stop | -> stop, report REVIEW INCOMPLETE, never PASS. |
    | No dirty in-scope path | Skip scope prompt | Branch-base flow unchanged. |
-   | review_scope = working-tree | skip all base verification below (show-ref, cat-file, merge-base, committed comparison) | Inspect step 3 sources; committed excluded (note in report); never REVIEW INCOMPLETE. |
+   | review_scope = working-tree | skip all base verification below (show-ref, cat-file, merge-base, committed comparison) | Inspect step 3 sources; committed excluded (note in report); never REVIEW INCOMPLETE (except no inspectable changes, step 3). |
    | review_scope = committed+working-tree (Branch/Unknown base; `Commit:` -> Commit row) | Branch-base flow (incl. ADR 0004) | Review `<merge-base>..HEAD` + working tree. |
    | Unborn HEAD (`git rev-parse --verify -q HEAD` nonzero) | Committed source empty; skip base verification regardless of base row; keep working-tree sources | PASSED reachable. |
    - General: run Git in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status; branches fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`; never infer target/invent history.
