@@ -37,3 +37,8 @@
 - Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/`, and adopt it as the active skill; (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.
 - Announce when step (2), (3) or (4) is used: `Skill loading fallback: <name> via <step>`.
 - Ask user: ALWAYS ask questions (including handoff) (except stored preferences) via the host's native question tool as multiple-choice options, exactly one marked `(Recommended)`; fall back to plain text only if no such tool exists.
+
+## Subagent sessions
+- Session identity = selected brief filename (resolved path in `<work_dir>`). Same brief — including all its plans/subplans and audit/execution/review/repair rounds — MAY reuse the same subagent sessionID.
+- Different brief -> MUST spawn a new subagent session; NEVER message the old sessionID. Context carries via brief/plan files, not session memory.
+- No brief selected yet: sessions MAY be reused within this chat for the same topic work; MUST NOT reuse after a brief locks.

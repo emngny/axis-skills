@@ -22,10 +22,10 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
   - Exception: approved `<axis_root>/.axis/axis.mjs` update under Workflow step 6.
   - Exception: approved `<axis_root>/docs/adr/README.md` update under Workflow step 7.
 - Do not create a workspace-root locator file.
-- ALWAYS ask user questions (incl. handoff) via the host's native question tool as multiple-choice options, exactly one marked `(Recommended)`.
-  - Fall back to plain text only if none exists.
+- ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy repository exploration to a subagent if supported.
-  - Request only a concise summary of stack, manifests, directories, and relevant constraints.
+  - Request only a concise summary.
+- Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
 1. **Scan Workspace:** Treat current directory as provisional workspace root. Detect root and immediate child Git repositories. Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).

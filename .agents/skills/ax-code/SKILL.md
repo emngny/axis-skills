@@ -67,6 +67,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 - NEVER mark done until unit tests written (unless the linked brief's ## Test Waiver has a reason other than exact `None`) and all verification commands pass.
 - Work on current branch; never create a branch or commit during implementation.
 - DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; returns failing names + root causes.
+- Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - Once per chat before `axis.mjs`: `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
   Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.

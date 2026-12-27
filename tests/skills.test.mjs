@@ -471,7 +471,7 @@ test('shared Locate pointer appears at ax-init step 2 with own-step fallback', (
 test('ax-init restores HEAD wording and Locate guard pins', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   for (const token of [
-    /Request only a concise summary of stack, manifests, directories, and relevant constraints/,
+    /Request only a concise summary\./,
     /Treat current directory as provisional workspace root/,
     /Inspect relevant manifests.*top-level directories \(max depth 2\)/,
     /Absent section\/key\/value or unknown -> `ask`; malformed duplicate key lines -> first wins/,
@@ -821,6 +821,46 @@ test('shared Adversarial audit core moves to shared.md with per-skill pointers',
     assert.ok(content.includes(`missing/short -> ${status}`), `${name}: fallback status consequence missing`);
     assert.ok(!content.match(/At least 2 counted challenges/), `${name}: full adversarial core must move to shared.md`);
   }
+});
+test('shared Subagent sessions canonical rule with per-skill pointers', () => {
+  const shared = sharedSection('Subagent sessions').join('\n');
+  for (const token of [
+    'Session identity = selected brief filename',
+    'MAY reuse the same subagent sessionID',
+    'MUST spawn a new subagent session',
+    'NEVER message the old sessionID',
+    'MAY be reused within this chat',
+    'MUST NOT reuse after a brief locks',
+  ]) assert.ok(shared.includes(token), `shared Subagent sessions: missing ${token}`);
+  for (const name of EXPECTED_SKILLS) {
+    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const delegateIdx = lines.findIndex((line) => line.includes('DELEGATE'));
+    assert.ok(delegateIdx >= 0, `${name}: DELEGATE line missing`);
+    const pointerIdx = lines.findIndex((line) => line === '- Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).');
+    assert.ok(pointerIdx > delegateIdx, `${name}: session reuse pointer must follow DELEGATE block`);
+    if (name === 'ax-grill') {
+      assert.equal(pointerIdx, delegateIdx + 2, 'ax-grill: pointer must immediately follow DELEGATE block end');
+    }
+    if (name === 'ax-plan' || name === 'ax-code') {
+      assert.equal(pointerIdx, delegateIdx + 1, `${name}: pointer must immediately follow DELEGATE line`);
+    }
+    if (name === 'ax-review') {
+      const blockEndIdx = lines.findIndex((line) => line.includes('Follow-up read/search/verify tasks (call-site, test coverage) -> subagent'));
+      assert.equal(pointerIdx, blockEndIdx + 1, 'ax-review: pointer must immediately follow DELEGATE block end');
+      assert.ok(lines.findIndex((line) => line.includes('retry once')) > pointerIdx, 'ax-review: pointer must precede retry-once line');
+    }
+    if (name === 'ax-resolve') {
+      const fallbackIdx = lines.findIndex((line) => line.includes('Fallback: devil\'s-advocate section mandatory'));
+      assert.equal(pointerIdx, fallbackIdx + 1, 'ax-resolve: pointer must immediately follow Fallback line');
+      assert.equal(lines[pointerIdx + 1], '', 'ax-resolve: pointer must precede blank line before Workflow');
+      assert.equal(lines[pointerIdx + 2], '## Workflow', 'ax-resolve: pointer must precede ## Workflow');
+    }
+    if (name === 'ax-init') {
+      assert.equal(pointerIdx, lines.findIndex((line) => line.includes('Request only a concise summary.')) + 1, 'ax-init: pointer must immediately follow concise summary line');
+    }
+  }
+  const initContent = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.ok(Buffer.byteLength(initContent, 'utf8') <= 17408, 'ax-init: byte budget 17408 exceeded');
 });
 test('embedded sync gate fallback stays self-contained in every sync skill', () => {
   const ordered = /Update axis\.mjs \(Recommended\), Show diff, Keep existing \(diff: Update axis\.mjs \(Recommended\) \/ Keep existing\);[\s\S]*Preference applied: axis-sync=update; error -> stop, report path\/error[\s\S]*Preference saved: <key>=<value>/;

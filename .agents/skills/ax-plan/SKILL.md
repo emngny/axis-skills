@@ -73,6 +73,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
   - Exception: for new files/interfaces whose types do not yet exist, you may place `Write Unit Tests` immediately after the creation step.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to subagent if host supports it; subagent returns only concise summary (file paths, symbols, findings).
+- Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - Split `Change:` items into numbered sub-items (a)(b)(c) when compound.
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
 - NEVER delete a condition, exception, or negation to shorten a step. Split instead; each rule appears exactly once.

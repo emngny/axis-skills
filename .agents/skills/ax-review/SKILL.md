@@ -42,6 +42,7 @@ Review current changes against the selected plan and project constraints.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
 - Subagent gets brief path; ## Test Waiver reason present -> missing-tests unreported
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent (when a subagent tool exists).
+- Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - No `PASSED`/`DONE` without that inspection record (subagent or inline); retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.
   - Subagent error, timeout, incomplete record -> retry once; still failing/incomplete -> ask `Fall back to inline adversarial audit (Recommended)`, `Stop here`; inline fallback keeps devil's-advocate rules below mandatory.
 - Host without a subagent tool -> inspect inline yourself; record mandatory; absent -> REVIEW INCOMPLETE.

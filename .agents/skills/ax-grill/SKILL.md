@@ -49,6 +49,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it.
   - Instruct the subagent to return only a concise summary (file paths, symbols, findings).
+- Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - One assertion per Acceptance Criteria item; split compound items.
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`).
   - Write each outcome on its own line: `condition -> outcome`.
