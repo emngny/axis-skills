@@ -33,7 +33,8 @@ description: Review changes against plan and brief. Use when asked to review, au
 - For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
 - Explicit READY plan (`READY_PLAN`) -> inspection mode: audit diff+brief, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` stays pool.
 - Non-reviewable explicit -> route by kind/status to owner, stop.
-- `action:route`: `route:review-zero-pool` -> `recovery[]` brief-kind present -> `/ax-plan`, else `/ax-grill`; blocked READY -> stop+reason verbatim; else list exact paths with kinds and route by status (`READY`/`IN_PROGRESS`->`/ax-code`, `DRAFT`->`/ax-resolve`, `DONE`->`/ax-grill`).
+- `action:route`: `route:review-zero-pool` -> `recovery[]` has `READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS` -> `/ax-grill <name>`; `recovery[]` brief-kind present -> `/ax-plan`, else `/ax-grill`; blocked READY ->
+  stop+reason verbatim; else list exact paths with kinds and route by status (`READY`/`IN_PROGRESS`->`/ax-code`, `DRAFT`->`/ax-resolve`, `DONE`->`/ax-grill`).
 
 ## Hard Gates
 - Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-review/references/detail.md.

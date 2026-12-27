@@ -418,6 +418,8 @@ function discoverEntries(dir) {
         } else if (status === 'PLANNED') {
           decisionRecords.push({ name, kind: 'PLANNED_BRIEF', eligible: true, reason: 'PLANNED brief; explicitly selectable to gain sub-plans', next: `/ax-plan ${name}` });
         }
+      } else if (!hasPlans && status === 'READY_FOR_REVIEW' && S_SIZE_RE.test(preamble)) {
+        decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS', eligible: false, reason: 'READY_FOR_REVIEW S brief missing ## Implementation Steps', next: `/ax-grill ${name}` });
       } else if (!hasPlans && status === 'LOCKED') {
         nextBuckets.lockedBriefs.push(name);
         decisionRecords.push({ name, kind: 'LOCKED_BRIEF', eligible: true, reason: 'LOCKED brief without Plan lines', next: `/ax-plan ${name}` });

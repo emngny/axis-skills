@@ -2567,6 +2567,60 @@ test('axis.mjs select --json covers zero-pool routes and recovery', () => {
   });
 });
 
+test('axis.mjs surfaces READY_FOR_REVIEW S brief missing Implementation Steps', () => {
+  const sMissing = '01-2026-01-01-s-missing-steps-brief.md';
+  const fixtures = {
+    [sMissing]: '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n',
+  };
+  withAxisDir(fixtures, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const records = JSON.parse(r.stdout);
+    const missing = records.find((x) => x.name === sMissing);
+    assert.ok(missing, r.stdout);
+    assert.equal(missing.kind, 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS');
+    assert.equal(missing.eligible, false);
+    assert.equal(missing.reason, 'READY_FOR_REVIEW S brief missing ## Implementation Steps');
+    assert.equal(missing.next, `/ax-grill ${sMissing}`);
+
+    const sel = axis(['select', '--json', 'review', dir, sMissing]);
+    assert.equal(sel.status, 0, sel.stderr);
+    const selOut = JSON.parse(sel.stdout);
+    assert.equal(selOut.action, 'stop');
+    assert.equal(selOut.route, `/ax-grill ${sMissing}`);
+    assert.ok(selOut.reason.includes('missing ## Implementation Steps'), sel.stdout);
+    assert.equal(fs.readFileSync(path.join(dir, sMissing), 'utf8'), fixtures[sMissing]);
+
+    const poolRun = axis(['select', '--json', 'review', dir]);
+    assert.equal(poolRun.status, 0, poolRun.stderr);
+    const poolOut = JSON.parse(poolRun.stdout);
+    assert.ok(!poolOut.pool.some((x) => x.name === sMissing), poolRun.stdout);
+    assert.equal(poolOut.route, 'review-zero-pool');
+    assert.ok(poolOut.recovery.some((x) => x.name === sMissing && x.kind === 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS'), poolRun.stdout);
+
+    for (const skill of ['plan', 'resolve', 'code']) {
+      const otherRun = axis(['select', '--json', skill, dir]);
+      assert.equal(otherRun.status, 0, otherRun.stderr);
+      const otherOut = JSON.parse(otherRun.stdout);
+      assert.ok(!otherOut.pool.some((x) => x.name === sMissing), `${skill}: ${otherRun.stdout}`);
+    }
+  });
+});
+
+test('axis.mjs keeps LOCKED S brief missing Implementation Steps as LOCKED_BRIEF', () => {
+  const sLocked = '01-2026-01-01-s-locked-brief.md';
+  withAxisDir({ [sLocked]: '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {
+    const r = axis(['discover', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const records = JSON.parse(r.stdout);
+    const locked = records.find((x) => x.name === sLocked);
+    assert.ok(locked, r.stdout);
+    assert.equal(locked.kind, 'LOCKED_BRIEF');
+    assert.equal(locked.eligible, true);
+    assert.equal(locked.next, `/ax-plan ${sLocked}`);
+  });
+});
+
 test('axis.mjs select --json routes code recovery-only when pool empty and recovery exists', () => {
   withAxisDir({ '02-2026-01-01-started-plan.md': '# Plan\n**Status:** IN_PROGRESS\n' }, (dir, axis) => {
     const r = axis(['select', '--json', 'code', dir]);
