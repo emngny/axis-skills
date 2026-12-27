@@ -7,9 +7,9 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable -> mini-Locate below + warn `shared.md missing; using mini-Locate`; else §Locate absent -> mini-Locate below + warn `shared.md §Locate absent; using mini-Locate`.
+- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select absent -> stop per §Sync gate.
 
-### Mini-Locate
+### Mini-Locate (shared.md missing only; never when locate/select command absent)
 - Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
@@ -23,15 +23,14 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-context developer executes without reading its brief or guessing any detail.
 
 ## Artifact Identity
-- Brief selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
-- Explicit selection path missing or outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`;
+- Brief selection: run `node <canonical> select --json ax-plan <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths names-only, cancel -> stop; `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim.
+- Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
   record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans;
   record `eligible:false` -> report `reason` verbatim, never offer.
 - An explicit `PLANNED` brief may gain missing sub-plans.
-- Plannable briefs = `LOCKED_BRIEF` `eligible:true`; one -> auto-select, announce `Auto-selected only candidate: <exact path>`; multiple -> ask names only; cancel -> stop, modify no files.
-- Zero `LOCKED_BRIEF` records -> if `PLANNED` briefs exist in `<work_dir>` root, list every `**Plan:**` path and direct user to that plan's next workflow step (e.g. `/ax-resolve` when `DRAFT`) or to explicitly selecting the brief.
-  - `PLANNED` brief without `**Plan:**` line -> list by brief path, note no plan linked, direct user to explicitly select it in `/ax-plan`.
-  - No briefs exist -> direct user to `/ax-grill` only then.
+- Plannable briefs = `LOCKED_BRIEF` records in `pool`; `proceed`/`auto-select` picks one.
+- `action:route`: `route:list-planned` -> `planned[]` empty -> direct `/ax-grill`; non-empty -> list each linked `**Plan:**` path, direct to its next step (status read from linked Plan file); entry without `**Plan:**` -> list brief path, note unlinked, direct to explicit `/ax-plan`.
 - Plan destination:
   - Dated brief -> plan with same date and topic: `<work_dir>/02-YYYY-MM-DD-<topic>-plan.md`.
   - Multiple matching existing plans -> ask user to select.

@@ -7,9 +7,9 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable -> mini-Locate below + warn `shared.md missing; using mini-Locate`; else §Locate absent -> mini-Locate below + warn `shared.md §Locate absent; using mini-Locate`.
+- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select absent -> stop per §Sync gate.
 
-### Mini-Locate
+### Mini-Locate (shared.md missing only; never when locate/select command absent)
 - Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
@@ -23,17 +23,20 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 Stress-test the selected plan as a zero-context implementer, fix every gap directly in that plan, and promote `Status: DRAFT` to `Status: READY`.
 
 ## Artifact Identity
-- Plan selection: run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
-- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`;
+- Plan selection: run `node <canonical> select --json ax-resolve <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`); `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
+- Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
   record `eligible:false` -> report `reason` verbatim, never offer (except repair-only admission below).
-- Repair-only explicit admission:
+- `action:admitted-repair-only`:
   explicit `BLOCKED_READY_PLAN` -> admitted repair-only (Depends-On repair per Hard Gates);
-  explicit `STALE_READY_PLAN` discriminated by record `next`: next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search);
-  next starts with `/ax-grill` -> stop, direct to `/ax-grill`; all other `eligible:false` -> report `reason` verbatim, never offer.
-- Resolvable plans = records with kind `DRAFT_PLAN` and `eligible:true`; present selected candidates by resolved absolute path; exactly one -> auto-select, announce `Auto-selected only candidate: <exact path>`;
-  multiple -> ask user to select one (include `None—provide an exact path (Recommended)`); never choose by date or mix jobs.
-- Zero `DRAFT_PLAN` records -> if any `READY_FOR_REVIEW_PLAN` or `READY_FOR_REVIEW_S_BRIEF` record exists (`READY_FOR_REVIEW` → `/ax-review`), stop and report `/ax-review` (or `/ax-code` when review handoff needs code fixes), never offer `/ax-plan`; else direct user to `/ax-plan`.
-- Cancel or unresolved selection -> stop, modify no files.
+  explicit `STALE_READY_PLAN` next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search);
+  all other `eligible:false` -> report `reason` verbatim, never offer.
+- Resolvable plans = `pool` paths (`DRAFT_PLAN` `eligible:true`).
+- `action:route`:
+  explicit `STALE_READY_PLAN` next starts with `/ax-grill` -> stop, direct to `/ax-grill`;
+  `route:/ax-review` (`READY_FOR_REVIEW` → `/ax-review`) -> stop+report `/ax-review`, never offer `/ax-plan`;
+  `route:/ax-plan` -> direct `/ax-plan`.
+- Cancel/unresolved -> stop, modify no files.
 - Brief pairing:
   - Pair the selected plan with its brief by resolved `**Brief:**` identity: filename-only resolves inside `<work_dir>` root.
   - Filename not found in `<work_dir>` root -> stop.

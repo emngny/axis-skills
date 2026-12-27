@@ -7,9 +7,9 @@ description: Review changes against plan and brief. Use when asked to review, au
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable -> mini-Locate below + warn `shared.md missing; using mini-Locate`; else §Locate absent -> mini-Locate below + warn `shared.md §Locate absent; using mini-Locate`.
+- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select absent -> stop per §Sync gate.
 
-### Mini-Locate
+### Mini-Locate (shared.md missing only; never when locate/select command absent)
 - Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
@@ -23,15 +23,16 @@ description: Review changes against plan and brief. Use when asked to review, au
 Review current changes against the selected plan and project constraints.
 
 ## Artifact Identity
-- Run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
-- Explicit path missing/outside `<work_dir>` -> stop, report path; never candidate-listing fallback (ADR-0006). Explicit filename matching no record -> stop, report name and `no matching entry`; `eligible:false` -> report `reason` verbatim, never offer.
-- Review pool = `READY_FOR_REVIEW_PLAN`/`READY_FOR_REVIEW_S_BRIEF` `eligible:true`; present paths; one -> auto-select, announce `Auto-selected only candidate: <exact path>`; multiple -> ask (`None—provide an exact path (Recommended)`); cancel -> stop, modify no files.
-- An explicit LOCKED S brief -> stop, route to `/ax-code` (record kind `LOCKED_S_BRIEF`).
+- Selection: run `node <canonical> select --json ax-review <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (`None—provide an exact path (Recommended)`);
+  `proceed` -> explicit accepted (`reason:'inspection-mode'` -> READY inspection below); `stop` -> report `reason`/`explicitError` + `route` verbatim.
+- Explicit path missing/outside -> stop, report; never candidate-listing fallback (ADR-0006). Filename unmatched -> stop, report name and `no matching entry`; `eligible:false` -> report `reason` verbatim, never offer.
+- Review pool = `pool` (`READY_FOR_REVIEW_PLAN`/`READY_FOR_REVIEW_S_BRIEF`); present paths.
+- An explicit LOCKED S brief -> stop, route to `/ax-code`.
 - For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
-- Explicitly selected READY plan (`READY_PLAN`) -> inspection mode: audit diff and brief, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` stays in pool.
-- Non-reviewable explicit record -> route by kind/status to owning skill, stop.
-- Zero reviewable records, other plan records exist -> blocked READY -> stop, report reason verbatim; else list exact paths with kinds and route by status (`READY`/`IN_PROGRESS` -> `/ax-code`, `DRAFT` -> `/ax-resolve`, `DONE` → `/ax-grill`).
-- Zero reviewable records and zero plan records -> if dated brief records exist direct to `/ax-plan`, else `/ax-grill`.
+- Explicit READY plan (`READY_PLAN`) -> inspection mode: audit diff+brief, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` stays pool.
+- Non-reviewable explicit -> route by kind/status to owner, stop.
+- `action:route`: `route:review-zero-pool` -> `recovery[]` brief-kind present -> `/ax-plan`, else `/ax-grill`; blocked READY -> stop+reason verbatim; else list exact paths with kinds and route by status (`READY`/`IN_PROGRESS`->`/ax-code`, `DRAFT`->`/ax-resolve`, `DONE`->`/ax-grill`).
 - Linked brief read in full for step 4 AC audit (plan primary scope); never rename/delete artifacts.
 
 ## Hard Gates

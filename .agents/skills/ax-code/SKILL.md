@@ -7,9 +7,9 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable -> mini-Locate below + warn `shared.md missing; using mini-Locate`; else §Locate absent -> mini-Locate below + warn `shared.md §Locate absent; using mini-Locate`.
+- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select absent -> stop per §Sync gate.
 
-### Mini-Locate
+### Mini-Locate (shared.md missing only; never when locate/select command absent)
 - Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
 - 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
 - In-chat reuse; cancel -> stop, modify no files
@@ -23,13 +23,14 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 Implement the selected plan exactly as specified, including unit tests (unless waived) and any planned ADR, with zero scope creep.
 
 ## Artifact Identity
-- Run `node <axis_root>/.axis/axis.mjs discover --json <work_dir>` once; nonzero exit -> stop, report exact command and stderr, never fall back to human lines.
-- Explicit selection path missing or outside `<work_dir>` -> stop, report the path; never candidate-listing fallback (ADR-0006).
-- Explicit selection by filename matches no record -> stop, report the name and `no matching entry`; no fallback offer.
-- Explicit selection matches a record with `eligible:false` -> stop, report record `reason` verbatim; do not offer that entry.
-- Candidate pool = records with kind `READY_PLAN` or `LOCKED_S_BRIEF` with `eligible:true`; present exact resolved paths. Exactly one eligible record -> auto-select it, announce `Auto-selected only candidate: <exact path>`;
-  a single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`; multiple -> native question tool, every exact path, `None—provide an exact path (Recommended)`.
-- Selected `LOCKED_S_BRIEF` with Implementation Steps -> proceed without a plan; cancel/dismiss -> stop, modify no files.
+- Selection: run `node <canonical> select --json ax-code <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate.
+- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>` (single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`); `ask` -> ask `pool` exact paths (+ `None—provide an exact path (Recommended)`);
+  `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
+- `action:route`: BLOCKED -> `next` verbatim; `route:empty-records` -> branch below.
+- Explicit path missing/outside -> stop, report; never candidate-listing fallback (ADR-0006). Filename unmatched -> stop, report name + `no matching entry`.
+  `eligible:false` explicit -> stop, report `reason` verbatim, never offer.
+- `recovery[]` feeds only `MARKERLESS_IN_PROGRESS`/`IN_PROGRESS_*_BRIEF` branches below (`needsGitCheck:true` -> branches below); `IN_PROGRESS_PLAN` own branch.
+- Selected `LOCKED_S_BRIEF` with Implementation Steps -> proceed without a plan; cancel -> stop.
 - `MARKERLESS_IN_PROGRESS` (`eligible:false`) -> never resume, recovery prompt only.
   - Before any selection, list every markerless `IN_PROGRESS` plan by exact resolved path (plain text, one per line).
   - Ask: `Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`.
@@ -45,7 +46,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
   - No `READY_PLAN` or `LOCKED_S_BRIEF` record + exactly one `IN_PROGRESS_PLAN` record -> ask: `Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`.
   - Two or more `IN_PROGRESS_PLAN` records -> list every matching exact path; native question tool which to resume (one option per exact path plus `None—stop here (Recommended)`); never auto-select.
 - Any other record -> stop, report its `reason` verbatim and follow record `next`; cancel/dismiss -> stop, modify no files.
-- No records at all (empty `--json` array) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel/dismiss -> stop, modify no files.
+- No records at all (select `route:empty-records`) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
 - Brief file not found -> stop, no listing fallback.
 - Resolve `**Brief:**` filename-only inside `<work_dir>` root; the resolved path must exist inside `<work_dir>`; both filenames dated -> date must match exactly and plan topic equals brief topic or starts with `<brief-topic>-` (sub-plan).
 - Missing/out-of-directory link, identity mismatch, or conflict with current-job selection -> stop execution; direct user to `/ax-resolve`; matched brief missing -> `/ax-grill`.

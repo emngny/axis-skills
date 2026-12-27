@@ -1,14 +1,14 @@
 ## Locate
-- Collect `.axis/context.md` matches: cwd, every ancestor to filesystem root, immediate child Git repos (`.git`); dedupe.
-- 1 match -> `<axis_root>`. Multiple -> ask exact path, mark nearest-to-current-folder `(Recommended)` (self, ancestors upward, children); wait.
+- Locate: node <canonical> locate --json [startDir] (candidate order §Sync gate); matches ordered self, ancestors upward, child Git repos.
+- 1 match -> axisRoot from locate output. Multiple -> ask exact path, matches[0] marked `(Recommended)`, wait; re-run locate --json <chosen-dir>.
 - `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via §Skill loading and initialize.
-- Preferences: read `## Preferences` in `.axis/context.md`; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
+- Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md` and `GLOSSARY.md`.
 - ADRs: use `## ADR Index` in `context.md`; read matching ADRs in full (when relevance is uncertain, read it).
 - Missing index -> generate it on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]). If index line count differs from file count -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
 - In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (create if absent; keep existing lines).
-- `Work Dir:`: keep value (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`) as `<work_dir>`.
+- `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
 
@@ -25,7 +25,7 @@
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
 - Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); always/never writes.
 - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
-- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further.
+- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further; locate/select command absent (first arg locate/select AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init.
 
 ## Adversarial audit
 - Inline audit is adversarial: before READY/PASSED/DONE, the record must contain a devil's-advocate section.

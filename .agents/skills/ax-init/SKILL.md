@@ -48,7 +48,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - No direct child Git repos -> workspace root.
    - Chosen root inside no Git work tree (git rev-parse --show-toplevel fails there) -> say plainly AXIS files stay unversioned, cannot be committed or backed up via Git from this folder (ancestor check in step 2).
    - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> ax-init's own steps below (no mini-Locate).
-   - After `<axis_root>` resolution, read `<axis_root>/.axis/context.md` `## Preferences`:
+   - After `<axis_root>` resolution, Preferences from locate output (absent = unavailable -> read `<axis_root>/.axis/context.md` `## Preferences`):
      - `- **axis-sync:** ask|update|keep`
      - `- **review-scope:** ask|full|working-tree`
      - `- **commit:** ask|commit|commit-push|never`
@@ -56,8 +56,8 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - `- **auto-continue:** ask|on|off (on = same-chat-Recommended handoffs only)`
      - `- **grill-triage:** ask|S|M|L`
      - Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.
-     - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat instruction wins for the run (stored unchanged unless always); safety stops (S-boundary exceeded, recovery prompts, blocker escalation, illegal transitions) win and ask (preference ignored).
-     - Write procedure (all skills): on remember-variant or always/never for a core decision, update/insert one key line under `## Preferences` after `Work Dir:`, before `## ADR Index` (create heading if absent; without `Work Dir:`, before `## ADR Index`; never rewrite other lines),
+     - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat wins (stored same unless always); safety stops (S-boundary/recovery/blocker/illegal) win and ask (ignored).
+     - Write procedure: on remember-variant/always/never for a core decision, update/insert one key line under `## Preferences` after `Work Dir:`, before `## ADR Index` (create heading if absent; without `Work Dir:`, before `## ADR Index`; never rewrite other lines),
      announce `Preference saved: <key>=<value>`. One-off ("this once") -> apply once, write nothing.
 3. **Validate AGENTS Markers Before Writing:** Targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
    - Read every existing target before creating/editing context, workdir, ADR, or AGENTS files; missing file valid.
