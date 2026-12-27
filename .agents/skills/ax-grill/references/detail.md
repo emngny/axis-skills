@@ -34,20 +34,19 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
-   - Work questions in rounds over a decision tree.
+   - Work questions one at a time over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
-   - Ask the frontier in rounds, up to the host question-tool limit per round; spill the remainder to the next round in decision-tree order.
-   - Last question of each interrogation round gains option `Lock brief as-is`; the counted cap is questions per round (host question-tool limit), and the lock option is an extra option on the last question, not an extra question.
-   - At the cap with more than one question, one frontier question spills to the next round so the option stays within the cap; at cap=1, append the lock option to the single question instead of spilling (never zero questions).
-   - Only interrogation rounds carry the lock option; glossary, ADR, destination questions are unchanged.
-   - A question whose answer depends on another open question belongs to a later round, never the current one.
+   - Ask exactly one frontier question per turn; never batch multiple questions in one turn.
+   - After each answer, recompute the frontier from settled answers and ask the next single question.
+   - Every interrogation question carries option `Lock brief as-is`; tell the user typing "lock" locks the brief with remaining ambiguity.
+   - Only interrogation questions carry the lock option; glossary, ADR, destination questions are unchanged.
+   - A question whose answer depends on another open question is asked only after its prerequisite settles.
    - Interrogate until zero open points remain for every size; size is derived at lock (step 6), never confirmed mid-flow.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
-   - After each round, recompute the frontier from settled answers and ask the next round.
-   - Each interrogation round: prefix the question set with remaining open points (`<N> open points remain`), add `Lock brief as-is` to the last question, and tell the user typing "lock" locks the brief with remaining ambiguity.
-   - Picking `Lock brief as-is` -> lock immediately; discard the round's other answers; step 6 writes one Decisions row per remaining open point: `| <condition> | UNRESOLVED | user locked with ambiguity remaining |`.
+   - Never prefix a question with an open-points count.
+   - Picking `Lock brief as-is` -> lock immediately; step 6 writes one Decisions row per remaining open point: `| <condition> | UNRESOLVED | user locked with ambiguity remaining |`.
    - Typed "lock" in chat text keeps working identically.
-   - This frontier rule governs every ax-grill question (interrogation, glossary, ADR, destination/selection).
+   - This one-at-a-time frontier rule governs every ax-grill question; only interrogation questions carry the `Lock brief as-is` option.
    - Facts are found by the agent, never asked; decisions are the user's.
 4. **Live Glossary:** Whenever a domain term is ambiguous or conflicting, clarify it and propose the definition to the user via the native question tool (Options: `Save to GLOSSARY`, `Edit definition`, `Skip (Recommended)`).
    - Only after approval, read `<axis_root>/.axis/GLOSSARY.md` and curate it:

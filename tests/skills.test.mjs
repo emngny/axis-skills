@@ -840,31 +840,39 @@ test('sync invocation lines use canonical resolution token', () => {
     }
   }
 });
-test('ax-grill asks frontier rounds up to the host question limit', () => {
+test('ax-grill asks one frontier question at a time until zero open points', () => {
   const grill = skillFullText('ax-grill');
-  for (const token of [/frontier is every open decision/, /belongs to a later round/, /governs every ax-grill question/]) {
-    assert.match(grill, token, `ax-grill: missing ${token}`);
-  }
-  assert.ok(grill.match(/<N> open points remain/), 'ax-grill: visible open-point count missing');
+  for (const token of [
+    /frontier is every open decision/,
+    /Work questions one at a time over a decision tree/,
+    /Ask exactly one frontier question per turn; never batch multiple questions in one turn/,
+    /After each answer, recompute the frontier from settled answers and ask the next single question/,
+    /asked only after its prerequisite settles/,
+    /governs every ax-grill question/,
+  ]) assert.match(grill, token, `ax-grill: missing ${token}`);
   assert.ok(grill.match(/typing "lock" locks the brief with remaining ambiguity/), 'ax-grill: visible lock escape missing');
-  assert.ok(grill.match(/up to the host question-tool limit per round/), 'ax-grill: host-adaptive frontier limit missing');
+  assert.ok(!grill.match(/up to the host question-tool limit per round/), 'ax-grill: stale host-cap batching remains');
+  assert.ok(!grill.match(/spill/), 'ax-grill: stale spill rule remains');
+  assert.ok(!grill.match(/in rounds/), 'ax-grill: stale round batching remains');
+  assert.ok(!grill.match(/belongs to a later round/), 'ax-grill: stale later-round rule remains');
+  assert.ok(!grill.match(/<N> open points remain/), 'ax-grill: stale open-points prefix remains');
   assert.ok(!grill.match(/no per-round question limit/), 'ax-grill: stale unlimited frontier rule remains');
   assert.ok(!grill.match(/3-4 high-impact questions/), 'ax-grill: stale fixed question count remains');
   assert.ok(!grill.match(/yes accepts the recommended answer/), 'ax-grill: stale yes-accepts rule remains');
 });
-test('ax-grill interrogation rounds offer Lock brief as-is within the host cap', () => {
+test('ax-grill interrogation questions offer Lock brief as-is one at a time', () => {
   const grill = skillFullText('ax-grill');
   for (const token of [
-    /Last question of each interrogation round gains option `Lock brief as-is`/,
-    /the counted cap is questions per round.*extra option on the last question.*not an extra question/,
-    /At the cap with more than one question.*spills to the next round/,
-    /at cap=1, append the lock option to the single question instead of spilling \(never zero questions\)/,
-    /Only interrogation rounds carry the lock option; glossary, ADR, destination questions are unchanged\./,
-    /Each interrogation round: prefix the question set with remaining open points/,
-    /Picking `Lock brief as-is` -> lock immediately; discard the round's other answers/,
+    /Every interrogation question carries option `Lock brief as-is`/,
+    /Only interrogation questions carry the lock option; glossary, ADR, destination questions are unchanged\./,
+    /Never prefix a question with an open-points count/,
+    /Picking `Lock brief as-is` -> lock immediately; step 6 writes one Decisions row per remaining open point/,
     /\| <condition> \| UNRESOLVED \| user locked with ambiguity remaining \|/,
     /When locking with ambiguity remaining, write one Decisions row per remaining open point/,
   ]) assert.match(grill, token, `ax-grill: missing ${token}`);
+  assert.ok(!grill.match(/discard the round's other answers/), 'ax-grill: stale discard-siblings rule remains');
+  assert.ok(!grill.match(/prefix the question set with remaining open points/), 'ax-grill: stale open-points prefix rule remains');
+  assert.ok(!grill.match(/the counted cap is questions per round/), 'ax-grill: stale host-cap lock rule remains');
 });
 test('ax-resolve escalation rounds follow the host question limit', () => {
   const resolve = skillFullText('ax-resolve');
