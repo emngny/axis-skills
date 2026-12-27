@@ -276,7 +276,7 @@ test('brief template has Test Waiver section and ax-plan reads it', () => {
   assert.ok(code.match(/unless the linked brief/) && code.match(/## Test Waiver has a reason other than exact `None`/), 'ax-code: Test Waiver gate missing');
   assert.ok(resolve.match(/skip if linked brief/) && resolve.match(/## Test Waiver has reason other than exact `None`/), 'ax-resolve: Test Waiver gate missing');
   assert.ok(review.match(/\(waived brief: missing-unit-tests HIGH suppressed\)/) && review.match(/waived-Test-Waiver absence is not a finding/), 'ax-review: Test Waiver suppression missing');
-  assert.ok(plan.match(/Selected brief carries `\*\*Partial code:\*\*` -> read its listed paths first; map each into File Map\/Atomic Steps as existing partial code to reuse or complete, never plan a blind rewrite/), 'ax-plan: Partial code accounting missing');
+  assert.ok(plan.match(/Selected brief carries `\*\*Partial code:\*\*` -> read its listed paths first; map each into File Map\/Atomic Steps as existing partial code to reuse or complete, never plan a blind rewrite of a listed file\./), 'ax-plan: Partial code accounting missing');
   assert.ok(grill.match(/Partial code:\*\* <comma-separated paths suffixed \(modified\)\/\(created\)/), 'ax-grill: Partial code template field missing');
 });
 test('lifecycle recovery rules are documented', () => {

@@ -2574,7 +2574,34 @@ test('axis.mjs select --json handles explicit matches, special routes, and expli
     const codeStop = read(['code', dir, '02-2026-01-01-markerless-plan.md']);
     assert.equal(codeStop.action, 'stop');
     assert.equal(codeStop.reason, 'IN_PROGRESS without READY provenance marker');
+    assert.equal(codeStop.route, '/ax-code 02-2026-01-01-markerless-plan.md');
     assert.equal(codeStop.explicit.name, '02-2026-01-01-markerless-plan.md');
+    const crossKind = [
+      ['resolve', '01-2026-01-01-s-brief.md', '/ax-code 01-2026-01-01-s-brief.md'],
+      ['resolve', '02-2026-01-01-rfr-plan.md', '/ax-review 02-2026-01-01-rfr-plan.md'],
+      ['resolve', '01-2026-01-01-planned-brief.md', '/ax-plan 01-2026-01-01-planned-brief.md'],
+      ['plan', '02-2026-01-01-rfr-plan.md', '/ax-review 02-2026-01-01-rfr-plan.md'],
+      ['plan', '01-2026-01-01-s-brief.md', '/ax-code 01-2026-01-01-s-brief.md'],
+      ['code', '02-2026-01-01-draft-plan.md', '/ax-resolve 02-2026-01-01-draft-plan.md'],
+      ['code', '01-2026-01-01-s-rfr-brief.md', '/ax-review 01-2026-01-01-s-rfr-brief.md'],
+      ['review', '02-2026-01-01-draft-plan.md', '/ax-resolve 02-2026-01-01-draft-plan.md'],
+      ['review', '01-2026-01-01-locked-brief.md', '/ax-plan 01-2026-01-01-locked-brief.md'],
+    ];
+    for (const [skill, name, route] of crossKind) {
+      const out = read([skill, dir, name]);
+      assert.equal(out.action, 'stop', `${skill} ${name}`);
+      assert.equal(out.reason, 'explicit record outside skill pool', `${skill} ${name}`);
+      assert.equal(out.route, route, `${skill} ${name}`);
+    }
+    for (const [skill, name] of [
+      ['resolve', '02-2026-01-01-draft-plan.md'],
+      ['code', '02-2026-01-01-ready-plan.md'],
+      ['review', '02-2026-01-01-rfr-plan.md'],
+    ]) {
+      assert.equal(read([skill, dir, name]).action, 'proceed', `${skill} ${name}`);
+    }
+    assert.equal(read(['resolve', dir, '02-2026-01-01-ready-plan.md']).action, 'proceed');
+    assert.equal(read(['code', dir, '02-2026-01-01-wip-plan.md']).action, 'proceed');
     const byPath = read(['plan', dir, path.join(dir, '01-2026-01-01-locked-brief.md')]);
     assert.equal(byPath.action, 'proceed');
     const noMatch = read(['plan', dir, 'notes.md']);

@@ -764,12 +764,21 @@ function selectDecision(skill, workDir, explicit) {
         return result;
       }
     }
-    if (record.eligible === true) {
+    const explicitlyAdmitted = (skill === 'plan' && record.kind === 'PLANNED_BRIEF')
+      || (skill === 'resolve' && record.kind === 'READY_PLAN')
+      || (skill === 'code' && record.kind === 'IN_PROGRESS_PLAN');
+    if (record.eligible === true && (SELECT_POOLS[skill](record) || explicitlyAdmitted)) {
       result.action = 'proceed';
       return result;
     }
     result.action = 'stop';
-    result.reason = record.reason;
+    if (record.eligible === true) {
+      result.reason = 'explicit record outside skill pool';
+      result.route = record.next ?? null;
+    } else {
+      result.reason = record.reason;
+      result.route = record.next ?? null;
+    }
     return result;
   }
   if (pool.length === 1) {
