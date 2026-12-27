@@ -19,13 +19,18 @@ Review current changes against the selected plan and project constraints.
    | Condition | Action | Stored / Outcome |
    | :--- | :--- | :--- |
    | `Commit:` base recorded in plan | Skip scope prompt; review_scope = committed+working-tree (Commit base); stored `review-scope` never overrides this row | — |
-   | Stored `review-scope` (except `Commit:` base row) | Apply unasked (`Preference applied: review-scope=<value>`), record as review_scope | — |
-   | Dirty in-scope path at `ask` | `Full review (committed + working tree) (Recommended)`, `Full review and remember`, `Review working-tree changes only`, `Working-tree only and remember` (cap <4 -> drop remember). | Record review_scope; remember saves `review-scope=full|working-tree`, one-off writes nothing. |
+   | Stored `review-scope=full` (except `Commit:` base row) | Apply unasked (`Preference applied: review-scope=full`), record as review_scope | — |
+   | Stored `review-scope=working-tree` (except `Commit:` base row) | Conditional apply: see committed-in-scope guard bullet below | `Preference applied: review-scope=working-tree` when applied. |
+   | Scope question (ask, or stored working-tree with non-empty committed in-scope diff) | `Full review (committed + working tree) (Recommended)`, `Full review and remember`, `Review working-tree changes only`, `Working-tree only and remember` (cap <4 -> drop remember). | Record review_scope; remember saves `review-scope=full|working-tree`, one-off writes nothing. |
    | Scope question canceled | Stop | -> stop, report REVIEW INCOMPLETE, never PASS. |
-   | No dirty in-scope path | Skip scope prompt | Branch-base flow unchanged. |
+   | No dirty in-scope path and guard not tripped | Skip scope prompt | Branch-base flow unchanged. |
    | review_scope = working-tree | skip all base verification below (show-ref, cat-file, merge-base, committed comparison) | Inspect step 3 sources; committed excluded (note in report); never REVIEW INCOMPLETE (except no inspectable changes, step 3). |
    | review_scope = committed+working-tree (Branch/Unknown base; `Commit:` -> Commit row) | Branch-base flow (incl. ADR 0004) | Review `<merge-base>..HEAD` + working tree. |
    | Unborn HEAD (`git rev-parse --verify -q HEAD` nonzero) | Committed source empty; skip base verification regardless of base row; keep working-tree sources | PASSED reachable. |
+   - Stored `review-scope=working-tree` guard (runs BEFORE the review_scope=working-tree row): applies unasked only when committed in-scope diff
+     `git diff <base> HEAD -- <pathspec>` is empty. Base = Branch base per Base Type rows (`Commit:` base row above wins first); base resolution
+     (show-ref, cat-file, merge-base, incl. Unknown->default-branch derivation per Base Type rows) is required even when stored scope is working-tree.
+     Before base resolution: Unborn HEAD -> committed diff empty -> apply stored working-tree unasked. Non-empty committed in-scope diff -> fall through to scope question row.
    - General: run Git in affected repo (`git -C <repo>`); retain exit status/error; never pipe away status; branches fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>`; never infer target/invent history.
    - Failed required Git command -> repo incomplete (record repo/cmd/exit/error; never empty, continue others); optional only if labeled with expected result; no `PASSED` while incomplete.
    | Base Type | Required Checks | On Failure |
@@ -76,10 +81,13 @@ Review current changes against the selected plan and project constraints.
    - Stop here -> end turn (plan/S brief IN_PROGRESS).
    | Choice | Gate | Action / Guard |
    | :--- | :--- | :--- |
-   | `Finish review` (incl. waived) + `DONE` | Plan/S brief `READY_FOR_REVIEW` -> `DONE` via S PASSED, LOW-only or waived Finish | Committable in-scope changes: stored `commit` applies unasked (`Preference applied: commit=<value>`): `commit` -> commit, `commit-push` -> commit + push, `never` -> no commit, report `commit=none (preference)`. At `ask`: `Commit and remember (Recommended)`, `Commit & Push and remember`, `Do nothing and remember`, `Commit (once only)` (plain=once, remember=stored; cap <4 -> drop remember variants in order Commit&Push, Do nothing, Commit; plain `Commit (Recommended)`, `Commit & Push`, `Do nothing` remain). Else do not ask; end. |
+   | `Finish review` (incl. waived) + `DONE` | Plan/S brief `READY_FOR_REVIEW` -> `DONE` via S PASSED, LOW-only or waived Finish | Committable in-scope changes: stored `commit` applies unasked (`Preference applied: commit=<value>`): `commit` -> commit, `commit-push` -> commit, then push through the Commit & Push row (default-branch guard applies), `never` -> no commit, report `commit=none (preference)`. At `ask`: `Commit and remember (Recommended)`, `Commit & Push and remember`, `Do nothing and remember`, `Commit (once only)` (plain=once, remember=stored; cap <4 -> drop remember variants in order Commit&Push, Do nothing, Commit; plain `Commit (Recommended)`, `Commit & Push`, `Do nothing` remain). Else do not ask; end. |
    | `Finish review` (incl. waived) no `DONE` | Findings remain or prior not `READY_FOR_REVIEW` | do not ask; end. |
    | `Commit` | Non-empty in-scope list (skip empty; never `git commit --` without paths) | `git -C <repo> add -- <in-scope paths>` + `git -C <repo> commit -m "<message>" -- <in-scope paths>` (plan-title message; pre-staged out-of-scope stay out). |
-   | `Commit & Push` / `Commit & Push and remember` | Commit above; `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push. Default-branch guard: `main`, `master`, or matches `origin/HEAD` -> `push-default-branch=blocked` -> skip push, keep commit, `push=skipped: default branch preference`; `allowed` -> push unasked (`Preference applied: push-default-branch=allowed`); at `ask` -> `Keep local commit only (Recommended)`, `Push to <branch> anyway`, `Push anyway and remember`, `Keep local only and remember` (cap <4 -> drop remember variants first; keep/unanswered -> skip push, `push=skipped: default branch`). Else `git -C <repo> push origin <branch>`. |
+   | `Commit & Push` / `Commit & Push and remember` | Commit above; `branch --show-current` + `remote get-url origin` | No `origin`/detached -> skip push. Default-branch guard precedes stored `push-default-branch` -> guard row below; Else `git -C <repo> push origin <branch>`. |
+   | Default-branch guard | `main`, `master`, or matches `origin/HEAD`, checked before stored `push-default-branch` | stored `blocked` -> skip push, keep commit, `push=skipped: default branch preference`; stored `allowed` -> ask (never pushes unasked); absent/`ask` -> ask row below. |
+   | Default ask | Stored `allowed`, `ask`, or absent on default | `Keep local commit only (Recommended)`, `Push to <branch> anyway`, `Push anyway and remember`, `Keep local only and remember` (cap <4 -> drop remember first; keep/unanswered -> skip push, `push=skipped: default branch`). |
+   | Default ask remember | Remember variants | Update stored `push-default-branch` only; never bypass guard — default branch still asks/skips next time per stored value + guard. |
    | `Do nothing` | Any | End without commit/push. |
    - In-scope paths per repo = Step 2 gate command union filtered to `<pathspec>` (File Map/reviewed paths; S brief: Implementation Steps).
    - Out-of-scope check: dirty paths outside in-scope -> ask once: `Leave them (Recommended)`, `Include out-of-scope files` (Include appends; Leave leaves + lists).

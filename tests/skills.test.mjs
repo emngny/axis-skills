@@ -746,6 +746,14 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
     assert.match(review, token, `ax-review: missing ${token}`);
   }
   assert.ok(review.match(/Skip scope prompt; review_scope = committed\+working-tree/), 'ax-review: Commit base scope skip missing');
+  assert.ok(review.match(/Stored `review-scope=working-tree` guard \(runs BEFORE the review_scope=working-tree row\)/), 'ax-review: working-tree guard placement missing');
+  assert.ok(review.match(/committed in-scope diff\s+`git diff <base> HEAD -- <pathspec>` is empty/), 'ax-review: working-tree committed-in-scope guard missing');
+  assert.ok(review.match(/Base = Branch base per Base Type rows/), 'ax-review: working-tree guard base missing');
+  assert.ok(review.match(/base resolution\s+\(show-ref, cat-file, merge-base, incl\. Unknown->default-branch derivation per Base Type rows\) is required even when stored scope is working-tree/), 'ax-review: working-tree guard resolution missing');
+  assert.ok(review.match(/Unborn HEAD -> committed diff empty -> apply stored working-tree unasked/), 'ax-review: working-tree unborn HEAD missing');
+  assert.ok(review.match(/Non-empty committed in-scope diff -> fall through to scope question row/), 'ax-review: working-tree fallthrough missing');
+  assert.ok(review.match(/Scope question \(ask, or stored working-tree with non-empty committed in-scope diff\)/), 'ax-review: scope question condition missing');
+  assert.ok(review.match(/No dirty in-scope path and guard not tripped/), 'ax-review: skip condition missing');
   assert.ok(review.match(/Include out-of-scope files/), 'ax-review: out-of-scope include option missing');
   assert.ok(review.match(/Leave them \(Recommended\)/), 'ax-review: out-of-scope leave option missing');
 });
@@ -1299,11 +1307,17 @@ test('ax-code markerless recovery offers DRAFT exit, path-then-action, selection
 });
 test('ax-review guards Commit & Push on default branch', () => {
   const review = skillFullText('ax-review');
-  assert.ok(review.match(/Default-branch guard:/), 'ax-review: default-branch guard missing');
+  assert.ok(review.match(/Default-branch guard/), 'ax-review: default-branch guard missing');
+  assert.ok(review.match(/Default-branch guard precedes stored `push-default-branch`/), 'ax-review: guard precedence missing');
   assert.ok(review.match(/`main`, `master`, or matches `origin\/HEAD`/), 'ax-review: default-branch check missing');
+  assert.ok(review.match(/stored `blocked` -> skip push, keep commit, `push=skipped: default branch preference`/), 'ax-review: blocked skip missing');
+  assert.ok(review.match(/stored `allowed` -> ask \(never pushes unasked\)/), 'ax-review: allowed must ask missing');
   assert.ok(review.match(/Keep local commit only \(Recommended\)/), 'ax-review: keep local commit option missing');
   assert.ok(review.match(/Push to <branch> anyway/), 'ax-review: push override option missing');
   assert.ok(review.match(/push=skipped: default branch/), 'ax-review: skip report missing');
+  assert.ok(review.match(/Default-branch guard precedes stored `push-default-branch` -> guard row below; Else `git -C <repo> push origin <branch>`/), 'ax-review: non-default push missing');
+  assert.ok(review.match(/`commit-push` -> commit, then push through the Commit & Push row \(default-branch guard applies\)/), 'ax-review: commit-push default guard missing');
+  assert.ok(review.match(/Update stored `push-default-branch` only; never bypass guard/), 'ax-review: remember never bypasses guard missing');
 });
 test('workflow friction improvements are documented across skills', () => {
   const plan = skillFullText('ax-plan');
