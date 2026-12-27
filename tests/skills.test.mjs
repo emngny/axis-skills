@@ -206,12 +206,12 @@ test('ax-code resumes only a READY-origin implementation', () => {
   const resolve = skillFullText('ax-resolve');
   assert.match(skill, /A new implementation requires `\*\*Status:\*\* READY`/);
   assert.match(skill, /An explicitly selected resume requires `\*\*Status:\*\* IN_PROGRESS` and `\*\*Implementation started from:\*\* READY`/);
-  assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
+  assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node "<axis_root>\/\.axis\/axis\.mjs" set-status "<selected plan path>" IN_PROGRESS --marker-ready`/);
   assert.match(skill, /Never add the marker to an existing `IN_PROGRESS` plan/);
   assert.ok(skill.match(/S work/) && skill.match(/selected brief path/), 'ax-code: S brief path handoff missing');
-  assert.ok(skill.match(/set-status <selected brief path> IN_PROGRESS/), 'ax-code: S fix-first IN_PROGRESS missing');
-  assert.ok(review.match(/set-status <linked brief path> IN_PROGRESS/), 'ax-review: S fix-loop IN_PROGRESS missing');
-  assert.ok(review.match(/set-status <linked brief path> READY_FOR_REVIEW/), 'ax-review: S re-review READY_FOR_REVIEW missing');
+  assert.ok(skill.match(/set-status "<selected brief path>" IN_PROGRESS/), 'ax-code: S fix-first IN_PROGRESS missing');
+  assert.ok(review.match(/set-status "<linked brief path>" IN_PROGRESS/), 'ax-review: S fix-loop IN_PROGRESS missing');
+  assert.ok(review.match(/set-status "<linked brief path>" READY_FOR_REVIEW/), 'ax-review: S re-review READY_FOR_REVIEW missing');
   assert.ok(review.match(/fix-loop re-reviews \(Step 6, plan and S brief\)/), 'ax-review: fix-loop inline exception missing');
   assert.ok(review.match(/\| Plan \| `READY_FOR_REVIEW` \| `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent/), 'ax-review: Plan row inline re-review missing');
   assert.ok(resolve.match(/Audit again re-audits run inline by the main agent/), 'ax-resolve: Audit again inline exception missing');
@@ -276,7 +276,7 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   const init = skillFullText('ax-init');
   assert.ok(init.match(/Work Dir: \.axis\/work/), 'ax-init: default Work Dir missing');
   assert.ok(init.match(/relative paths from `<axis_root>`/), 'ax-init: axis_root relative resolution missing');
-  assert.ok(init.match(/git -C <axis_root> check-ignore -q -- <work_dir>/), 'ax-init: ignored work-dir check missing');
+  assert.ok(init.match(/git -C "<axis_root>" check-ignore -q -- "<work_dir>"/), 'ax-init: ignored work-dir check missing');
   assert.ok(init.match(/Add gitignore exception for shared AXIS files \(Recommended\)/), 'ax-init: shared-files exception option missing');
   assert.ok(init.match(/!\.axis\/context\.md/), 'ax-init: context.md negation missing');
   assert.ok(init.match(/!\.axis\/GLOSSARY\.md/), 'ax-init: GLOSSARY.md negation missing');
@@ -308,7 +308,7 @@ test('ax-grill destination check rejects DONE resume', () => {
   assert.ok(grill.match(/do not offer resume; say DONE briefs are terminal/), 'ax-grill: DONE resume rejection missing');
   assert.ok(grill.match(/never downgrade `PLANNED` to `LOCKED`/), 'ax-grill: preserve-status metadata pin missing');
   assert.ok(grill.match(/each linked plan at READY/), 'ax-grill: linked READY demotion pin missing');
-  assert.ok(grill.match(/set-status <plan path> DRAFT/), 'ax-grill: DRAFT demotion command pin missing');
+  assert.ok(grill.match(/set-status "<plan path>" DRAFT/), 'ax-grill: DRAFT demotion command pin missing');
   assert.ok(grill.match(/stale-plan warning naming it/), 'ax-grill: IN_PROGRESS stale warning pin missing');
   assert.ok(grill.match(/DRAFT\/DONE plans untouched/), 'ax-grill: DRAFT/DONE untouched pin missing');
   assert.ok(grill.match(/No content change -> no demotion, no warning/), 'ax-grill: no-change resume pin missing');
@@ -321,11 +321,11 @@ test('ax-grill destination check rejects DONE resume', () => {
 });
 test('ax-review gates archive on brief DONE rollup', () => {
   const review = skillFullText('ax-review');
-  assert.ok(review.match(/node <axis_root>\/\.axis\/axis\.mjs complete --dry-run <selected plan or S-brief path>/), 'ax-review: complete --dry-run pre-check missing');
-  assert.ok(review.match(/node <axis_root>\/\.axis\/axis\.mjs complete <selected plan or S-brief path>/), 'ax-review: complete command missing');
+  assert.ok(review.match(/node "<axis_root>\/\.axis\/axis\.mjs" complete --dry-run "<selected plan or S-brief path>"/), 'ax-review: complete --dry-run pre-check missing');
+  assert.ok(review.match(/node "<axis_root>\/\.axis\/axis\.mjs" complete "<selected plan or S-brief path>"/), 'ax-review: complete command missing');
   assert.ok(!review.match(/\(validates rollup/) && !review.match(/rolls up brief/) && !review.match(/archives on all-siblings/) && !review.match(/Archived artifacts are terminal/), 'ax-review: stale complete prose remains');
-  const dryRunAt = review.indexOf('complete --dry-run <selected plan or S-brief path>');
-  const completeAt = review.indexOf('complete <selected plan or S-brief path>');
+  const dryRunAt = review.indexOf('complete --dry-run "<selected plan or S-brief path>"');
+  const completeAt = review.indexOf('complete "<selected plan or S-brief path>"');
   assert.ok(dryRunAt >= 0 && completeAt > dryRunAt, 'ax-review: complete --dry-run must precede complete');
 });
 test('ax-code reports S-brief baseline in chat and fix attempts in brief header', () => {
@@ -338,7 +338,7 @@ test('ax-code reports S-brief baseline in chat and fix attempts in brief header'
   assert.ok(!code.match(/trailing brief-end line/) && !code.match(/update trailing brief line/) && !code.match(/trailing brief line/), 'ax-code: stale trailing counter wording remains');
   assert.ok(review.match(/\*\*Fix attempts:\*\*/) && !review.match(/trailing brief-end line/) && !review.match(/trailing brief line/), 'ax-review: header fix attempts missing or stale trailing wording remains');
   assert.ok(grill.match(/\*\*Fix attempts:\*\*/), 'ax-grill: Fix attempts template line missing');
-  assert.ok(code.match(/set-status <selected brief path> IN_PROGRESS/), 'ax-code: S-start IN_PROGRESS missing');
+  assert.ok(code.match(/set-status "<selected brief path>" IN_PROGRESS/), 'ax-code: S-start IN_PROGRESS missing');
   assert.ok(code.match(/Partial code/), 'ax-code: Partial code header missing');
   assert.ok(!code.match(/without editing the `LOCKED` S brief/), 'ax-code: stale chat-only counter rule remains');
   assert.ok(code.match(/BEFORE asking/), 'ax-code: Partial code written before ask missing');
@@ -378,7 +378,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(plan.match(/sole silent-repair case/));
   assert.ok(plan.match(/do NOT rewrite the plan file/));
   assert.ok(plan.match(/no such crash window exists/));
-  assert.ok(review.match(/node <axis_root>\/\.axis\/axis\.mjs complete <selected plan or S-brief path>/));
+  assert.ok(review.match(/node "<axis_root>\/\.axis\/axis\.mjs" complete "<selected plan or S-brief path>"/));
   assert.ok(review.match(/when prior `\*\*Status:\*\*` is `READY_FOR_REVIEW`/));
   assert.ok(review.match(/PASSED: DONE not set/) && review.match(/READY_FOR_REVIEW/));
   assert.ok(review.match(/PASSED: status already DONE\. Next step for new work: \/ax-grill/));
@@ -404,7 +404,7 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(resolve.match(/never inline when a subagent tool exists/), 'ax-resolve: unqualified never-inline remains');
   assert.ok(review.match(/-> subagent \(when a subagent tool exists\)/), 'ax-review: unqualified follow-up delegation remains');
   assert.ok(review.match(/absent -> REVIEW INCOMPLETE/), 'ax-review: bare INCOMPLETE shorthand remains');
-  assert.ok(review.match(/node <axis_root>\/\.axis\/axis\.mjs complete --dry-run <selected plan or S-brief path>/));
+  assert.ok(review.match(/node "<axis_root>\/\.axis\/axis\.mjs" complete --dry-run "<selected plan or S-brief path>"/));
   assert.ok(review.match(/Do nothing/));
   assert.ok(review.match(/only when tracked/));
   assert.ok(review.match(/do not ask; end/));
@@ -420,7 +420,7 @@ test('lifecycle recovery rules are documented', () => {
 test('shared Locate block and mini-Locate stay consistent across skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const shared = sharedSection('Locate').join('\n');
-  for (const token of [/## Locate/, /node <canonical> locate --json/, /axisRoot from locate output/, /Multiple -> ask exact path/, /`Work Dir:` from locate output/]) {
+  for (const token of [/## Locate/, /node "<canonical>" locate --json/, /axisRoot from locate output/, /Multiple -> ask exact path/, /`Work Dir:` from locate output/]) {
     assert.match(shared, token, `shared Locate: missing ${token}`);
   }
   const blocks = names.map((name) => locateSection(name));
@@ -441,14 +441,14 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
     assert.ok(content.includes('locate/select/adr/glossary absent') && content.includes('shared.md missing; using mini-Locate') && content.includes('shared.md §Locate absent; using mini-Locate'), `${name}: locate/select + warn tokens missing`);
   }
   const sharedLines = sharedText().split(/\r?\n/);
-  assert.ok(sharedLines.includes('- Locate: node <canonical> locate --json [startDir] (candidate order §Sync gate); matches ordered self, ancestors upward, child Git repos.'), 'shared Locate line 2 exact missing');
-  assert.ok(sharedLines.includes('- 1 match -> axisRoot from locate output. Multiple -> ask exact path, matches[0] marked `(Recommended)`, wait; re-run locate --json <chosen-dir>.'), 'shared Locate line 3 exact missing');
+  assert.ok(sharedLines.includes('- Locate: node "<canonical>" locate --json [startDir] (candidate order §Sync gate); matches ordered self, ancestors upward, child Git repos.'), 'shared Locate line 2 exact missing');
+  assert.ok(sharedLines.includes('- 1 match -> axisRoot from locate output. Multiple -> ask exact path, matches[0] marked `(Recommended)`, wait; re-run locate --json "<chosen-dir>".'), 'shared Locate line 3 exact missing');
   assert.ok(sharedLines.includes('- Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.'), 'shared Locate line 6 exact missing');
   assert.ok(sharedLines.includes('- `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).'), 'shared Locate line 11 exact missing');
   assert.ok(sharedText().includes('locate/select/adr/glossary command absent (first arg locate/select/adr/glossary AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init'), 'shared Sync gate: locate/select absent extension missing');
   const sel = (name) => fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
-    assert.ok(sel(name).includes(`node <canonical> select --json ${name} <work_dir> [explicit]`), `${name}: select invocation missing`);
+    assert.ok(sel(name).includes(`node "<canonical>" select --json ${name} "<work_dir>" [explicit]`), `${name}: select invocation missing`);
     assert.ok(sel(name).includes('`auto-select`'), `${name}: auto-select action missing`);
   }
   assert.ok(sel('ax-plan').includes('`route:list-planned`') && sel('ax-plan').includes('status read from linked Plan file') && sel('ax-plan').includes('+ `route` verbatim') && !sel('ax-plan').includes('`route:empty-records`'), 'ax-plan: route actions missing');
@@ -516,7 +516,7 @@ test('host-adaptive loading pointers replace skill-tool mandates in skills', () 
 test('shared Locate file carries the full Locate AXIS block moved from skills', () => {
   const shared = sharedLocateSection().join('\n');
   for (const token of [
-    /node <canonical> locate --json/,
+    /node "<canonical>" locate --json/,
     /Question canceled or dismissed -> stop: no location selected, modify no files\./,
     /Stored \*\*Brief:\*\*\/\*\*Plan:\*\* links are filenames only/,
     /links are filenames only/,
@@ -650,7 +650,7 @@ test('installed skills carry pointer and mini-Locate fallback without shared fil
       assert.ok(!content.includes('_shared/locate.md'), `${name}: installed skill references legacy shared file`);
     }
     const shared = sharedLocateSection().join('\n');
-    assert.ok(shared.includes('node <canonical> locate --json [startDir]'));
+    assert.ok(shared.includes('node "<canonical>" locate --json [startDir]'));
     assert.ok(shared.includes('Stored **Brief:**/**Plan:** links are filenames only'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -665,9 +665,9 @@ test('skill guard coverage matches skillDirectories', () => {
 });
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   const block = sharedLocateSection().join('\n');
-  assert.ok(block.match(/node <canonical> glossary --json <axis_root> <term\.\.\.>/), 'shared Locate: glossary CLI rule missing');
+  assert.ok(block.match(/node "<canonical>" glossary --json "<axis_root>" <term\.\.\.>/), 'shared Locate: glossary CLI rule missing');
   assert.ok(block.match(/found:false -> term unknown/), 'shared Locate: glossary found:false rule missing');
-  assert.ok(block.match(/node <canonical> adr --json <axis_root> <keyword\.\.\.>/), 'shared Locate: adr CLI rule missing');
+  assert.ok(block.match(/node "<canonical>" adr --json "<axis_root>" <keyword\.\.\.>/), 'shared Locate: adr CLI rule missing');
   assert.ok(block.match(/index\.stale -> refresh/), 'shared Locate: index.stale refresh rule missing');
   assert.ok(block.match(/uncertain -> read all ADRs/), 'Locate AXIS: uncertain relevance rule missing');
   assert.ok(block.match(/fall back to reading all ADRs/), 'Locate AXIS: fallback rule missing');
@@ -705,9 +705,9 @@ test('brief and plan links are filename-only', () => {
   assert.ok(plan.match(/`<work_dir>\/archive\/<selected-brief-filename>`/), 'ax-plan: archive brief check missing');
   assert.ok(plan.match(/do not offer resume; start a distinct job.*\/ax-grill/), 'ax-plan: archive-only no-resume rule missing');
   assert.ok(code.match(/NEVER/) && code.match(/\*\*Depends-On:\*\*/) && code.match(/not DONE/), 'ax-code: Depends-On gate missing');
-  assert.ok(code.match(/node <axis_root>\/\.axis\/axis\.mjs check-deps <selected plan path>/), 'ax-code: check-deps command missing');
+  assert.ok(code.match(/node "<axis_root>\/\.axis\/axis\.mjs" check-deps "<selected plan path>"/), 'ax-code: check-deps command missing');
   assert.ok(code.match(/Nonzero exit -> stop, report exact stderr output/), 'ax-code: check-deps nonzero gate missing');
-  assert.ok(review.match(/Then run `node <axis_root>\/\.axis\/axis\.mjs complete <selected plan or S-brief path>`\./), 'ax-review: complete command missing');
+  assert.ok(review.match(/Then run `node "<axis_root>\/\.axis\/axis\.mjs" complete "<selected plan or S-brief path>"`\./), 'ax-review: complete command missing');
 });
 test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () => {
   const init = skillFullText('ax-init');
@@ -747,7 +747,7 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
   }
   assert.ok(review.match(/Skip scope prompt; review_scope = committed\+working-tree/), 'ax-review: Commit base scope skip missing');
   assert.ok(review.match(/Stored `review-scope=working-tree` guard \(runs BEFORE the review_scope=working-tree row\)/), 'ax-review: working-tree guard placement missing');
-  assert.ok(review.match(/committed in-scope diff\s+`git diff <base> HEAD -- <pathspec>` is empty/), 'ax-review: working-tree committed-in-scope guard missing');
+  assert.ok(review.match(/committed in-scope diff\s+`git diff <base> HEAD -- "<pathspec>"` is empty/), 'ax-review: working-tree committed-in-scope guard missing');
   assert.ok(review.match(/Base = Branch base per Base Type rows/), 'ax-review: working-tree guard base missing');
   assert.ok(review.match(/base resolution\s+\(show-ref, cat-file, merge-base, incl\. Unknown->default-branch derivation per Base Type rows\) is required even when stored scope is working-tree/), 'ax-review: working-tree guard resolution missing');
   assert.ok(review.match(/Unborn HEAD -> committed diff empty -> apply stored working-tree unasked/), 'ax-review: working-tree unborn HEAD missing');
@@ -765,7 +765,7 @@ test('ax-review filters Steps 2-3 collection by File Map pathspec and supports u
   const step2 = review.slice(step2Start, step3Start);
   const step3 = review.slice(step3Start, step4Start);
   for (const token of [
-    /-- <pathspec>/,
+    /-- "<pathspec>"/,
     /plan File Map paths \(S briefs: Implementation Steps paths\)/,
     /Every collection and base-verification command in Steps 2-3/,
     /current plan File Map paths \(S briefs: Implementation Steps paths\) verbatim; no subtraction from it/,
@@ -775,9 +775,9 @@ test('ax-review filters Steps 2-3 collection by File Map pathspec and supports u
     /`git rev-parse --verify -q HEAD` nonzero/,
     /Committed source empty; skip base verification regardless of base row; keep working-tree sources/,
     /PASSED reachable/,
-    /git diff <merge-base> HEAD -- <pathspec>/,
-    /git diff <id> HEAD -- <pathspec>/,
-    /git diff <empty-tree> HEAD -- <pathspec>/,
+    /git diff <merge-base> HEAD -- "<pathspec>"/,
+    /git diff <id> HEAD -- "<pathspec>"/,
+    /git diff <empty-tree> HEAD -- "<pathspec>"/,
     /git rev-parse --verify --quiet HEAD\^/,
   ]) assert.match(step2, token, `ax-review Step 2: missing ${token}`);
   for (const token of [
@@ -786,10 +786,10 @@ test('ax-review filters Steps 2-3 collection by File Map pathspec and supports u
     /stay excluded even on `Include out-of-scope files`/,
   ]) assert.doesNotMatch(review, token, `ax-review: stale prereq token remains ${token}`);
   for (const token of [
-    /git diff <base> HEAD -- <pathspec>/,
-    /git diff --cached -- <pathspec>/,
-    /git diff -- <pathspec>/,
-    /git ls-files --others --exclude-standard -- <pathspec>/,
+    /git diff <base> HEAD -- "<pathspec>"/,
+    /git diff --cached -- "<pathspec>"/,
+    /git diff -- "<pathspec>"/,
+    /git ls-files --others --exclude-standard -- "<pathspec>"/,
   ]) assert.match(step3, token, `ax-review Step 3: missing ${token}`);
   assert.ok(review.match(/filtered to `<pathspec>` \(File Map\/reviewed paths; S brief: Implementation Steps\)/), 'ax-review: Step 6 commit scope pathspec inconsistent');
 });
@@ -797,7 +797,7 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const reviewFull = skillFullText('ax-review');
   for (const token of [
-    /select --json ax-review <work_dir> \[explicit\]` once/,
+    /select --json ax-review "<work_dir>" \[explicit\]` once/,
     /report name and `no matching entry`/,
     /no status change\/DONE\/archive\/fix-loop/,
     /list exact paths with kinds and route by status/,
@@ -809,11 +809,11 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     /Every command required \(except unborn-HEAD committed diff\)/,
     /Prereq-only paths: no ask, left uncommitted, report-listed as excluded DONE-prereq; Include \(asked for other paths\) appends them too/,
     /Else do not ask; end\./,
-    /Else `git -C <repo> push origin <branch>`\./,
+    /Else `git -C "<repo>" push origin <branch>`\./,
     /or correct and rerun failed Git checks \(Recommended\)/,
   ]) assert.match(reviewFull, token, `ax-review: guard token missing ${token}`);
   for (const token of [
-    /select --json ax-review <work_dir> \[explicit\]` once/,
+    /select --json ax-review "<work_dir>" \[explicit\]` once/,
     /report name and `no matching entry`/,
     /no status change\/DONE\/archive\/fix-loop/,
     /list exact paths with kinds and route by status/,
@@ -843,7 +843,7 @@ test('shared.md canonical resolution defines candidate order and sync check skip
 test('sync invocation lines use canonical resolution token', () => {
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    for (const token of [/node <canonical> sync --diff <axis_root>\/\.axis\/axis\.mjs <canonical>/, /`<canonical>` = first existing candidate/, /§Sync gate/]) {
+    for (const token of [/node "<canonical>" sync --diff "<axis_root>\/\.axis\/axis\.mjs" "<canonical>"/, /`<canonical>` = first existing candidate/, /§Sync gate/]) {
       assert.match(content, token, `${name}: missing ${token}`);
     }
   }
@@ -901,10 +901,11 @@ test('ax-review Step 2 and Step 6 use compact decision tables', () => {
   assert.ok(review.slice(step6Start).match(/\| :--- \|/), 'ax-review: Step 6 missing decision table');
   assert.ok(Buffer.byteLength(review, 'utf8') < 23438, `ax-review: size ${Buffer.byteLength(review, 'utf8')} not smaller than 23438`);
 });
-// Cap raised from 1645: two CLI invocation sentences (glossary + adr --json) added; 1832 measured + 32.
-test('Locate AXIS block is strictly shorter than pre-change 1864-char baseline', () => {
+// Cap raised from 1645: two CLI invocation sentences (glossary + adr --json) added; 1832 measured + 32. Cap raised to 1995: quoting-rule sentence added to Locate; 1963 measured + 32.
+test('Locate AXIS block stays within raised length cap', () => {
   const len = sharedLocateSection().join('\n').length;
-  assert.ok(len < 1864, `shared Locate length ${len} not smaller than 1864`);
+  assert.ok(len < 1995, `shared Locate length ${len} not smaller than 1995`);
+  assert.ok(sharedText().includes('Command templates: double-quote every path placeholder'), 'shared: quoting rule sentence missing');
 });
 test('Locate AXIS reuse line is identical across skills and follows Multiple bullet', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
@@ -952,7 +953,7 @@ test('shared Sync gate canonical contract moves to shared.md', () => {
   const pointer = /Sync gate contract: `\.\.\/ax-init\/shared\.md` §Sync gate \(read once per chat, reuse in chain, never re-read\)/;
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    for (const token of [/node <canonical> sync --diff <axis_root>\/\.axis\/axis\.mjs <canonical>/, pointer]) {
+    for (const token of [/node "<canonical>" sync --diff "<axis_root>\/\.axis\/axis\.mjs" "<canonical>"/, pointer]) {
       assert.match(content, token, `${name}: missing ${token}`);
     }
     assert.ok(!content.match(/<sibling-path>/), `${name}: stale sibling-path token remains`);
@@ -1086,7 +1087,7 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   }
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    for (const token of [/node <canonical> sync --diff <axis_root>\/\.axis\/axis\.mjs <canonical>/, /using embedded sync gate/]) {
+    for (const token of [/node "<canonical>" sync --diff "<axis_root>\/\.axis\/axis\.mjs" "<canonical>"/, /using embedded sync gate/]) {
       assert.match(content, token, `${name}: missing ${token}`);
     }
     assert.ok(!content.match(/\.\.\/ax-init\/axis\.mjs/), `${name}: stale literal sibling axis path remains`);
@@ -1102,7 +1103,7 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
 });
 test('ax-code and ax-review select via axis.mjs select --json records', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(code.match(/node <canonical> select --json ax-code <work_dir> \[explicit\]/), 'ax-code: select --json invocation missing');
+  assert.ok(code.match(/node "<canonical>" select --json ax-code "<work_dir>" \[explicit\]/), 'ax-code: select --json invocation missing');
   assert.ok(code.match(/LOCKED_S_BRIEF/) && code.match(/READY_PLAN/), 'ax-code: accepted kinds missing');
   assert.ok(code.match(/`pool` exact paths/) && code.match(/`recovery\[\]` feeds only/) && code.match(/needsGitCheck:true/), 'ax-code: select pool/recovery tokens missing');
   assert.ok(code.match(/single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`/), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
@@ -1117,7 +1118,7 @@ test('ax-code and ax-review select via axis.mjs select --json records', () => {
 
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const reviewFull = skillFullText('ax-review');
-  assert.ok(review.match(/node <canonical> select --json ax-review <work_dir> \[explicit\]/), 'ax-review: select --json invocation missing');
+  assert.ok(review.match(/node "<canonical>" select --json ax-review "<work_dir>" \[explicit\]/), 'ax-review: select --json invocation missing');
   assert.ok(review.match(/READY_FOR_REVIEW_PLAN/) && review.match(/READY_FOR_REVIEW_S_BRIEF/), 'ax-review: reviewable kinds missing');
   assert.ok(review.match(/explicit LOCKED S brief/) && review.match(/\/ax-code/), 'ax-review: explicit LOCKED S-brief route missing');
   assert.ok(reviewFull.indexOf('Inspection mode: skip this handoff entirely') < reviewFull.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
@@ -1199,7 +1200,7 @@ test('ax-resolve step 5 verifies brief link and inspection record before set-sta
   const resolve = skillFullText('ax-resolve');
   const briefCheck = resolve.indexOf('verify the linked brief link');
   const recordCheck = resolve.indexOf("subagent's inspection record is present");
-  const setReady = resolve.indexOf('set-status <selected plan path> READY');
+  const setReady = resolve.indexOf('set-status "<selected plan path>" READY');
   assert.ok(briefCheck > 0 && recordCheck > 0 && setReady > 0, 'ax-resolve: step 5 anchors missing');
   assert.ok(resolve.indexOf('Brief link bad') < resolve.indexOf('Brief `**Status:**` is `LOCKED`'), 'ax-resolve: bad-link candidate search must precede status branches');
   assert.ok(resolve.match(/never offer \(except repair-only admission below\)/), 'ax-resolve: eligible:false carve-out missing');
@@ -1251,7 +1252,7 @@ test('ax-review leaves markerless plan IN_PROGRESS on fix verification failure',
   assert.ok(review.match(/- Fix attempts: N\/3/), 'ax-review: counter recording missing');
   assert.ok(review.match(/Try one more fix/), 'ax-review: retry-reset option missing');
   assert.ok(review.match(/Return plan to DRAFT and run ax-resolve/), 'ax-review: DRAFT return option missing');
-  assert.ok(review.match(/set-status <reviewed plan path> DRAFT --clear-marker/), 'ax-review: DRAFT return command missing');
+  assert.ok(review.match(/set-status "<reviewed plan path>" DRAFT --clear-marker/), 'ax-review: DRAFT return command missing');
   assert.ok(!review.match(/increment Fix attempts/), 'ax-review: stale Plan fail increment directive remains');
   assert.ok(!review.match(/increment \*\*Fix attempts:\*\* header/), 'ax-review: stale S fail increment directive remains');
   assert.ok(review.match(/see post-loop increment once/), 'ax-review: fail cells must point to post-loop increment');
@@ -1269,7 +1270,7 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   }
   const code = skillFullText('ax-code');
   assert.ok(code.match(/Return plan to DRAFT and run ax-resolve/), 'ax-code: missing DRAFT return option');
-  assert.ok(code.match(/set-status <selected plan path> DRAFT --clear-marker/), 'ax-code: missing DRAFT --clear-marker command');
+  assert.ok(code.match(/set-status "<selected plan path>" DRAFT --clear-marker/), 'ax-code: missing DRAFT --clear-marker command');
   assert.ok(code.match(/load `ax-resolve` per \.\.\/ax-init\/shared\.md §Skill loading/), 'ax-code: missing ax-resolve skill load');
   assert.ok(code.match(/Stop here \(Recommended\)/) && code.match(/Try one more fix/), 'ax-code: missing S brief exclusion');
   const draftPlan = '02-2026-01-01-target-plan.md';
@@ -1302,7 +1303,7 @@ test('ax-code markerless recovery offers DRAFT exit, path-then-action, selection
   const recoveryStart = code.indexOf('`MARKERLESS_IN_PROGRESS` (`eligible:false`)');
   const recovery = code.slice(recoveryStart, code.indexOf('## Hard Gates', recoveryStart));
   assert.ok(recovery.match(/`Stop here \(Recommended\)`, `Reset to READY \(no code written\)`, `Return plan to DRAFT and run ax-resolve`/), 'ax-code: recovery prompt options missing');
-  assert.ok(recovery.match(/set-status <selected plan path> DRAFT --clear-marker/), 'ax-code: recovery DRAFT command missing');
+  assert.ok(recovery.match(/set-status "<selected plan path>" DRAFT --clear-marker/), 'ax-code: recovery DRAFT command missing');
   assert.ok(recovery.match(/\(no `- Deviation:` record; written code stays\)/), 'ax-code: recovery no-Deviation rule missing');
 });
 test('ax-review guards Commit & Push on default branch', () => {
@@ -1315,7 +1316,7 @@ test('ax-review guards Commit & Push on default branch', () => {
   assert.ok(review.match(/Keep local commit only \(Recommended\)/), 'ax-review: keep local commit option missing');
   assert.ok(review.match(/Push to <branch> anyway/), 'ax-review: push override option missing');
   assert.ok(review.match(/push=skipped: default branch/), 'ax-review: skip report missing');
-  assert.ok(review.match(/Default-branch guard precedes stored `push-default-branch` -> guard row below; Else `git -C <repo> push origin <branch>`/), 'ax-review: non-default push missing');
+  assert.ok(review.match(/Default-branch guard precedes stored `push-default-branch` -> guard row below; Else `git -C "<repo>" push origin <branch>`/), 'ax-review: non-default push missing');
   assert.ok(review.match(/`commit-push` -> commit, then push through the Commit & Push row \(default-branch guard applies\)/), 'ax-review: commit-push default guard missing');
   assert.ok(review.match(/Update stored `push-default-branch` only; never bypass guard/), 'ax-review: remember never bypasses guard missing');
 });
@@ -1338,7 +1339,7 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
   assert.ok(code.match(/print record `reason` verbatim/), 'ax-code: blocked reason report missing');
   assert.ok(code.match(/\/ax-resolve/) && code.match(/Stop here/), 'ax-code: broken routing missing');
   assert.ok(code.match(/NEVER/) && code.match(/\*\*Depends-On:\*\*/) && code.match(/not DONE/), 'ax-code: Depends-On gate missing');
-  assert.ok(code.match(/node <axis_root>\/\.axis\/axis\.mjs check-deps <selected plan path>/), 'ax-code: check-deps command missing');
+  assert.ok(code.match(/node "<axis_root>\/\.axis\/axis\.mjs" check-deps "<selected plan path>"/), 'ax-code: check-deps command missing');
   assert.ok(code.match(/Nonzero exit -> stop, report exact stderr output/), 'ax-code: check-deps nonzero gate missing');
   assert.ok(codeSkill.match(/select --json ax-code/) && codeSkill.match(/`pool`/), 'ax-code: select pool missing');
   assert.ok(code.match(/IN_PROGRESS_PLAN/), 'ax-code: IN_PROGRESS_PLAN classification missing');

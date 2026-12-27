@@ -99,17 +99,17 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - Bundle directory creation (`CREATED DIR <path>`).
    - `<axis_root>` inside a Git repository:
    - Probe mismatch -> report exact check-ignore commands/exits, offer `.gitignore` revert, never claim tracked.
-     - Shared files: check `git -C <axis_root> check-ignore -q -- .axis/context.md` (exit 0 = ignored, 1 = not ignored; other -> report exact command/exit, continue without asking).
+     - Shared files: check `git -C "<axis_root>" check-ignore -q -- .axis/context.md` (exit 0 = ignored, 1 = not ignored; other -> report exact command/exit, continue without asking).
        - Ignored -> say plainly `context.md`/`GLOSSARY.md`/`axis.mjs` stay uncommitted and unshared with team until tracked; ask `Add gitignore exception for shared AXIS files (Recommended)`, `Leave shared AXIS files ignored`.
          Declined/unanswered -> write nothing; uncommitted/unshared message stands; continue setup.
        - Exception chosen -> bundle exact proposed `.gitignore` diff, fixed order: `!.axis/`, `/.axis/*`, `!.axis/context.md`, `!.axis/GLOSSARY.md`, `!.axis/axis.mjs`.
-       - After bundle write (5), verify: `git -C <axis_root> check-ignore -q -- .axis/context.md` and `-- .axis/axis.mjs` exit 1, and `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 0 (work not opted in yet; later work opt-in re-probes).
-     - Work dir: `<work_dir>` outside `.axis/` -> say work-dir exception unavailable there, continue setup. Under `.axis/` -> check `git -C <axis_root> check-ignore -q -- <work_dir>` (same exit handling).
+       - After bundle write (5), verify: `git -C "<axis_root>" check-ignore -q -- .axis/context.md` and `-- .axis/axis.mjs` exit 1, and `git -C "<axis_root>" check-ignore -q -- "<work_dir>/probe"` exits 0 (work not opted in yet; later work opt-in re-probes).
+     - Work dir: `<work_dir>` outside `.axis/` -> say work-dir exception unavailable there, continue setup. Under `.axis/` -> check `git -C "<axis_root>" check-ignore -q -- "<work_dir>"` (same exit handling).
        - Ignored -> say plainly briefs/plans under `<work_dir>` stay uncommitted until tracked or shared otherwise; ask `Leave work dir ignored (Recommended)`, `Add gitignore exception so work is tracked`.
        - Work exception chosen -> bundle exact diff (appended at end of `.gitignore`): `!.axis/`, `/.axis/*` only if shared-files block not already written, then `!.axis/work/`, `!.axis/work/**`;
          deeper work dirs: pair each intermediate negation with blanket re-ignore: `!.axis/<a>/`, `/.axis/<a>/*`, `!.axis/<a>/<b>/`, `/.axis/<a>/<b>/*`, then
          `!.axis/<work_rel>/`, `!.axis/<work_rel>/**`; immediate re-ignore keeps non-work siblings ignored.
-       - After bundle write (5), verify `git -C <axis_root> check-ignore -q -- <work_dir>/probe` exits 1.
+       - After bundle write (5), verify `git -C "<axis_root>" check-ignore -q -- "<work_dir>/probe"` exits 1.
    - A `<axis_root>` inside no Git work tree leaves `.axis/` (including work dir) and `docs/adr/` unversioned from this folder; say so plainly; never claim committability.
 9. **AGENTS.md (Bundled):** Write no AGENTS.md until bundle approval of exact proposed diff.
    - Bundle complete diff per target: create `<axis_root>/AGENTS.md` if missing or update AXIS block; child repo -> also workspace-root `AGENTS.md` if missing or block needs update.

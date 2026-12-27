@@ -24,7 +24,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 
 ## Artifact Identity
 - Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
-- Plan selection: run `node <canonical> select --json ax-resolve <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- Plan selection: run `node "<canonical>" select --json ax-resolve "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`); `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
 - Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
   record `eligible:false` -> report `reason` verbatim, never offer (except repair-only admission below).
@@ -42,7 +42,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 ## Hard Gates
 - Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked on same-chat-Recommended handoffs only).
-- Once per chat before `axis.mjs`: `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
+- Once per chat before `axis.mjs`: `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
   Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
 - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
   update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).

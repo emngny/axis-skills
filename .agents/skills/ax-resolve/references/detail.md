@@ -47,14 +47,14 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
        strip `02-` + `YYYY-MM-DD-` prefix and `-plan.md` suffix from the plan filename -> plan date+topic; strip `01-` + `YYYY-MM-DD-` prefix and `-brief.md` suffix likewise -> brief date+topic.
        Candidates = briefs in `<work_dir>` root with date == plan date. Set A = candidates whose `**Plan:**` lines name this plan filename; set B = candidates whose topic equals plan topic or where plan topic starts with brief topic + `-`. Use A when A non-empty else B.
        Exactly one in the chosen set -> fix plan `**Brief:**` line to it, then normal step 5 link repair; zero, or more than one -> stop, direct to `/ax-grill`.
-     - Brief `**Status:**` is `LOCKED` and plan filename absent from `**Plan:**` lines -> repair brief: run `node <axis_root>/.axis/axis.mjs set-status <linked brief path> PLANNED`, add `**Plan:** <plan filename>` directly under the `**Size:**` line beside existing `**Plan:**` lines.
+     - Brief `**Status:**` is `LOCKED` and plan filename absent from `**Plan:**` lines -> repair brief: run `node "<axis_root>/.axis/axis.mjs" set-status "<linked brief path>" PLANNED`, add `**Plan:** <plan filename>` directly under the `**Size:**` line beside existing `**Plan:**` lines.
      - Brief `**Status:**` is `PLANNED` and this plan's filename is absent from its `**Plan:**` lines -> add `**Plan:** <plan filename>` directly under the `**Size:**` line alongside existing `**Plan:**` lines, then continue.
      - This plan's filename is already present among the `**Plan:**` lines -> continue without editing the brief.
      - Brief `**Status:**` is `DONE` -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the terminal brief.
      - Brief status is any other value -> do not edit the brief and do not set `READY`: keep `**Status:** DRAFT` and report the brief mismatch.
    - Only after the brief is `PLANNED` naming this plan **and the subagent's inspection record is present** (or inline record) may `**Status:** READY` be set; if the record is absent, keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.
      - Inline audits also require the adversarial section above; absent or short -> RESOLVE INCOMPLETE, keep DRAFT.
-   - Then run `node <axis_root>/.axis/axis.mjs set-status <selected plan path> READY`.
+   - Then run `node "<axis_root>/.axis/axis.mjs" set-status "<selected plan path>" READY`.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
    - `auto-continue=on` + plan `Size:** M` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).

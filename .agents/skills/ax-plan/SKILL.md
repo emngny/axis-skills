@@ -24,7 +24,7 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 
 ## Artifact Identity
 - Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-plan/references/detail.md.
-- Brief selection: run `node <canonical> select --json ax-plan <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- Brief selection: run `node "<canonical>" select --json ax-plan "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths names-only, cancel -> stop; `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim.
 - Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
   record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans;
@@ -41,7 +41,7 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 
 ## Workflow
 - Detail: references/detail.md §Workflow — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-plan/references/detail.md.
-     - Once per chat before `axis.mjs`: `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
+     - Once per chat before `axis.mjs`: `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
        Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
      - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
        update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).

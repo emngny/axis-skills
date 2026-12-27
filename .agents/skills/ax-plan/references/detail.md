@@ -75,7 +75,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
      - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content/edits).
        - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.
    - In both branches, edit selected brief in place:
-     - Run `node <axis_root>/.axis/axis.mjs set-status <selected brief path> PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under the `**Size:**` line (existing `**Plan:**` lines stay put; new lines go alongside them).
+     - Run `node "<axis_root>/.axis/axis.mjs" set-status "<selected brief path>" PLANNED` (unless already `PLANNED`) and add/update one `**Plan:** <plan filename>` line per sub-plan directly under the `**Size:**` line (existing `**Plan:**` lines stay put; new lines go alongside them).
    - Write the plan file before editing the brief only in branch (a).
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.

@@ -1,22 +1,23 @@
 ## Locate
-- Locate: node <canonical> locate --json [startDir] (candidate order §Sync gate); matches ordered self, ancestors upward, child Git repos.
-- 1 match -> axisRoot from locate output. Multiple -> ask exact path, matches[0] marked `(Recommended)`, wait; re-run locate --json <chosen-dir>.
+- Locate: node "<canonical>" locate --json [startDir] (candidate order §Sync gate); matches ordered self, ancestors upward, child Git repos.
+- 1 match -> axisRoot from locate output. Multiple -> ask exact path, matches[0] marked `(Recommended)`, wait; re-run locate --json "<chosen-dir>".
 - `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via §Skill loading and initialize.
 - Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
-- Read `<axis_root>/.axis/context.md`; terms via `node <canonical> glossary --json <axis_root> <term...>` (found:false -> term unknown; curation ax-grill live-glossary flow only, other stages proceed without definition).
-- ADRs via `node <canonical> adr --json <axis_root> <keyword...>`: index.stale -> refresh (line 9) first; read matches in full; uncertain -> read all ADRs.
+- Read `<axis_root>/.axis/context.md`; terms via `node "<canonical>" glossary --json "<axis_root>" <term...>` (found:false -> term unknown; curation ax-grill live-glossary flow only, other stages proceed without definition).
+- ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> refresh (line 9) first; read matches in full; uncertain -> read all ADRs.
 - Missing index -> generate it on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]). If index stale (count differs or path mismatch) -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
 - In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (create if absent; keep existing lines).
 - `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
+- Command templates: double-quote every path placeholder (e.g. `"<canonical>"`, `"<axis_root>/.axis/axis.mjs"`).
 
 ## Stage precedence
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Sync gate
-- Once per chat per unchanged local/sibling pair, run the skill's `node <canonical> sync --diff <axis_root>/.axis/axis.mjs <canonical>` where `<canonical>` = `axis.mjs` resolved by the candidate order below; exit `0` = `MATCH`, no prompt/write.
+- Once per chat per unchanged local/sibling pair, run the skill's `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"` where `<canonical>` = `axis.mjs` resolved by the candidate order below; exit `0` = `MATCH`, no prompt/write.
 - Candidate order (same for `axis.mjs` and `shared.md`, `<file>` substituted): (1) `../ax-init/<file>` relative to the active skill's installed directory; (2) `<axis_root>/.agents/skills/ax-init/<file>`; (3) `~/.agents/skills/ax-init/<file>`. First existing readable regular file wins; unreadable candidate -> try next; candidate (2)/(3) winner announced `Canonical <file> resolved via <path>`; `<axis_root>` unresolved -> candidates (1) and (3) only.
 - All candidates missing -> warn once per chat (in-memory `sync-warn-issued` flag; repeated gates in same chat do not re-warn) `sync check skipped: canonical axis.mjs not found (<comma-separated tried paths>)`, then embedded fallback gates proceed; never silent.
 - Skill pointer reads (`../ax-init/<file>`) try the same candidate order for `shared.md`; all missing -> existing warn + tried paths appended.

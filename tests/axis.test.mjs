@@ -1829,7 +1829,7 @@ test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent m
   const code = skillFullText('ax-code');
   assert.ok(code.includes('`Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`'));
   assert.ok(code.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`'));
-  assert.ok(code.includes('set-status <plan path> READY --clear-marker'));
+  assert.ok(code.includes('set-status "<plan path>" READY --clear-marker'));
 });
 test('axis.mjs archive unwraps single matching backtick pair while keeping guards', () => {
   withAxisDir({
