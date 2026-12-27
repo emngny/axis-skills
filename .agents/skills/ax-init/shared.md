@@ -34,7 +34,7 @@
 - Adversarial section missing/short -> incomplete (skill reports its status label: ax-resolve `RESOLVE INCOMPLETE, keep DRAFT`; ax-review `REVIEW INCOMPLETE`).
 
 ## Skill loading
-- Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/`, and adopt it as the active skill; (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.
+- Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/`, follow SKILL.md detail pointers; missing detail.md -> stop, report absolute path, and adopt it as the active skill; (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.
 - Announce when step (2), (3) or (4) is used: `Skill loading fallback: <name> via <step>`.
 - Ask user: ALWAYS ask questions (including handoff) (except stored preferences) via the host's native question tool as multiple-choice options, exactly one marked `(Recommended)`; fall back to plain text only if no such tool exists.
 

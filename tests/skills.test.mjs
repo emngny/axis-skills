@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { DEFAULT_SKILL_BYTE_LIMIT, SKILL_BYTE_LIMITS, findOversizedFileBytes, findOversizedLines, findOversizedParagraphs, scanSkills } from './lint-lines.mjs';
-import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, locateSection, runAxis, sharedLocateSection, sharedSection, sharedText, skillDirectories, withAxisDir } from './helpers.mjs';
+import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, locateSection, runAxis, sharedLocateSection, sharedSection, sharedText, skillDirectories, skillFullText, withAxisDir } from './helpers.mjs';
 
 function hasFrontmatterFlag(lines) {
   const closingIndex = lines.findIndex((line, index) => index > 0 && line === '---');
@@ -54,6 +54,91 @@ test('lint-lines enforces per-skill byte budgets', () => {
     fs.writeFileSync(path.join(reviewDir, 'SKILL.md'), ('- ' + 'a'.repeat(98) + '\n').repeat(183));
     assert.deepEqual(scanSkills(fixtureRoot), [
       { file: '.agents/skills/ax-review/SKILL.md', kind: 'bytes', bytes: 18483, limit: 18432 },
+    ]);
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+test('skillFullText joins SKILL.md and references/detail.md', () => {
+  for (const name of EXPECTED_SKILLS) {
+    const expected = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8') + '\n' + fs.readFileSync(path.join(SKILLS_DIR, name, 'references', 'detail.md'), 'utf8');
+    assert.equal(skillFullText(name), expected, `${name}: skillFullText must join SKILL.md and detail.md`);
+  }
+});
+const DETAIL_HEADINGS = {
+  'ax-grill': ['Objective', 'Artifact Identity', 'Hard Gates', 'Workflow', 'Output Template (`<selected_brief_path>`)'],
+  'ax-plan': ['Objective', 'Artifact Identity', 'Hard Gates', 'Workflow', 'Output Template (`<selected_plan_path>`)'],
+  'ax-resolve': ['Objective', 'Artifact Identity', 'Hard Gates', 'Workflow'],
+  'ax-code': ['Objective', 'Artifact Identity', 'Hard Gates', 'Workflow'],
+  'ax-review': ['Objective', 'Artifact Identity', 'Hard Gates', 'Workflow'],
+  'ax-init': ['Objective', 'Hard Gates', 'Workflow'],
+};
+function detailPointer(name, heading) {
+  return `- Detail: references/detail.md §${heading} — read on first need this stage; missing -> stop, report absolute path <skills_dir>/${name}/references/detail.md.`;
+}
+function detailSectionBody(detail, headings, heading) {
+  const lines = detail.split(/\r?\n/);
+  const start = lines.indexOf(`## ${heading}`);
+  assert.ok(start >= 0, `detail.md: section ${heading} missing`);
+  let end = lines.length;
+  for (const other of headings) {
+    if (other === heading) continue;
+    const idx = lines.indexOf(`## ${other}`);
+    if (idx > start && idx < end) end = idx;
+  }
+  return lines.slice(start + 1, end).join('\n').trim();
+}
+test('each skill keeps exact detail pointers and a references/detail.md file', () => {
+  for (const name of EXPECTED_SKILLS) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const detailPath = path.join(SKILLS_DIR, name, 'references', 'detail.md');
+    assert.ok(fs.existsSync(detailPath), `${name}: references/detail.md missing`);
+    const detail = fs.readFileSync(detailPath, 'utf8');
+    const headings = DETAIL_HEADINGS[name];
+    for (const heading of headings) {
+      const pointer = detailPointer(name, heading);
+      assert.ok(skill.split(/\r?\n/).includes(pointer), `${name}: exact pointer missing for ${heading}`);
+      assert.ok(detail.includes(`## ${heading}\n`), `${name}: detail.md missing section ${heading}`);
+    }
+    const pointerCount = skill.split(/\r?\n/).filter((line) => line.startsWith('- Detail:')).length;
+    assert.equal(pointerCount, headings.length, `${name}: pointer count differs from headings map`);
+  }
+});
+test('missing detail keeps stop pointer and no embedded fallback', () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-missing-detail-'));
+  try {
+    for (const name of EXPECTED_SKILLS) {
+      const dir = path.join(fixtureRoot, 'skills', name);
+      fs.cpSync(path.join(SKILLS_DIR, name), dir, { recursive: true });
+      const detailPath = path.join(dir, 'references', 'detail.md');
+      const detailText = fs.readFileSync(detailPath, 'utf8');
+      fs.rmSync(detailPath);
+      assert.ok(!fs.existsSync(detailPath), `${name}: fixture detail.md must be removed`);
+      const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+      assert.ok(skill.includes(`missing -> stop, report absolute path <skills_dir>/${name}/references/detail.md.`), `${name}: missing-detail stop clause missing`);
+      for (const heading of DETAIL_HEADINGS[name]) {
+        const body = detailSectionBody(detailText, DETAIL_HEADINGS[name], heading);
+        assert.ok(body.length > 0, `${name}: fixture detail body empty for ${heading}`);
+        assert.ok(!skill.includes(body), `${name}: moved detail body for ${heading} must not stay in SKILL.md`);
+      }
+    }
+  } finally {
+    fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  }
+});
+test('lint-lines scanSkills lints references markdown lines and paragraphs without byte budgets', () => {
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-lint-refs-'));
+  try {
+    const skillDir = path.join(fixtureRoot, '.agents', 'skills', 'ax-test');
+    const refDir = path.join(skillDir, 'references');
+    fs.mkdirSync(refDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), 'short\n');
+    fs.writeFileSync(path.join(refDir, 'detail.md'), 'short\n' + 'a'.repeat(301) + '\n');
+    fs.writeFileSync(path.join(refDir, 'big.md'), Array(5).fill('b'.repeat(200)).join('\n') + '\n');
+    fs.writeFileSync(path.join(refDir, 'huge.md'), ('|' + 'c'.repeat(280) + '|\n').repeat(60));
+    assert.deepEqual(scanSkills(fixtureRoot), [
+      { file: '.agents/skills/ax-test/references/big.md', kind: 'paragraph', line: 1, length: 1004 },
+      { file: '.agents/skills/ax-test/references/detail.md', kind: 'line', line: 2, length: 301 },
     ]);
   } finally {
     fs.rmSync(fixtureRoot, { recursive: true, force: true });
@@ -116,9 +201,9 @@ test('each skill has valid frontmatter', () => {
   }
 });
 test('ax-code resumes only a READY-origin implementation', () => {
-  const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const skill = skillFullText('ax-code');
+  const review = skillFullText('ax-review');
+  const resolve = skillFullText('ax-resolve');
   assert.match(skill, /A new implementation requires `\*\*Status:\*\* READY`/);
   assert.match(skill, /An explicitly selected resume requires `\*\*Status:\*\* IN_PROGRESS` and `\*\*Implementation started from:\*\* READY`/);
   assert.match(skill, /verify `\*\*Status:\*\* READY`, then run `node <axis_root>\/\.axis\/axis\.mjs set-status <selected plan path> IN_PROGRESS --marker-ready`/);
@@ -141,8 +226,8 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(review.match(/explicit LOCKED S brief -> stop, route to `\/ax-code`/), 'ax-review: explicit LOCKED S brief route missing');
 });
 test('ax-code records baseline and caps fix attempts', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
+  const plan = skillFullText('ax-plan');
   assert.ok(code.match(/Baseline: PASS/), 'ax-code: baseline record missing');
   assert.ok(code.match(/maximum 3 attempts/), 'ax-code: retry cap missing');
   assert.ok(code.match(/rewrite each `Unknown—ask at review` cell/), 'ax-code: starting-HEAD base recording missing');
@@ -158,10 +243,10 @@ test('ax-code records baseline and caps fix attempts', () => {
   assert.ok(testsAt >= 0 && stepAt > testsAt, 'ax-plan template: Write Unit Tests must precede Step Name');
 });
 test('ax-grill triages S work and word caps are gone', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
+  const plan = skillFullText('ax-plan');
+  const code = skillFullText('ax-code');
+  const resolve = skillFullText('ax-resolve');
   assert.ok(grill.match(/S short path \(Recommended\)/), 'ax-grill: S triage missing');
   assert.ok(grill.match(/## Implementation Steps/), 'ax-grill: S brief section missing');
   assert.ok(code.match(/LOCKED/) && code.match(/Implementation Steps/) && code.match(/proceed without a plan/), 'ax-code: S gate missing');
@@ -184,7 +269,7 @@ test('no skill sets disable-model-invocation', () => {
   assert.equal(hasFrontmatterFlag(['---', 'name: x', 'disable-model-invocation: true']), false);
 });
 test('ax-init resolves Work Dir relative to axis_root for root and child setups', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   assert.ok(init.match(/Work Dir: \.axis\/work/), 'ax-init: default Work Dir missing');
   assert.ok(init.match(/relative paths from `<axis_root>`/), 'ax-init: axis_root relative resolution missing');
   assert.ok(init.match(/git -C <axis_root> check-ignore -q -- <work_dir>/), 'ax-init: ignored work-dir check missing');
@@ -211,11 +296,11 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(init.match(/handoff block/), 'ax-init: handoff block selection clause missing');
   assert.ok(init.match(/cannot be committed or backed up via Git/), 'ax-init: unversioned no-commit/no-backup wording pin missing');
   assert.ok(init.match(/report exact expected path and earlier writes/), 'ax-init: exact expected path wording pin missing');
-  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').match(/Hosts without slash commands/), 'ax-resolve: slashless fallback missing');
-  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').match(/Hosts without slash commands/), 'ax-code: slashless fallback missing');
+  assert.ok(skillFullText('ax-resolve').match(/Hosts without slash commands/), 'ax-resolve: slashless fallback missing');
+  assert.ok(skillFullText('ax-code').match(/Hosts without slash commands/), 'ax-code: slashless fallback missing');
 });
 test('ax-grill destination check rejects DONE resume', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   assert.ok(grill.match(/do not offer resume; say DONE briefs are terminal/), 'ax-grill: DONE resume rejection missing');
   assert.ok(grill.match(/never downgrade `PLANNED` to `LOCKED`/), 'ax-grill: preserve-status metadata pin missing');
   assert.ok(grill.match(/each linked plan at READY/), 'ax-grill: linked READY demotion pin missing');
@@ -231,7 +316,7 @@ test('ax-grill destination check rejects DONE resume', () => {
   assert.ok(grill.match(/treat it as a DONE brief/), 'ax-grill: archive DONE treatment missing');
 });
 test('ax-review gates archive on brief DONE rollup', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   assert.ok(review.match(/node <axis_root>\/\.axis\/axis\.mjs complete --dry-run <selected plan or S-brief path>/), 'ax-review: complete --dry-run pre-check missing');
   assert.ok(review.match(/node <axis_root>\/\.axis\/axis\.mjs complete <selected plan or S-brief path>/), 'ax-review: complete command missing');
   assert.ok(!review.match(/\(validates rollup/) && !review.match(/rolls up brief/) && !review.match(/archives on all-siblings/) && !review.match(/Archived artifacts are terminal/), 'ax-review: stale complete prose remains');
@@ -240,9 +325,9 @@ test('ax-review gates archive on brief DONE rollup', () => {
   assert.ok(dryRunAt >= 0 && completeAt > dryRunAt, 'ax-review: complete --dry-run must precede complete');
 });
 test('ax-code reports S-brief baseline in chat and fix attempts in brief header', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
+  const review = skillFullText('ax-review');
+  const grill = skillFullText('ax-grill');
   assert.ok(code.match(/Fix attempts: N\/3/) && code.match(/chat output/), 'ax-code: S-brief chat-only reporting missing');
   assert.ok(code.match(/0\/3/) && code.match(/per round/), 'ax-code: per-round fix counter reset missing');
   assert.ok(code.match(/\*\*Fix attempts:\*\*/), 'ax-code: S header counter missing');
@@ -266,11 +351,11 @@ test('ax-code reports S-brief baseline in chat and fix attempts in brief header'
   assert.ok(code.match(/- Stop here -> ask `Keep written code \(Recommended\)`, `Revert written code`; Keep -> end\./), 'ax-code: Stop-here Abort bullet missing');
 });
 test('brief template has Test Waiver section and ax-plan reads it', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
+  const plan = skillFullText('ax-plan');
+  const code = skillFullText('ax-code');
+  const resolve = skillFullText('ax-resolve');
+  const review = skillFullText('ax-review');
   assert.ok(grill.match(/## Test Waiver/), 'ax-grill: Test Waiver section missing');
   assert.ok(plan.match(/## Test Waiver/) && plan.match(/`None`/), 'ax-plan: Test Waiver gate missing');
   assert.ok(code.match(/unless the linked brief/) && code.match(/## Test Waiver has a reason other than exact `None`/), 'ax-code: Test Waiver gate missing');
@@ -280,11 +365,11 @@ test('brief template has Test Waiver section and ax-plan reads it', () => {
   assert.ok(grill.match(/Partial code:\*\* <comma-separated paths suffixed \(modified\)\/\(created\)/), 'ax-grill: Partial code template field missing');
 });
 test('lifecycle recovery rules are documented', () => {
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
+  const review = skillFullText('ax-review');
+  const code = skillFullText('ax-code');
+  const resolve = skillFullText('ax-resolve');
+  const grill = skillFullText('ax-grill');
   assert.ok(plan.match(/Write the plan file before editing the brief/));
   assert.ok(plan.match(/sole silent-repair case/));
   assert.ok(plan.match(/do NOT rewrite the plan file/));
@@ -374,7 +459,7 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
 test('Skill loading chain canonical contract lives in shared.md', () => {
   const shared = sharedText();
   const loading = sharedSection('Skill loading').join('\n');
-  for (const token of [/## Skill loading/, /host equivalent/, /read installed/, /handoff block/, /Skill loading fallback: <name> via <step>/, /\.agents\/skills\//, /~\/\.agents\/skills\//]) {
+  for (const token of [/## Skill loading/, /host equivalent/, /read installed/, /handoff block/, /Skill loading fallback: <name> via <step>/, /\.agents\/skills\//, /~\/\.agents\/skills\//, /follow SKILL\.md detail pointers; missing detail\.md -> stop, report absolute path/]) {
     assert.match(loading, token, `shared Skill loading: missing ${token}`);
   }
   for (const token of [/native question tool/, /\(Recommended\)/, /plain text/]) {
@@ -392,7 +477,7 @@ test('Skill loading chain canonical contract lives in shared.md', () => {
 });
 test('host-adaptive loading pointers replace skill-tool mandates in skills', () => {
   for (const name of EXPECTED_SKILLS) {
-    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const content = skillFullText(name);
     assert.ok(!/via (the )?`?skill`? tool/.test(content), `${name}: unconditional skill tool mandate remains`);
     for (const line of content.split(/\r?\n/)) {
       for (const match of line.matchAll(/load (skill )?`?\/?ax-[a-z]+`?/g)) {
@@ -401,15 +486,15 @@ test('host-adaptive loading pointers replace skill-tool mandates in skills', () 
     }
     assert.match(content, /§Skill loading/, `${name}: Skill loading pointer missing`);
   }
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   assert.match(code, /then load `ax-plan` per \.\.\/ax-init\/shared\.md §Skill loading/, 'ax-code: full-flow ax-plan load pointer missing');
   for (const name of ['ax-resolve', 'ax-code']) {
-    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const content = skillFullText(name);
     const slashless = content.split(/\r?\n/).find((line) => line.includes('Hosts without slash commands'));
     assert.match(slashless ?? '', /§Skill loading/, `${name}: slashless handoff missing Skill loading chain pointer`);
   }
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
-    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const content = skillFullText(name);
     for (const token of [
       /Collect `\.axis\/context\.md` matches cwd, ancestors to root, child repos/,
       /uniq/,
@@ -509,11 +594,12 @@ test('stage precedence line sits directly under each skill title', () => {
 test('shared Locate pointer appears at ax-init step 2 with own-step fallback', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.match(/Shared Locate: first need this chat -> read `\.\.\/ax-init\/shared\.md` §Locate once; reuse in chain, never re-read/), 'ax-init: shared Locate pointer missing');
-  assert.ok(init.match(/missing\/unreadable\/§Locate absent -> ax-init's own steps below \(no mini-Locate\)/), 'ax-init: shared Locate fallback missing');
+  assert.ok(init.match(/missing\/unreadable\/§Locate absent -> ax-init's own steps in references\/detail\.md §Workflow \(no mini-Locate\)/), 'ax-init: shared Locate fallback missing');
+  assert.ok(!init.match(/own steps below/), 'ax-init: Locate fallback must not point below');
   assert.ok(!init.match(/### Mini-Locate/), 'ax-init: must not embed mini-Locate');
 });
 test('ax-init restores HEAD wording and Locate guard pins', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   for (const token of [
     /Request only a concise summary\./,
     /Treat current directory as provisional workspace root/,
@@ -584,16 +670,17 @@ test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   assert.ok(block.match(/index stale \(count differs or path mismatch\)/), 'Locate AXIS: index refresh rule missing');
   assert.ok(!block.match(/and `<axis_root>\/docs\/adr\/`\./), 'Locate AXIS: whole ADR directory read remains');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
-  assert.ok(init.match(/an empty `## ADR Index` section/), 'ax-init context must include empty ADR Index section');
-  assert.ok(init.match(/\*\*ADR index:\*\*/));
+  const initFull = skillFullText('ax-init');
+  assert.ok(initFull.match(/an empty `## ADR Index` section/), 'ax-init context must include empty ADR Index section');
+  assert.ok(initFull.match(/\*\*ADR index:\*\*/));
   assert.ok(init.match(/Read `<axis_path>\/\.axis\/context\.md`; select ADRs\/glossary via axis\.mjs adr\/glossary CLI\./), 'ax-init AGENTS template must select ADRs/glossary via CLI');
   assert.ok(!init.match(/ADR Index in `<axis_path>\/\.axis\/context\.md`/), 'ax-init AGENTS template: stale ADR Index select wording remains');
 });
 test('brief and plan links are filename-only', () => {
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
+  const resolve = skillFullText('ax-resolve');
+  const code = skillFullText('ax-code');
+  const review = skillFullText('ax-review');
   assert.ok(!plan.match(/Keep absolute paths absolute/), 'ax-plan: absolute-path instruction remains');
   assert.ok(!plan.match(/\*\*Brief:\*\* <exact resolved/), 'ax-plan: exact resolved brief placeholder remains');
   assert.ok(!plan.match(/\*\*Plan:\*\* <exact resolved plan path>/), 'ax-plan: exact resolved plan placeholder remains');
@@ -618,7 +705,7 @@ test('brief and plan links are filename-only', () => {
   assert.ok(review.match(/Then run `node <axis_root>\/\.axis\/axis\.mjs complete <selected plan or S-brief path>`\./), 'ax-review: complete command missing');
 });
 test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   assert.ok(init.match(/Host pointers/), 'ax-init: host pointers section missing');
   assert.ok(init.match(/`@AGENTS\.md`/), 'ax-init: CLAUDE.md pointer line missing');
   assert.ok(init.match(/Read and follow the instructions in AGENTS\.md/), 'ax-init: GEMINI.md pointer sentence missing');
@@ -635,11 +722,11 @@ test('Locate AXIS blocks document filename-only links without legacy recovery', 
   assert.ok(block.match(/links are filenames only/), 'shared Locate: filename-only rule missing');
   assert.ok(!block.match(/Legacy absolute/), 'shared Locate: legacy recovery remains');
   assert.ok(!block.match(/basename/), 'shared Locate: basename wording remains');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   assert.ok(code.match(/not found -> stop, no listing fallback/), 'ax-code: not-found stop wording missing');
 });
 test('ax-review offers working-tree scope when File Map is dirty', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   assert.ok(review.match(/Scope selection gate/), 'ax-review: scope gate missing');
   assert.ok(review.match(/git diff --cached --name-only/) && review.match(/git ls-files --others --exclude-standard/), 'ax-review: dirty path commands missing');
   assert.ok(review.match(/Full review \(committed \+ working tree\) \(Recommended\)/), 'ax-review: full review option missing');
@@ -658,7 +745,7 @@ test('ax-review offers working-tree scope when File Map is dirty', () => {
   assert.ok(review.match(/Leave them \(Recommended\)/), 'ax-review: out-of-scope leave option missing');
 });
 test('ax-review filters Steps 2-3 collection by File Map pathspec and supports unborn HEAD', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   const step2Start = review.indexOf('2. **Choose and Verify Base Per Repository:**');
   const step3Start = review.indexOf('3. **Inspect Every Change Source Separately**');
   const step4Start = review.indexOf('4. **Audit 6 Dimensions:**');
@@ -695,6 +782,7 @@ test('ax-review filters Steps 2-3 collection by File Map pathspec and supports u
 });
 test('ax-review preserves exact guard wording against byte-budget trims', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const reviewFull = skillFullText('ax-review');
   for (const token of [
     /select --json ax-review <work_dir> \[explicit\]` once/,
     /report name and `no matching entry`/,
@@ -710,7 +798,13 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     /Else do not ask; end\./,
     /Else `git -C <repo> push origin <branch>`\./,
     /or correct and rerun failed Git checks \(Recommended\)/,
-  ]) assert.match(review, token, `ax-review: guard token missing ${token}`);
+  ]) assert.match(reviewFull, token, `ax-review: guard token missing ${token}`);
+  for (const token of [
+    /select --json ax-review <work_dir> \[explicit\]` once/,
+    /report name and `no matching entry`/,
+    /no status change\/DONE\/archive\/fix-loop/,
+    /list exact paths with kinds and route by status/,
+  ]) assert.match(review, token, `ax-review: must-stay guard missing ${token}`);
   assert.ok(sharedText().match(/sync-warn-issued/), 'shared Sync gate: sync-warn-issued warn-once flag missing');
   assert.ok(!sharedText().match(/skip silently/), 'shared Sync gate: silent skip wording remains');
 });
@@ -742,7 +836,7 @@ test('sync invocation lines use canonical resolution token', () => {
   }
 });
 test('ax-grill asks frontier rounds up to the host question limit', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   for (const token of [/frontier is every open decision/, /belongs to a later round/, /governs every ax-grill question/]) {
     assert.match(grill, token, `ax-grill: missing ${token}`);
   }
@@ -754,7 +848,7 @@ test('ax-grill asks frontier rounds up to the host question limit', () => {
   assert.ok(!grill.match(/yes accepts the recommended answer/), 'ax-grill: stale yes-accepts rule remains');
 });
 test('ax-grill interrogation rounds offer Lock brief as-is within the host cap', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   for (const token of [
     /Last question of each interrogation round gains option `Lock brief as-is`/,
     /the counted cap is questions per round.*extra option on the last question.*not an extra question/,
@@ -768,16 +862,16 @@ test('ax-grill interrogation rounds offer Lock brief as-is within the host cap',
   ]) assert.match(grill, token, `ax-grill: missing ${token}`);
 });
 test('ax-resolve escalation rounds follow the host question limit', () => {
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const resolve = skillFullText('ax-resolve');
   assert.ok(resolve.match(/up to the host question-tool limit per round/), 'ax-resolve: host-adaptive round limit missing');
   assert.ok(!resolve.match(/at most 3 critical decision questions per round/), 'ax-resolve: stale fixed max-3 rule remains');
 });
 test('ax-grill specifies Turkish transliteration mapping matching ax-plan', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   assert.ok(grill.match(/ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u/), 'ax-grill: missing Turkish transliteration mapping');
 });
 test('ax-review Step 2 and Step 6 use compact decision tables', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   const step2Start = review.indexOf('2. **Choose and Verify Base Per Repository:**');
   const step3Start = review.indexOf('3. **Inspect Every Change Source Separately**');
   const step6Start = review.indexOf('6. **Handoff:**');
@@ -942,7 +1036,7 @@ test('installed ax-init carries axis.mjs beside SKILL.md', () => {
   }
 });
 test('axis.mjs sync checks use normalized comparison and approval-gated updates', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   assert.ok(init.match(/axis\.mjs` update/) && init.match(/Workflow step 6/), 'ax-init: Hard Gate exception missing');
   assert.ok(init.match(/copy sibling verbatim/), 'ax-init: verbatim copy rule missing');
   assert.ok(init.match(/`\\r\\n` -> `\\n`/), 'ax-init: normalized comparison rule missing');
@@ -963,7 +1057,7 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
     assert.ok(!content.match(/\.\.\/ax-init\/axis\.mjs/), `${name}: stale literal sibling axis path remains`);
   }
 
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   assert.ok(!grill.match(/\.\.\/ax-init\/axis\.mjs/), 'ax-grill: sync ritual must stay out');
   assert.ok(grill.match(/ADR 0016/), 'ax-grill: ADR 0016 demotion exception missing');
 
@@ -978,29 +1072,30 @@ test('ax-code and ax-review select via axis.mjs select --json records', () => {
   assert.ok(code.match(/`pool` exact paths/) && code.match(/`recovery\[\]` feeds only/) && code.match(/needsGitCheck:true/), 'ax-code: select pool/recovery tokens missing');
   assert.ok(code.match(/single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`/), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
   assert.ok(!code.match(/\(resume-only\)/), 'ax-code: stale resume-only pool remains');
-  assert.ok(code.match(/\(approved exception\)/), 'ax-code: approved-exception marker missing');
+  assert.ok(skillFullText('ax-code').match(/\(approved exception\)/), 'ax-code: approved-exception marker missing');
   assert.ok(code.match(/\/ax-plan/), 'ax-code: full-flow route missing');
 
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   assert.ok(grill.match(/S \(approved exception\)/), 'ax-grill: approved-exception marker missing');
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
   assert.ok(plan.match(/strip the marker/), 'ax-plan: approved-exception Size strip missing');
 
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const reviewFull = skillFullText('ax-review');
   assert.ok(review.match(/node <canonical> select --json ax-review <work_dir> \[explicit\]/), 'ax-review: select --json invocation missing');
   assert.ok(review.match(/READY_FOR_REVIEW_PLAN/) && review.match(/READY_FOR_REVIEW_S_BRIEF/), 'ax-review: reviewable kinds missing');
   assert.ok(review.match(/explicit LOCKED S brief/) && review.match(/\/ax-code/), 'ax-review: explicit LOCKED S-brief route missing');
-  assert.ok(review.indexOf('Inspection mode: skip this handoff entirely') < review.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
+  assert.ok(reviewFull.indexOf('Inspection mode: skip this handoff entirely') < reviewFull.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
 });
 test('ax-review commit step includes tracked archived artifacts and non-ignored destinations', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   assert.ok(review.match(/Archived artifacts/), 'ax-review: archived artifact check missing');
   assert.ok(review.match(/ls-files --error-unmatch/), 'ax-review: tracked old-path check missing');
   assert.ok(review.match(/check-ignore -q/), 'ax-review: ignored archive-path check missing');
   assert.ok(review.match(/tracked deletions/) && review.match(/skip archive destination/) && review.match(/\(Recommended\)/), 'ax-review: ask-before-excluding option missing');
 });
 test('ax-review supports explicit waive for MEDIUM/HIGH findings while blocking CRITICAL', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   assert.ok(review.match(/Finish review \(waive MEDIUM\)/), 'ax-review: waive MEDIUM option missing');
   assert.ok(review.match(/Finish review \(waive HIGH\)/), 'ax-review: waive HIGH option missing');
   assert.ok(review.match(/when no `CRITICAL` and any `HIGH`/), 'ax-review: waive HIGH CRITICAL guard missing');
@@ -1013,10 +1108,10 @@ test('ax-review supports explicit waive for MEDIUM/HIGH findings while blocking 
   assert.ok(review.match(/`Finish review`/) && review.match(/waive MEDIUM/) && review.match(/`DONE`/), 'ax-review: waive commit trigger missing');
 });
 test('M-bounds escalation notifies and switches to L without hard-stopping', () => {
-  const grillLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('M exceeds M bounds')) || '';
-  const planLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('exceed M bounds')) || '';
-  const resolveLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('exceeds M bounds')) || '';
-  const codeLine = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').split(/\r?\n/).find((l) => l.includes('M criteria exceeded')) || '';
+  const grillLine = skillFullText('ax-grill').split(/\r?\n/).find((l) => l.includes('M exceeds M bounds')) || '';
+  const planLine = skillFullText('ax-plan').split(/\r?\n/).find((l) => l.includes('exceed M bounds')) || '';
+  const resolveLine = skillFullText('ax-resolve').split(/\r?\n/).find((l) => l.includes('exceeds M bounds')) || '';
+  const codeLine = skillFullText('ax-code').split(/\r?\n/).find((l) => l.includes('M criteria exceeded')) || '';
   assert.ok(grillLine.match(/print a 1-line note and switch to `L`/) && grillLine.match(/; do not stop or ask\./) && !grillLine.match(/Continue as full flow/));
   assert.ok(planLine.match(/print a 1-line note and write `\*\*Size:\*\* L`/) && planLine.match(/; do not stop or ask\./) && !planLine.match(/Continue as full flow/));
   assert.ok(resolveLine.match(/print a 1-line note, update `\*\*Size:\*\* L`/) && resolveLine.match(/`L` handoff/) && resolveLine.match(/; do not stop or ask\./));
@@ -1024,38 +1119,38 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
   for (const line of [grillLine, planLine, resolveLine, codeLine]) {
     assert.ok(line.match(/\(>5 files or >8 steps\)/), 'M-bounds: canonical exceed form missing');
   }
-  const planSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const codeSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const planSkill = skillFullText('ax-plan');
+  const codeSkill = skillFullText('ax-code');
   assert.ok(planSkill.match(/\(<=5 files and <=8 steps\)/), 'ax-plan: canonical inclusion form missing');
   assert.ok(codeSkill.match(/\(<=5 files and <=8 steps\)/), 'ax-code: canonical inclusion form missing');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
-    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const skill = skillFullText(name);
     assert.ok(skill.match(/\(<=5 files and <=8 steps\)/), `${name}: canonical inclusion form missing`);
     assert.ok(!skill.match(/\(3-5 files and <=8 steps\)/), `${name}: stale lower-bound inclusion remains`);
   }
-  const grillSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grillSkill = skillFullText('ax-grill');
   assert.ok(grillSkill.match(/exceeds the S bounds but is within M bounds/), 'ax-grill: M triage must exclude S-sized work');
   assert.ok(grillSkill.match(/`Full flow \(Recommended\)`/), 'ax-grill: large-branch Full flow recommendation missing');
   assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').match(/\(3-5 files/), 'README: stale M lower bound remains');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
-    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const skill = skillFullText(name);
     assert.ok(!skill.match(/3-5 files or <=8 steps/), `${name}: stale M inclusion form remains`);
   }
 });
 test('ax-grill clarifies what S exception skips', () => {
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
+  const grill = skillFullText('ax-grill');
   assert.ok(grill.match(/`S exception \(skips ax-plan and ax-resolve\)`/), 'ax-grill: clarified S exception label missing');
   assert.ok(!grill.match(/`S exception`/), 'ax-grill: bare S exception label remains');
 });
 test('planned ADRs append one index line to context ADR Index via ax-code', () => {
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
   assert.ok(plan.match(/path — title \[keywords\]/) && plan.match(/## ADR Index/) && plan.match(/context\.md/));
   const locate = sharedLocateSection().join('\n');
   assert.ok(locate.match(/`ax-grill` \(when recording an ADR\) and `ax-code` \(when creating a planned ADR\) append to it/));
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
-  const resolveLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8').split(/\r?\n/);
-  const codeLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8').split(/\r?\n/);
+  const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);
+  const codeLines = skillFullText('ax-code').split(/\r?\n/);
   const resolveM = resolveLines.find((line) => line.includes('If the plan `**Size:** M`'));
   const resolveOther = resolveLines.find((line) => line.includes('Otherwise, ask via the native question tool:') && line.includes('Plan is `READY`'));
   const codeS = codeLines.find((line) => line.includes('For an `S` brief'));
@@ -1069,12 +1164,12 @@ test('workflow handoffs recommend fresh chat by task size', () => {
   assert.ok(codeLines.some((line) => /then selected reviewed plan path next line/.test(line)), 'ax-code: handoff path wording pin missing');
 });
 test('ax-code reuses valid existing baseline when no edits occurred since', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   assert.ok(code.match(/Baseline: PASS\|FAIL/) && code.match(/reuse it/), 'ax-code: plan baseline reuse missing');
   assert.ok(code.match(/already passed/) && code.match(/reuse that result/), 'ax-code: S baseline reuse missing');
 });
 test('ax-resolve step 5 verifies brief link and inspection record before set-status READY', () => {
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const resolve = skillFullText('ax-resolve');
   const briefCheck = resolve.indexOf('verify the linked brief link');
   const recordCheck = resolve.indexOf("subagent's inspection record is present");
   const setReady = resolve.indexOf('set-status <selected plan path> READY');
@@ -1085,7 +1180,7 @@ test('ax-resolve step 5 verifies brief link and inspection record before set-sta
   assert.ok(recordCheck < setReady, 'ax-resolve: inspection record check must precede set-status READY');
 });
 test('ax-plan split handoff lists sub-plans in Depends-On order', () => {
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
   const handoff = plan.slice(plan.indexOf('5. **Handoff:**'));
   assert.ok(handoff.match(/Depends-On` order/), 'ax-plan: split handoff must list Depends-On order');
   assert.ok(handoff.match(/<first_sub_plan_path>/), 'ax-plan: split handoff must target <first_sub_plan_path>');
@@ -1102,7 +1197,7 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.match(content, /Script missing -> \.\.\/ax-init\/shared\.md §Sync gate\./, `${name}: missing Sync gate script-missing pointer`);
   }
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   assert.ok(init.match(/Update ADR README \(Recommended\)/), 'ax-init: missing ADR README sync prompt');
   assert.ok(init.match(/approved `<axis_root>\/docs\/adr\/README\.md` update/), 'ax-init: missing ADR README Hard Gate exception');
   assert.ok(init.match(/Approve bundled init writes \(Recommended\)/), 'ax-init: missing bundled approval option');
@@ -1111,7 +1206,7 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   assert.ok(init.match(/If that set is non-empty, list it/), 'ax-init: missing create-if-missing listing condition');
 });
 test('ax-init Step 10 returns to calling skill after auto ax-init', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   assert.ok(init.match(/Continue with <caller> in this chat \(Recommended\)/), 'ax-init: known-caller option missing');
   assert.ok(init.match(/Which skill should continue\?/), 'ax-init: unknown-caller ask missing');
   assert.ok(init.match(/re-runs Locate\/selection/) && init.match(/Determine calling skill/), 'ax-init: caller reload and determination missing');
@@ -1120,7 +1215,7 @@ test('ax-init Step 10 returns to calling skill after auto ax-init', () => {
   assert.ok(init.match(/- On `Stop here`, end\./), 'ax-init: Stop here end pin missing');
 });
 test('ax-review leaves markerless plan IN_PROGRESS on fix verification failure', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   assert.ok(review.match(/never restore READY_FOR_REVIEW/), 'ax-review: no-restore rule missing');
   assert.ok(review.match(/leave IN_PROGRESS \(marker present or absent/), 'ax-review: IN_PROGRESS leave rule missing');
   assert.ok(!review.match(/marker absent -> `set-status` recorded pre-loop value/), 'ax-review: stale markerless restore remains');
@@ -1145,7 +1240,7 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
     assert.ok(content.match(/devil's-advocate rules below mandatory/), `${name}: missing mandatory devil's-advocate note`);
     assert.ok(content.match(/`Stop here`/), `${name}: missing Stop here outcome`);
   }
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   assert.ok(code.match(/Return plan to DRAFT and run ax-resolve/), 'ax-code: missing DRAFT return option');
   assert.ok(code.match(/set-status <selected plan path> DRAFT --clear-marker/), 'ax-code: missing DRAFT --clear-marker command');
   assert.ok(code.match(/load `ax-resolve` per \.\.\/ax-init\/shared\.md §Skill loading/), 'ax-code: missing ax-resolve skill load');
@@ -1158,7 +1253,7 @@ test('subagent error recovery and ax-code fix-cap return to ax-resolve', () => {
   assert.equal(draftClear.files[draftPlan], '**Status:** DRAFT\n');
 });
 test('ax-code step 4 defines blocker escalation options and DRAFT exit', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   const step4 = code.slice(code.indexOf('4. **Blocker Escalation:**'), code.indexOf('5. **Report & Handoff:**'));
   assert.ok(step4.match(/`Return plan to DRAFT and run ax-resolve`/), 'ax-code step 4: missing DRAFT return option');
   assert.ok(step4.match(/`Continue despite contradiction`/), 'ax-code step 4: missing continue-despite-contradiction option');
@@ -1168,7 +1263,7 @@ test('ax-code step 4 defines blocker escalation options and DRAFT exit', () => {
   assert.ok(code.match(/never offer `Reset to READY`; resume it and use step 4/), 'ax-code: missing code-written reset guidance');
 });
 test('ax-code markerless recovery offers DRAFT exit, path-then-action, selection-as-declaration', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   assert.ok(code.match(/MARKERLESS_IN_PROGRESS/), 'ax-code: markerless record kind missing');
   assert.ok(code.match(/eligible:false/) && code.match(/never resume/), 'ax-code: markerless ineligible stop missing');
   assert.ok(code.match(/Multiple markerless plans -> first ask which exact path/), 'ax-code: missing markerless path-then-action flow');
@@ -1177,13 +1272,14 @@ test('ax-code markerless recovery offers DRAFT exit, path-then-action, selection
   assert.ok(code.match(/selection itself is the no-code declaration \(no git check/), 'ax-code: missing selection-as-declaration rule');
   assert.ok(!code.match(/confirm no implementation code was written/), 'ax-code: stale confirm rule remains');
   assert.ok(code.match(/is never sent to `\/ax-resolve` directly/), 'ax-code: gate missing direct-send distinction');
-  const recovery = code.slice(code.indexOf('MARKERLESS_IN_PROGRESS'), code.indexOf('## Hard Gates'));
+  const recoveryStart = code.indexOf('`MARKERLESS_IN_PROGRESS` (`eligible:false`)');
+  const recovery = code.slice(recoveryStart, code.indexOf('## Hard Gates', recoveryStart));
   assert.ok(recovery.match(/`Stop here \(Recommended\)`, `Reset to READY \(no code written\)`, `Return plan to DRAFT and run ax-resolve`/), 'ax-code: recovery prompt options missing');
   assert.ok(recovery.match(/set-status <selected plan path> DRAFT --clear-marker/), 'ax-code: recovery DRAFT command missing');
   assert.ok(recovery.match(/\(no `- Deviation:` record; written code stays\)/), 'ax-code: recovery no-Deviation rule missing');
 });
 test('ax-review guards Commit & Push on default branch', () => {
-  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const review = skillFullText('ax-review');
   assert.ok(review.match(/Default-branch guard:/), 'ax-review: default-branch guard missing');
   assert.ok(review.match(/`main`, `master`, or matches `origin\/HEAD`/), 'ax-review: default-branch check missing');
   assert.ok(review.match(/Keep local commit only \(Recommended\)/), 'ax-review: keep local commit option missing');
@@ -1191,9 +1287,9 @@ test('ax-review guards Commit & Push on default branch', () => {
   assert.ok(review.match(/push=skipped: default branch/), 'ax-review: skip report missing');
 });
 test('workflow friction improvements are documented across skills', () => {
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
-  const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
+  const grill = skillFullText('ax-grill');
+  const code = skillFullText('ax-code');
   assert.ok(plan.match(/types do not yet exist/), 'ax-plan: test-order exception missing');
   assert.ok(grill.match(/zero open points/), 'ax-grill: zero-open-points rule missing');
   assert.ok(grill.match(/all ambiguity/), 'ax-grill: Objective all-ambiguity rule missing');
@@ -1201,8 +1297,9 @@ test('workflow friction improvements are documented across skills', () => {
   assert.ok(code.match(/scoped\/targeted baseline/), 'ax-code: scoped baseline option missing');
 });
 test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve repairs Depends-On', () => {
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
+  const codeSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const resolve = skillFullText('ax-resolve');
   assert.ok(code.match(/BLOCKED_READY_PLAN/) && code.match(/eligible:false/), 'ax-code: blocked record missing');
   assert.ok(code.match(/never enters selection/), 'ax-code: blocked exclusion missing');
   assert.ok(code.match(/print record `reason` verbatim/), 'ax-code: blocked reason report missing');
@@ -1210,11 +1307,11 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
   assert.ok(code.match(/NEVER/) && code.match(/\*\*Depends-On:\*\*/) && code.match(/not DONE/), 'ax-code: Depends-On gate missing');
   assert.ok(code.match(/node <axis_root>\/\.axis\/axis\.mjs check-deps <selected plan path>/), 'ax-code: check-deps command missing');
   assert.ok(code.match(/Nonzero exit -> stop, report exact stderr output/), 'ax-code: check-deps nonzero gate missing');
-  assert.ok(code.match(/select --json ax-code/) && code.match(/`pool`/), 'ax-code: select pool missing');
+  assert.ok(codeSkill.match(/select --json ax-code/) && codeSkill.match(/`pool`/), 'ax-code: select pool missing');
   assert.ok(code.match(/IN_PROGRESS_PLAN/), 'ax-code: IN_PROGRESS_PLAN classification missing');
   assert.ok(resolve.match(/- Depends-On repair: on a `DRAFT` or `READY` plan/), 'ax-resolve: Depends-On repair authority missing');
   assert.ok(resolve.match(/repair only the selected plan file, never set another plan's status/), 'ax-resolve: repair scope missing');
-  const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  const plan = skillFullText('ax-plan');
   assert.ok(plan.match(/record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans/), 'ax-plan: PLANNED_BRIEF explicit-selection admission missing');
   assert.ok(plan.indexOf('record `PLANNED_BRIEF`') < plan.indexOf('record `eligible:false`'), 'ax-plan: PLANNED_BRIEF admission must precede eligible:false clause');
   assert.ok(plan.match(/Plannable briefs = `LOCKED_BRIEF`/), 'ax-plan: LOCKED_BRIEF candidate pin missing');
@@ -1229,12 +1326,13 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
 });
 test('ax-review inspection mode is explicit-READY-only', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const reviewFull = skillFullText('ax-review');
   assert.ok(review.match(/inspection mode/) && review.match(/READY plan/), 'ax-review: explicit READY inspection mode missing');
-  assert.ok(review.match(/skip this handoff entirely/), 'ax-review: inspection mode commit handoff guard missing');
+  assert.ok(reviewFull.match(/skip this handoff entirely/), 'ax-review: inspection mode commit handoff guard missing');
   assert.ok(review.match(/READY_FOR_REVIEW/), 'ax-review: READY_FOR_REVIEW filter missing');
 });
 test('skills honor persistent preferences from context.md', () => {
-  const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8')]));
+  const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, skillFullText(name)]));
   assert.ok(sharedText().match(/^- Preferences from locate output; stored key applies unasked \(announce\); absent\/unknown -> ask; remember-variant writes per ax-init\./m), 'shared Locate: Preferences from locate output missing');
   assert.ok(texts['ax-init'].match(/Preferences from locate output \(absent = unavailable -> read `<axis_root>\/\.axis\/context\.md` `## Preferences`\)/), 'ax-init: Preferences from locate output missing');
   for (const name of EXPECTED_SKILLS) {
@@ -1274,7 +1372,7 @@ test('skills honor persistent preferences from context.md', () => {
   }
 });
 test('ax-init bundled init approval shows one combined diff and denies cleanly', () => {
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   assert.ok(init.match(/Approve bundled init writes \(Recommended\)/), 'ax-init: bundled approval option missing');
   assert.ok(init.match(/Skip bundled init writes/), 'ax-init: bundled skip option missing');
   assert.ok(init.match(/CREATED DIR <path>/), 'ax-init: created Work Dir bundle line missing');

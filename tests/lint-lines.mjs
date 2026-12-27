@@ -90,6 +90,20 @@ export function scanSkills(root) {
     if (byteViolation) {
       violations.push({ file: rel, kind: 'bytes', bytes: byteViolation.bytes, limit: byteViolation.limit });
     }
+    const referencesDir = path.join(dir, 'references');
+    if (!fs.existsSync(referencesDir)) continue;
+    for (const refName of fs.readdirSync(referencesDir).filter((entry) => entry.endsWith('.md')).sort()) {
+      const refFile = path.join(referencesDir, refName);
+      if (!fs.statSync(refFile).isFile()) continue;
+      const refContent = fs.readFileSync(refFile, 'utf8');
+      const refRel = path.relative(root, refFile).split(path.sep).join('/');
+      for (const { line, length } of findOversizedLines(refContent)) {
+        violations.push({ file: refRel, kind: 'line', line, length });
+      }
+      for (const { startLine, length } of findOversizedParagraphs(refContent)) {
+        violations.push({ file: refRel, kind: 'paragraph', line: startLine, length });
+      }
+    }
   }
   return violations;
 }

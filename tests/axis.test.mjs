@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
-import { ROOT, SKILLS_DIR, AXIS_BRIEF_TRANSITIONS, AXIS_PLAN_TRANSITIONS, archiveBrief, archivePlan, quotedStatusFixture, runAxis, statusFixture, withAxisDir } from './helpers.mjs';
+import { ROOT, SKILLS_DIR, AXIS_BRIEF_TRANSITIONS, AXIS_PLAN_TRANSITIONS, archiveBrief, archivePlan, quotedStatusFixture, runAxis, statusFixture, skillFullText, withAxisDir } from './helpers.mjs';
 
 test('axis.mjs allows every dated plan transition', () => {
   const name = '02-2026-01-01-contract-plan.md';
@@ -1824,7 +1824,7 @@ test('axis.mjs --clear-marker resets IN_PROGRESS -> READY and removes adjacent m
     assert.equal(bad.files['02-2026-01-01-target-plan.md'], content);
   }
 
-  const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
+  const code = skillFullText('ax-code');
   assert.ok(code.includes('`Resume this plan (Recommended)`, `Reset to READY (no code written)`, `Stop here`'));
   assert.ok(code.includes('`Stop here (Recommended)`, `Reset to READY (no code written)`'));
   assert.ok(code.includes('set-status <plan path> READY --clear-marker'));

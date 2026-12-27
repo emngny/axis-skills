@@ -26,6 +26,9 @@ export function locateSection(skillName) {
   const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
   return lines.slice(start, next < 0 ? lines.length : next);
 }
+export function skillFullText(name) {
+  return fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8') + '\n' + fs.readFileSync(path.join(SKILLS_DIR, name, 'references', 'detail.md'), 'utf8');
+}
 export function sharedText() {
   return fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'shared.md'), 'utf8');
 }

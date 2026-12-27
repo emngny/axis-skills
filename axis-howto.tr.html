@@ -330,7 +330,7 @@
     <div class="rules-grid">
       <div class="rule-card">
         <h3>Otomatik &amp; Manuel Çağrı</h3>
-        <p>Altı skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği.</p>
+        <p>Altı skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği. Tembel <code>references/detail.md</code> okuması yalnızca OpenCode 2.6.7 (spike) üzerinde doğrulandı; diğer hostlar skill dosyalarını farklı biçimde önceden yükleyebilir veya kopyalayabilir.</p>
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
@@ -517,11 +517,17 @@
         <pre>~/.agents/skills/
 ├── ax-init/SKILL.md
 ├── ax-init/axis.mjs
+├── ax-init/references/detail.md
 ├── ax-grill/SKILL.md
+├── ax-grill/references/detail.md
 ├── ax-plan/SKILL.md
+├── ax-plan/references/detail.md
 ├── ax-resolve/SKILL.md
+├── ax-resolve/references/detail.md
 ├── ax-code/SKILL.md
-└── ax-review/SKILL.md</pre>
+├── ax-code/references/detail.md
+├── ax-review/SKILL.md
+└── ax-review/references/detail.md</pre>
       </div>
       <div>
         <div class="pre-title">Çalışma Alanı (Tek Repo veya Multi-Repo Üst Klasör)</div>

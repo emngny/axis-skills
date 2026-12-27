@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, runGit } from './helpers.mjs';
+import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, runGit, skillFullText } from './helpers.mjs';
 
 function guideTextElementTexts(content, tag) {
   return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
@@ -49,7 +49,7 @@ test('gitignore re-ignores stray files in opened folders', () => {
     '.agents/skills/ax-review/x.md',
     '.agents/skills/ax-code/nested/foo.md',
   ];
-  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`), ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/references/detail.md`)];
   const result = spawnSync('git', ['-C', ROOT, 'check-ignore', '-z', '--no-index', '--stdin'], { encoding: 'utf8', input: [...strayPaths, ...wantedPaths].join('\0') + '\0' });
   assert.notEqual(result.status, null, 'git not found in PATH: cannot run git check-ignore');
   assert.ok(result.status === 0 || result.status === 1, 'git check-ignore batch failed with exit ' + result.status + ' ' + result.stderr);
@@ -282,6 +282,7 @@ test('.gitattributes pins LF for md and mjs and target files use LF', () => {
   assert.ok(gitattributes.includes('*.mjs text eol=lf'), '.gitattributes: missing *.mjs rule');
   assert.ok(gitattributes.includes('*.html text eol=lf'), '.gitattributes: missing *.html rule');
   assert.ok(gitattributes.includes('*.json text eol=lf'), '.gitattributes: missing *.json rule');
+  assert.ok(gitattributes.includes('.gitignore text eol=lf'), '.gitattributes: missing .gitignore rule');
   const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
   assert.ok(gitignore.split(/\r?\n/).includes('!/.gitattributes'), '.gitignore: missing !/.gitattributes');
   for (const rel of [
@@ -325,13 +326,16 @@ test('README and guides document host-adaptive skill loading and canonical resol
   assert.ok(tr.includes('host-adaptive'), 'TR guide: host-adaptive loading phrase missing');
   assert.ok(en.includes('handoff block'), 'EN guide: handoff block fallback missing');
   assert.ok(tr.includes('handoff bloğu'), 'TR guide: handoff block fallback missing');
+  assert.ok(readme.includes('OpenCode 2.6.7 (spike)'), 'README: lazy detail read host limitation missing');
+  assert.ok(en.includes('OpenCode 2.6.7 (spike)'), 'EN guide: lazy detail read host limitation missing');
+  assert.ok(tr.includes('OpenCode 2.6.7 (spike)'), 'TR guide: lazy detail read host limitation missing');
   for (const [name, guide] of [['EN', en], ['TR', tr]]) {
     assert.ok(guide.includes('canonical'), `${name} guide: canonical resolution mention missing`);
   }
 });
 test('ax-review missing-steps route, ax-init subdirectory root ask, and README bullet pins', () => {
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
-  const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 
   assert.ok(review.includes('explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.'), 'ax-review: missing-steps -> /ax-grill branch pin missing');
