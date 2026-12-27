@@ -5,7 +5,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 - Plan destination:
   - Dated brief -> plan with same date and topic: `<work_dir>/02-YYYY-MM-DD-<topic>-plan.md`.
   - Multiple matching existing plans -> ask user to select.
-  - No matching existing plan -> derive new dated plan name from local current date and brief title, lowercase ASCII kebab-case, Turkish chars transliterated never dropped (`ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u`).
+  - No matching existing plan -> derive new dated plan name from selected brief's date (brief filename) and brief title; local current date only when brief filename has no parseable date; lowercase ASCII kebab-case, Turkish chars transliterated never dropped (`ç→c, ğ→g, ı→i, İ→i, ö→o, ş→s, ü→u`).
   - Sub-plan target: `<work_dir>/02-<brief-date>-<brief-topic>-<subtopic>-plan.md`.
   - Sibling topic rule: plan topic equals brief topic or starts with `<brief-topic>-`.
 - Existing target and resume:
