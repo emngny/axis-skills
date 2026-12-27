@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AXIS (ax) — {{t01_l6}}</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.6;
+      padding: 2rem 1.25rem 4rem;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .logo {
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      color: #0d1117;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 1.1rem;
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+    }
+    h1 { font-size: 1.75rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 0.25rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    /* Section Headings */
+    h2 {
+      font-size: 1.25rem;
+      margin: 2.5rem 0 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h2 span.num {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: rgba(88, 166, 255, 0.12);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    /* Pipeline */
+    .pipeline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .step-node {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.85rem;
+      min-width: 120px;
+    }
+    .step-node .cmd {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+    .step-node .role { font-size: 0.75rem; color: var(--muted); }
+    .arrow { color: var(--muted); font-family: var(--mono); font-weight: 700; }
+    .reset-badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--yellow);
+      background: rgba(210, 153, 34, 0.14);
+      border: 1px dashed rgba(210, 153, 34, 0.5);
+      padding: 0.3rem 0.55rem;
+      border-radius: 6px;
+    }
+
+    /* Golden Rules */
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 0.9rem;
+    }
+    .rule-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .rule-card h3 { font-size: 0.95rem; margin-bottom: 0.35rem; color: var(--text); }
+    .rule-card p { font-size: 0.85rem; color: var(--muted); }
+
+    /* Scenario Selector */
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active {
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .scenario-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .scenario-panel { display: none; }
+    .scenario-panel.active { display: block; }
+    .scenario-title { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .scenario-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+    .scenario-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .flow-chip {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--green);
+    }
+    .scenario-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+      border-left: 3px solid var(--accent);
+      padding-left: 0.75rem;
+    }
+
+    /* Skill Cards */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+    }
+    .skill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+    .skill-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .skill-cmd {
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.gate { color: var(--red); border-color: rgba(248, 81, 73, 0.4); background: rgba(248, 81, 73, 0.08); }
+    .badge.code { color: var(--green); border-color: rgba(63, 185, 80, 0.4); background: rgba(63, 185, 80, 0.08); }
+    .skill-summary { font-size: 0.88rem; color: var(--text); }
+    .meta-list { list-style: none; font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.35rem; }
+    .meta-list strong { color: var(--text); font-weight: 600; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: var(--surface-2);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: #c9d1d9;
+    }
+
+    /* Tree */
+    .tree-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #c9d1d9;
+      line-height: 1.55;
+    }
+    .pre-title {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand">
+          <img class="logo" src="assets/axis-logo.png" alt="AXIS logo" style="background:none;padding:0;border-radius:0;width:72px;height:auto;" />
+          <h1>AXIS (ax) Skill Set — {{t02_l278}}</h1>
+        </div>
+        <p class="subtitle">{{t03_l280}}.</p>
+      </div>
+      <div class="pill-row">
+        <span class="pill">Global: ~/.agents/skills/</span>
+        <span class="pill">Multi-Repo {{t04_l284}}</span>
+        <span class="pill">ax-init: {{t05_l285}}l</span>
+      </div>
+    </header>
+
+    <p><strong>{{t06_l289}}.</p>
+    <!-- 1. PIPELINE -->
+    <h2><span class="num">01</span> {{t07_l291}})</h2>
+    <div class="pipeline">
+      <div class="step-node">
+        <div class="cmd">/ax-init</div>
+        <div class="role">{{t08_l295}}</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-grill</div>
+        <div class="role">{{t09_l300}}</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-plan</div>
+        <div class="role">Zero-Context Plan</div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-resolve</div>
+        <div class="role">{{t10_l310}} & READY</div>
+      </div>
+      <span class="arrow">→</span>
+      <span class="reset-badge">↻ {{t11_l313}})</span>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-code</div>
+        <div class="role">{{t12_l317}}</div>
+      </div>
+      <span class="arrow">→</span>
+      <span class="reset-badge">↻ {{t13_l320}})</span>
+      <span class="arrow">→</span>
+      <div class="step-node">
+        <div class="cmd">/ax-review</div>
+        <div class="role">Diff {{t14_l324}}</div>
+      </div>
+    </div>
+
+    <!-- 2. GOLDEN RULES -->
+    <h2><span class="num">02</span> {{t15_l329}}</h2>
+    <div class="rules-grid">
+      <div class="rule-card">
+        <h3>{{t16_l332}}</h3>
+        <p>{{t17_l333}}.</p>
+      </div>
+      <div class="rule-card">
+        <h3>{{t18_l336}}</h3>
+        <p>{{t19_l337}}.</p>
+      </div>
+      <div class="rule-card">
+        <h3>Subagent Delega{{t20_l340}}</h3>
+        <p>{{t21_l341}}.</p>
+        <p>{{t22_l342}}.</p>
+      </div>
+      <div class="rule-card">
+        <h3>{{t23_l345}}</h3>
+        <p>{{t24_l346}}.</p>
+      </div>
+    </div>
+
+    <!-- 3. SCENARIOS -->
+    <h2><span class="num">03</span> {{t25_l351}}?</h2>
+    <div class="tabs" role="tablist">
+      <button id="tab-sc-feature" class="tab-btn active" data-target="sc-feature" role="tab" aria-controls="sc-feature" aria-selected="true" tabindex="0">{{t26_l353}}</button>
+      <button id="tab-sc-init" class="tab-btn" data-target="sc-init" role="tab" aria-controls="sc-init" aria-selected="false" tabindex="-1">{{t27_l354}}</button>
+      <button id="tab-sc-bug" class="tab-btn" data-target="sc-bug" role="tab" aria-controls="sc-bug" aria-selected="false" tabindex="-1">{{t28_l355}} Bug Fix</button>
+      <button id="tab-sc-handoff" class="tab-btn" data-target="sc-handoff" role="tab" aria-controls="sc-handoff" aria-selected="false" tabindex="-1">{{t29_l356}}</button>
+      <button id="tab-sc-review" class="tab-btn" data-target="sc-review" role="tab" aria-controls="sc-review" aria-selected="false" tabindex="-1">{{t30_l357}}</button>
+    </div>
+
+    <div class="scenario-box">
+      <div id="sc-feature" class="scenario-panel active" role="tabpanel" aria-labelledby="tab-sc-feature" tabindex="0">
+        <div class="scenario-title">{{t31_l362}})</div>
+        <div class="scenario-desc">{{t32_l363}}.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ {{t33_l368}})</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ {{t34_l370}})</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>{{t35_l373}}.</p>
+      </div>
+
+      <div id="sc-init" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-init" tabindex="0">
+        <div class="scenario-title">{{t36_l377}}</div>
+        <div class="scenario-desc">{{t37_l378}}.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-init</span>
+        </div>
+        <p class="scenario-note"><strong>{{t38_l382}}.</p>
+      </div>
+
+      <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
+        <div class="scenario-title">{{t39_l386}} Bug Fix</div>
+        <div class="scenario-desc">ax-grill {{t40_l387}}.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">S short path</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <div class="scenario-flow">
+          <span class="flow-chip">M path</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan + /ax-resolve ({{t41_l397}}t)</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ {{t42_l399}})</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <div class="scenario-flow">
+          <span class="flow-chip">L full flow</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-grill ({{t43_l404}})</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ {{t44_l407}})</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-code</span><span class="arrow">→</span>
+          <span class="reset-badge">↻ {{t45_l409}})</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>{{t46_l412}}.</p>
+      </div>
+
+      <div id="sc-handoff" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-handoff" tabindex="0">
+        <div class="scenario-title">{{t47_l416}}</div>
+        <div class="scenario-desc">{{t48_l417}}.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-plan</span><span class="arrow">→</span>
+          <span class="flow-chip">/ax-resolve</span>
+        </div>
+        <p class="scenario-note"><strong>{{t49_l423}}.</p>
+      </div>
+
+      <div id="sc-review" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-review" tabindex="0">
+        <div class="scenario-title">{{t50_l427}}</div>
+        <div class="scenario-desc">{{t51_l428}}.</div>
+        <div class="scenario-flow">
+          <span class="flow-chip">/ax-review</span>
+        </div>
+        <p class="scenario-note"><strong>{{t52_l432}}.</p>
+      </div>
+    </div>
+
+    <!-- 4. SKILL CARDS -->
+    <h2><span class="num">04</span> {{t53_l437}}</h2>
+    <div class="skills-grid">
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-init</span>
+          <span class="badge gate">{{t54_l442}}</span>
+        </div>
+        <p class="skill-summary">P{{t55_l444}}.</p>
+        <ul class="meta-list">
+          <li><strong>{{t56_l446}}</li>
+          <li><strong>{{t57_l447}}.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-grill</span>
+          <span class="badge gate">{{t58_l454}}</span>
+        </div>
+        <p class="skill-summary">{{t59_l456}}.</p>
+        <ul class="meta-list">
+          <li><strong>{{t60_l458}}.</li>
+          <li><strong>ADR:</strong> {{t61_l459}}.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-plan</span>
+          <span class="badge gate">{{t62_l466}}</span>
+        </div>
+        <p class="skill-summary">{{t63_l468}}.</p>
+        <ul class="meta-list">
+          <li><strong>{{t64_l470}}:</strong> <code>.axis/work/02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: DRAFT</code>).</li>
+          <li><strong>{{t65_l471}}</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-resolve</span>
+          <span class="badge gate">{{t66_l478}}</span>
+        </div>
+        <p class="skill-summary">{{t67_l480}}.</p>
+        <ul class="meta-list">
+          <li><strong>{{t68_l482}}.</li>
+          <li><strong>{{t69_l483}}.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-code</span>
+          <span class="badge code">{{t70_l490}}</span>
+        </div>
+        <p class="skill-summary">{{t71_l492}}.</p>
+        <ul class="meta-list">
+          <li><strong>{{t72_l494}}.</li>
+          <li><strong>{{t73_l495}}.</li>
+        </ul>
+      </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-review</span>
+          <span class="badge gate">{{t74_l502}}</span>
+        </div>
+        <p class="skill-summary">{{t75_l504}}.</p>
+        <ul class="meta-list">
+          <li><strong>{{t76_l506}}).</li>
+          <li><strong>{{t77_l507}}.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 5. FOLDER STRUCTURE -->
+    <h2><span class="num">05</span> {{t78_l513}} (Global + Workspace)</h2>
+    <div class="tree-grid">
+      <div>
+        <div class="pre-title">Global Skill {{t79_l516}})</div>
+        <pre>~/.agents/skills/
+├── ax-init/SKILL.md
+├── ax-init/axis.mjs
+├── ax-grill/SKILL.md
+├── ax-plan/SKILL.md
+├── ax-resolve/SKILL.md
+├── ax-code/SKILL.md
+└── ax-review/SKILL.md</pre>
+      </div>
+      <div>
+        <div class="pre-title">{{t80_l527}}r)</div>
+        <pre>workspace/
+├── AGENTS.md           # AXIS {{t81_l529}})
+├── .axis/
+│   ├── context.md      # Stack, {{t82_l531}})
+│   ├── GLOSSARY.md     # {{t83_l532}}
+│   ├── axis.mjs        # AXIS lifecycle script
+│   └── work/           # {{t84_l534}}: 01-YYYY-MM-DD-&lt;topic&gt;-brief.md, 02-YYYY-MM-DD-&lt;topic&gt;-plan.md
+│       └── archive/    # Completed briefs and plans
+├── docs/adr/           # {{t85_l536}}
+├── repo-1/ (.git)
+└── repo-2/ (.git)</pre>
+      </div>
+    </div>
+
+    <footer>
+      AXIS (ax) Workflow Guide — {{t86_l543}}.
+    </footer>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.scenario-panel');
+    function activateTab(btn) {
+      const panel = document.getElementById(btn.dataset.target);
+      if (!panel) return;
+      buttons.forEach(b => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+        b.tabIndex = isActive ? 0 : -1;
+      });
+      panels.forEach(p => p.classList.toggle('active', p === panel));
+    }
+    buttons.forEach((btn, i) => {
+      btn.addEventListener('click', () => activateTab(btn));
+      btn.addEventListener('keydown', e => {
+        let target;
+        if (e.key === 'ArrowRight') target = (i + 1) % buttons.length;
+        else if (e.key === 'ArrowLeft') target = (i - 1 + buttons.length) % buttons.length;
+        else if (e.key === 'Home') target = 0;
+        else if (e.key === 'End') target = buttons.length - 1;
+        else return;
+        e.preventDefault();
+        activateTab(buttons[target]);
+        buttons[target].focus();
+      });
+    });
+  </script>
+</body>
+</html>

@@ -49,7 +49,7 @@ test('gitignore re-ignores stray files in opened folders', () => {
     '.agents/skills/ax-review/x.md',
     '.agents/skills/ax-code/nested/foo.md',
   ];
-  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`)];
   const result = spawnSync('git', ['-C', ROOT, 'check-ignore', '-z', '--no-index', '--stdin'], { encoding: 'utf8', input: [...strayPaths, ...wantedPaths].join('\0') + '\0' });
   assert.notEqual(result.status, null, 'git not found in PATH: cannot run git check-ignore');
   assert.ok(result.status === 0 || result.status === 1, 'git check-ignore batch failed with exit ' + result.status + ' ' + result.stderr);
@@ -280,6 +280,8 @@ test('.gitattributes pins LF for md and mjs and target files use LF', () => {
   const gitattributes = fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8');
   assert.ok(gitattributes.includes('*.md text eol=lf'), '.gitattributes: missing *.md rule');
   assert.ok(gitattributes.includes('*.mjs text eol=lf'), '.gitattributes: missing *.mjs rule');
+  assert.ok(gitattributes.includes('*.html text eol=lf'), '.gitattributes: missing *.html rule');
+  assert.ok(gitattributes.includes('*.json text eol=lf'), '.gitattributes: missing *.json rule');
   const gitignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8');
   assert.ok(gitignore.split(/\r?\n/).includes('!/.gitattributes'), '.gitignore: missing !/.gitattributes');
   for (const rel of [
@@ -288,6 +290,11 @@ test('.gitattributes pins LF for md and mjs and target files use LF', () => {
     '.agents/skills/ax-resolve/SKILL.md',
     '.agents/skills/ax-code/SKILL.md',
     '.agents/skills/ax-init/axis.mjs',
+    'axis-howto.en.html',
+    'axis-howto.tr.html',
+    'guide-src/template.html',
+    'guide-src/strings.en.json',
+    'guide-src/strings.tr.json',
   ]) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(!content.includes('\r\n'), `${rel}: contains CRLF`);
@@ -348,4 +355,137 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assert.ok(init.includes('Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.'), 'ax-init: location cancel-stop pin missing');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
   assert.ok(tr.includes('<code>(Recommended)</code> (önerilen) işaretli'), 'TR guide: (Recommended) gloss pin missing');
+});
+
+test('guides are built from guide-src template without drift', () => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-guides-'));
+  try {
+    const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-guides.mjs'), '--out', outDir], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'guides built: en, tr');
+    const normalize = (buf) => buf.toString('utf8').replace(/\r\n?/g, '\n');
+    for (const lang of ['en', 'tr']) {
+      const built = fs.readFileSync(path.join(outDir, `axis-howto.${lang}.html`));
+      const committed = fs.readFileSync(path.join(ROOT, `axis-howto.${lang}.html`));
+      assert.deepEqual([...built.subarray(0, 3)], [0xef, 0xbb, 0xbf], `${lang}: missing BOM`);
+      assert.deepEqual([...committed.subarray(0, 3)], [0xef, 0xbb, 0xbf], `${lang}: committed file missing BOM`);
+      assert.equal(normalize(built), normalize(committed), `${lang}: built guide differs from committed guide`);
+    }
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('build-guides rejects missing, unused, and undefined keys without writing', () => {
+  const original = {
+    template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
+    en: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8')),
+    tr: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8')),
+  };
+  const cases = [
+    (data) => { delete data.en[Object.keys(data.en)[0]]; },
+    (data) => { data.tr['unused_key'] = 'extra'; },
+    (data) => { data.template = data.template.replace('{{t01_l6}}', '{{undefined_key}}'); delete data.en['t01_l6']; delete data.tr['t01_l6']; },
+  ];
+  for (const mutate of cases) {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
+    try {
+      fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
+      fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
+      const data = structuredClone(original);
+      mutate(data);
+      fs.writeFileSync(path.join(fixture, 'guide-src', 'template.html'), data.template, 'utf8');
+      fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.en.json'), JSON.stringify(data.en), 'utf8');
+      fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.tr.json'), JSON.stringify(data.tr), 'utf8');
+      const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
+      assert.equal(result.status, 1, result.stderr);
+      assert.ok(result.stderr.startsWith('axis:'), result.stderr);
+      assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.en.html')), 'failed build wrote en guide');
+      assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.tr.html')), 'failed build wrote tr guide');
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  }
+});
+
+test('build-guides leaves placeholder-like dictionary values literal', () => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
+  try {
+    fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
+    fs.copyFileSync(path.join(ROOT, 'guide-src', 'template.html'), path.join(fixture, 'guide-src', 'template.html'));
+    for (const lang of ['en', 'tr']) {
+      const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', `strings.${lang}.json`), 'utf8'));
+      data[Object.keys(data)[0]] = '{{t02_l278}}';
+      fs.writeFileSync(path.join(fixture, 'guide-src', `strings.${lang}.json`), JSON.stringify(data), 'utf8');
+    }
+    const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(fs.readFileSync(path.join(fixture, 'out', 'axis-howto.en.html'), 'utf8').includes('{{t02_l278}}'), 'inserted placeholder text was re-substituted');
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('build-guides rejects non-string values and missing lang attribute without writing', () => {
+  const runBad = (mutate) => {
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
+    try {
+      fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
+      fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
+      const data = {
+        template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
+        en: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8')),
+        tr: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8')),
+      };
+      mutate(data);
+      fs.writeFileSync(path.join(fixture, 'guide-src', 'template.html'), data.template, 'utf8');
+      fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.en.json'), JSON.stringify(data.en), 'utf8');
+      fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.tr.json'), JSON.stringify(data.tr), 'utf8');
+      const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
+      assert.equal(result.status, 1, result.stderr);
+      assert.ok(result.stderr.startsWith('axis:'), result.stderr);
+      assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.en.html')), 'failed build wrote en guide');
+    } finally {
+      fs.rmSync(fixture, { recursive: true, force: true });
+    }
+  };
+  runBad((data) => { data.en[Object.keys(data.en)[0]] = 42; });
+  runBad((data) => { data.template = data.template.replace('<html lang="en">', '<html>'); });
+});
+
+test('build-guides rejects duplicate and flag-like --out values with usage', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-out-'));
+  try {
+    for (const args of [['--out', out, '--out', out], ['--out', '--bogus'], ['--bogus']]) {
+      const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-guides.mjs'), ...args], { encoding: 'utf8' });
+      assert.equal(result.status, 2, args.join(' '));
+      assert.ok(result.stderr.startsWith('axis: usage:'), result.stderr);
+    }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('build-guides cleans temp files when a rename destination is blocked', () => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
+  try {
+    fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
+    fs.mkdirSync(path.join(fixture, 'out', 'axis-howto.en.html'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
+    for (const name of ['template.html', 'strings.en.json', 'strings.tr.json']) {
+      fs.copyFileSync(path.join(ROOT, 'guide-src', name), path.join(fixture, 'guide-src', name));
+    }
+    const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.startsWith('axis:'), result.stderr);
+    const leftovers = fs.readdirSync(path.join(fixture, 'out')).filter((name) => name.includes('.tmp-'));
+    assert.deepEqual(leftovers, []);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
 });

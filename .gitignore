@@ -24,6 +24,14 @@
 !/tests/skills.test.mjs
 !/tests/privacy-scan.test.mjs
 !/tests/lint-lines.mjs
+!/guide-src/
+/guide-src/*
+!/guide-src/template.html
+!/guide-src/strings.en.json
+!/guide-src/strings.tr.json
+!/scripts/
+/scripts/*
+!/scripts/build-guides.mjs
 !/.agents/
 /.agents/*
 !/.agents/skills/
