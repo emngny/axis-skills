@@ -795,7 +795,7 @@ function selectDecision(skill, workDir, explicit) {
     result.route = hasReview ? '/ax-review' : '/ax-plan';
   } else if (skill === 'code') {
     result.action = 'route';
-    result.route = 'empty-records';
+    result.route = result.recovery.length ? 'recovery-only' : 'empty-records';
   } else {
     result.action = 'route';
     result.route = 'review-zero-pool';

@@ -458,7 +458,8 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
   const code = sel('ax-code');
   assert.ok(code.includes('`recovery[]` feeds only `MARKERLESS_IN_PROGRESS`') && code.includes('`IN_PROGRESS_PLAN` own branch') && code.includes('needsGitCheck:true'), 'ax-code: recovery[] needsGitCheck tokens missing');
   assert.ok(code.includes('+ `route` verbatim (follow `route`)'));
-  assert.ok(code.includes('`action:route`') && code.includes('BLOCKED -> `next` verbatim') && code.includes('`route:empty-records`') && code.includes('No records at all (select `route:empty-records`)'), 'ax-code: route mapping missing');
+  assert.ok(code.includes('`action:route`') && code.includes('BLOCKED -> `next` verbatim') && code.includes('`route:empty-records`') && code.includes('`route:recovery-only`') && code.includes('detail Artifact Identity recovery branches') && code.includes('No records at all (select `route:empty-records`)'), 'ax-code: route mapping missing');
+  assert.ok(code.indexOf('- `route:recovery-only` -> detail') < code.indexOf('- No records at all (select `route:empty-records`)'), 'ax-code: recovery-only bullet must precede empty-records bullet');
 });
 test('Skill loading chain canonical contract lives in shared.md', () => {
   const shared = sharedText();

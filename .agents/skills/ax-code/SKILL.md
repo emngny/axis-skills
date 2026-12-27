@@ -27,10 +27,11 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 - Selection: run `node <canonical> select --json ax-code <work_dir> [explicit]` once; nonzero/absent -> stop per §Sync gate.
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>` (single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`); `ask` -> ask `pool` exact paths (+ `None—provide an exact path (Recommended)`);
   `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
-- `action:route`: BLOCKED -> `next` verbatim; `route:empty-records` -> branch below.
+- `action:route`: BLOCKED -> `next` verbatim; `route:empty-records`/`route:recovery-only` -> branches below.
 - Explicit path missing/outside -> stop, report; never candidate-listing fallback (ADR-0006). Filename unmatched -> stop, report name + `no matching entry`.
   `eligible:false` explicit -> stop, report `reason` verbatim, never offer.
 - `recovery[]` feeds only `MARKERLESS_IN_PROGRESS`/`IN_PROGRESS_*_BRIEF` branches below (`needsGitCheck:true` -> branches below); `IN_PROGRESS_PLAN` own branch.
+- `route:recovery-only` -> detail Artifact Identity recovery branches in order (listing/recovery prompts and BLOCKED_READY_PLAN first, then IN_PROGRESS_PLAN resume prompt).
 - No records at all (select `route:empty-records`) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
 
 ## Hard Gates

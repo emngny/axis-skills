@@ -2567,6 +2567,30 @@ test('axis.mjs select --json covers zero-pool routes and recovery', () => {
   });
 });
 
+test('axis.mjs select --json routes code recovery-only when pool empty and recovery exists', () => {
+  withAxisDir({ '02-2026-01-01-started-plan.md': '# Plan\n**Status:** IN_PROGRESS\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'code', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'route');
+    assert.equal(out.route, 'recovery-only');
+    assert.equal(out.recovery.length, 1);
+    assert.equal(out.recovery[0].name, '02-2026-01-01-started-plan.md');
+    assert.equal(out.recovery[0].kind, 'MARKERLESS_IN_PROGRESS');
+    assert.equal(out.recovery[0].needsGitCheck, true);
+  });
+  withAxisDir({ '02-2026-01-01-started-plan.md': '# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'code', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'route');
+    assert.equal(out.route, 'recovery-only');
+    assert.equal(out.recovery[0].kind, 'IN_PROGRESS_PLAN');
+  });
+});
+
 test('axis.mjs select --json handles explicit matches, special routes, and explicit errors', () => {
   withAxisDir({ ...selectFixture(), 'notes.md': '# Notes\n' }, (dir, axis) => {
     const read = (args) => {
