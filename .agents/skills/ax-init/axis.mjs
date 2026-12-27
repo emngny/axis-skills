@@ -993,7 +993,7 @@ if (cmd === 'status') {
   if (matches.length === 0) process.exitCode = 1;
 } else if (cmd === 'select') {
   if (args[0] !== '--json' || args.length < 3 || args.length > 4) fail(USAGE, 2);
-  const skill = args[1];
+  const skill = args[1].replace(/^ax-/, '');
   const workDir = args[2];
   const explicit = args[3];
   if (skill.startsWith('-') || workDir.startsWith('-') || (explicit !== undefined && explicit.startsWith('-'))) fail(USAGE, 2);

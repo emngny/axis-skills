@@ -2494,6 +2494,30 @@ test('axis.mjs select --json derives skill pools and non-explicit decisions', ()
   });
 });
 
+test('axis.mjs select --json accepts documented ax- skill forms', () => {
+  withAxisDir(selectFixture(), (dir, axis) => {
+    const read = (args) => {
+      const r = axis(['select', '--json', ...args]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.equal(r.stderr, '');
+      return JSON.parse(r.stdout);
+    };
+    for (const [prefixed, plain] of [['ax-plan', 'plan'], ['ax-resolve', 'resolve'], ['ax-code', 'code'], ['ax-review', 'review']]) {
+      const got = read([prefixed, dir]);
+      assert.equal(got.skill, plain);
+      assert.deepEqual(got, read([plain, dir]));
+    }
+    for (const name of ['ax-foo', 'ax-']) {
+      const r = axis(['select', '--json', name, dir]);
+      assert.equal(r.status, 2, name);
+      assert.ok(r.stderr.startsWith('axis: usage:'), r.stderr);
+    }
+    const explicit = read(['ax-plan', dir, '01-2026-01-01-locked-brief.md']);
+    assert.deepEqual(explicit, read(['plan', dir, '01-2026-01-01-locked-brief.md']));
+    assert.equal(explicit.action, 'proceed');
+  });
+});
+
 test('axis.mjs select --json covers zero-pool routes and recovery', () => {
   withAxisDir({
     '01-2026-01-01-planned-brief.md': '# Brief\n**Status:** PLANNED\n',
