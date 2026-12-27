@@ -159,7 +159,7 @@ test('skill set is exactly EXPECTED_SKILLS', () => {
 test('each skill has valid frontmatter', () => {
   const negativePins = {
     'ax-init': ['Set up AXIS in a chosen root', 'already set up (ax-grill)', 'separate-root/reuse-report/axis.mjs update excepted (ax-init)'],
-    'ax-grill': ['no .axis context exists (ax-init)', 'new work on a LOCKED brief (ax-plan; ax-code for confirmed S)', 'LOCKED resume/revision is grill work (ax-grill)'],
+    'ax-grill': ['no .axis context exists (ax-init)', 'new work on a LOCKED brief (ax-plan; ax-code for derived S)', 'LOCKED resume/revision is grill work (ax-grill)'],
     'ax-plan': ['no eligible brief exists (ax-grill if none exist)', 'its plan is DRAFT (ax-resolve)', 'PLANNED sub-plans stay plan work (ax-plan)'],
     'ax-resolve': ['no DRAFT or unstarted READY plan exists (ax-plan)', 'READY_FOR_REVIEW (ax-review)', 'IN_PROGRESS or DONE (ax-code, ax-review)'],
     'ax-code': ['plan is DRAFT (ax-resolve)', 'absent (ax-plan; LOCKED S briefs excepted)', 'READY_FOR_REVIEW or DONE (ax-review)'],
@@ -242,15 +242,19 @@ test('ax-code records baseline and caps fix attempts', () => {
   const stepAt = plan.indexOf('**<Step Name>**', stepsStart);
   assert.ok(testsAt >= 0 && stepAt > testsAt, 'ax-plan template: Write Unit Tests must precede Step Name');
 });
-test('ax-grill triages S work and word caps are gone', () => {
+test('ax-grill derives size at lock and asks it last', () => {
   const grill = skillFullText('ax-grill');
   const plan = skillFullText('ax-plan');
   const code = skillFullText('ax-code');
   const resolve = skillFullText('ax-resolve');
-  assert.ok(grill.match(/S short path \(Recommended\)/), 'ax-grill: S triage missing');
+  assert.ok(!grill.match(/S short path \(Recommended\)/), 'ax-grill: stale S triage remains');
+  assert.ok(grill.match(/Derive `\*\*Size:\*\*` at lock/), 'ax-grill: lock-time Size derivation missing');
+  const sizeAsk = grill.split(/\r?\n/).find((line) => line.includes('Confirm derived size <S|M|L> (Recommended)')) || '';
+  assert.ok(sizeAsk.match(/Confirm derived size <S\|M\|L> \(Recommended\).*Approve S exception \(skips ax-plan and ax-resolve\).*`Revise brief`/), 'ax-grill: size-ask bullet options missing');
+  assert.ok(grill.match(/Locked with ambiguity remaining -> derived `L`; ask offers only `Confirm derived size L \(Recommended\)` \/ `Revise brief`/), 'ax-grill: ambiguity lock size ask rule missing');
   assert.ok(grill.match(/## Implementation Steps/), 'ax-grill: S brief section missing');
   assert.ok(code.match(/LOCKED/) && code.match(/Implementation Steps/) && code.match(/proceed without a plan/), 'ax-code: S gate missing');
-  assert.ok(grill.match(/M path \(<=5 files, <=8 steps; plan\+resolve in one chat\) \(Recommended\)/), 'ax-grill: M triage missing');
+  assert.ok(!grill.match(/M path \(<=5 files, <=8 steps; plan\+resolve in one chat\) \(Recommended\)/), 'ax-grill: stale M triage remains');
   assert.ok(grill.match(/\*\*Size:\*\*/), 'ax-grill: Size field missing');
   assert.ok(plan.match(/\*\*Size:\*\*/), 'ax-plan: Size field missing');
   const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M') && line.includes('without asking'));
@@ -854,7 +858,7 @@ test('ax-grill interrogation rounds offer Lock brief as-is within the host cap',
     /the counted cap is questions per round.*extra option on the last question.*not an extra question/,
     /At the cap with more than one question.*spills to the next round/,
     /at cap=1, append the lock option to the single question instead of spilling \(never zero questions\)/,
-    /S-bounds stop \(`Continue as full flow`\/`Stop here`\) questions are unchanged\./,
+    /Only interrogation rounds carry the lock option; glossary, ADR, destination questions are unchanged\./,
     /Each interrogation round: prefix the question set with remaining open points/,
     /Picking `Lock brief as-is` -> lock immediately; discard the round's other answers/,
     /\| <condition> \| UNRESOLVED \| user locked with ambiguity remaining \|/,
@@ -1007,7 +1011,7 @@ test('shared Subagent sessions canonical rule with per-skill pointers', () => {
 });
 test('brief records host subagents and shared uses it at transitions', () => {
   const grillLines = skillFullText('ax-grill').split(/\r?\n/);
-  const sizeIdx = grillLines.findIndex((line) => line.startsWith('**Size:** <S|M|L'));
+  const sizeIdx = grillLines.findIndex((line) => line.startsWith('**Size:** <derived at lock:'));
   const hostIdx = grillLines.findIndex((line) => line === '**Host subagents:** <supported|unsupported>');
   const goalIdx = grillLines.findIndex((line) => line === '## Goal');
   assert.ok(sizeIdx >= 0 && goalIdx > sizeIdx, 'ax-grill: Size template line or ## Goal anchor missing');
@@ -1122,11 +1126,11 @@ test('ax-review supports explicit waive for MEDIUM/HIGH findings while blocking 
   assert.ok(review.match(/`Finish review`/) && review.match(/waive MEDIUM/) && review.match(/`DONE`/), 'ax-review: waive commit trigger missing');
 });
 test('M-bounds escalation notifies and switches to L without hard-stopping', () => {
-  const grillLine = skillFullText('ax-grill').split(/\r?\n/).find((l) => l.includes('M exceeds M bounds')) || '';
+  const grillLine = skillFullText('ax-grill').split(/\r?\n/).find((l) => l.includes('Derive `**Size:**` at lock')) || '';
   const planLine = skillFullText('ax-plan').split(/\r?\n/).find((l) => l.includes('exceed M bounds')) || '';
   const resolveLine = skillFullText('ax-resolve').split(/\r?\n/).find((l) => l.includes('exceeds M bounds')) || '';
   const codeLine = skillFullText('ax-code').split(/\r?\n/).find((l) => l.includes('M criteria exceeded')) || '';
-  assert.ok(grillLine.match(/print a 1-line note and switch to `L`/) && grillLine.match(/; do not stop or ask\./) && !grillLine.match(/Continue as full flow/));
+  assert.ok(!skillFullText('ax-grill').match(/switch to `L`/), 'ax-grill: stale M auto-L switch remains');
   assert.ok(planLine.match(/print a 1-line note and write `\*\*Size:\*\* L`/) && planLine.match(/; do not stop or ask\./) && !planLine.match(/Continue as full flow/));
   assert.ok(resolveLine.match(/print a 1-line note, update `\*\*Size:\*\* L`/) && resolveLine.match(/`L` handoff/) && resolveLine.match(/; do not stop or ask\./));
   assert.ok(codeLine.match(/M criteria exceeded mid-flight/) && codeLine.match(/continue under `L` handoff; do not stop or ask\./) && !codeLine.match(/ask full-flow/));
@@ -1142,19 +1146,11 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
     assert.ok(skill.match(/\(<=5 files and <=8 steps\)/), `${name}: canonical inclusion form missing`);
     assert.ok(!skill.match(/\(3-5 files and <=8 steps\)/), `${name}: stale lower-bound inclusion remains`);
   }
-  const grillSkill = skillFullText('ax-grill');
-  assert.ok(grillSkill.match(/exceeds the S bounds but is within M bounds/), 'ax-grill: M triage must exclude S-sized work');
-  assert.ok(grillSkill.match(/`Full flow \(Recommended\)`/), 'ax-grill: large-branch Full flow recommendation missing');
   assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').match(/\(3-5 files/), 'README: stale M lower bound remains');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
     const skill = skillFullText(name);
     assert.ok(!skill.match(/3-5 files or <=8 steps/), `${name}: stale M inclusion form remains`);
   }
-});
-test('ax-grill clarifies what S exception skips', () => {
-  const grill = skillFullText('ax-grill');
-  assert.ok(grill.match(/`S exception \(skips ax-plan and ax-resolve\)`/), 'ax-grill: clarified S exception label missing');
-  assert.ok(!grill.match(/`S exception`/), 'ax-grill: bare S exception label remains');
 });
 test('planned ADRs append one index line to context ADR Index via ax-code', () => {
   const plan = skillFullText('ax-plan');
@@ -1365,7 +1361,7 @@ test('skills honor persistent preferences from context.md', () => {
     assert.ok(init.includes(key), `ax-init: preference key "${key}" missing`);
   }
   assert.ok(init.match(/## Preferences/), 'ax-init: template Preferences heading missing');
-  assert.ok(texts['ax-grill'].match(/grill-triage=S/) && texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: triage-skip and auto-continue wording missing');
+  assert.ok(!texts['ax-grill'].match(/grill-triage=S/) && texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: stale triage-skip or auto-continue wording missing');
   assert.ok(texts['ax-init'].match(/\(on = same-chat-Recommended handoffs only\)/), 'ax-init: auto-continue scope missing');
   assert.ok(texts['ax-resolve'].match(/`auto-continue=on` \+ plan `Size:\*\* M`/), 'ax-resolve: M-scoped auto-continue missing');
   assert.ok(texts['ax-resolve'].match(/auto-continue ignored for fresh-chat handoff` only when stored on, then ask below/), 'ax-resolve: fresh-chat notice must still ask');

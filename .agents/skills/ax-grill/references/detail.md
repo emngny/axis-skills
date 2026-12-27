@@ -33,26 +33,15 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 ## Workflow
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
-   - `grill-triage=S` -> apply `S short path` within S bounds (over S bounds -> triage asks below; stored S never auto-approves an exception); `grill-triage=M` -> apply M path within M bounds (over M bounds -> step 3 auto-L note, no ask); `grill-triage=L` -> full flow, skip triage asks.
-   - Announce `Preference applied: grill-triage=<value>`. At `ask`, keep today's triage options; remember only via always-wording typed answer (`Preference saved: <key>=<value>` per ax-init; one-off writes nothing).
-   - Size triage: if work meets S criteria (<=2 target files, <=4 implementation steps, zero critical ambiguity after inspection), ask via question tool `S short path (Recommended)`, `Full flow` before Interrogate.
-   - If work exceeds the S bounds but is within M bounds (<=5 files and <=8 steps) with zero critical ambiguity, ask via question tool `M path (<=5 files, <=8 steps; plan+resolve in one chat) (Recommended)`, `S exception (skips ax-plan and ax-resolve)`, `Full flow` before Interrogate.
-   - If work exceeds M bounds (>5 files or >8 steps) but zero critical ambiguity remains, ask via question tool `Full flow (Recommended)`, `S exception (skips ax-plan and ax-resolve)` before Interrogate; user approval makes S valid despite the numbers.
-   - Never offer S, M path, or S exception while critical ambiguity remains.
-   - Critical ambiguity: an unclear data schema, API contract, auth/security boundary, or hard-to-reverse architectural decision.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
    - Work questions in rounds over a decision tree.
    - The frontier is every open decision whose prerequisites are settled.
    - Ask the frontier in rounds, up to the host question-tool limit per round; spill the remainder to the next round in decision-tree order.
    - Last question of each interrogation round gains option `Lock brief as-is`; the counted cap is questions per round (host question-tool limit), and the lock option is an extra option on the last question, not an extra question.
    - At the cap with more than one question, one frontier question spills to the next round so the option stays within the cap; at cap=1, append the lock option to the single question instead of spilling (never zero questions).
-   - Only interrogation rounds carry the lock option; triage, glossary, ADR, destination, and S-bounds stop (`Continue as full flow`/`Stop here`) questions are unchanged.
+   - Only interrogation rounds carry the lock option; glossary, ADR, destination questions are unchanged.
    - A question whose answer depends on another open question belongs to a later round, never the current one.
-   - Confirmed S: interrogate until zero open points remain, then lock via step 6 with Implementation Steps; do not lock at zero critical ambiguity alone.
-   - Confirmed S without an approved S exception exceeds S bounds before locking -> stop, ask via native question tool `Continue as full flow (Recommended)`, `Stop here`; full flow resumes this step normally;
-     an exception-approved S never re-stops here (triage approval already made S valid despite the numbers).
-   - Confirmed M: interrogate until zero open points remain, then lock via step 6.
-   - M exceeds M bounds (>5 files or >8 steps) before locking -> print a 1-line note and switch to `L` (`**Size:** L` when locked); do not stop or ask.
+   - Interrogate until zero open points remain for every size; size is derived at lock (step 6), never confirmed mid-flow.
    - Keep looping turn by turn until **zero open points** remain or the user explicitly chooses to lock.
    - After each round, recompute the frontier from settled answers and ask the next round.
    - Each interrogation round: prefix the question set with remaining open points (`<N> open points remain`), add `Lock brief as-is` to the last question, and tell the user typing "lock" locks the brief with remaining ambiguity.
@@ -75,7 +64,12 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
       - Record the path under `ADR Needed` as `Recorded: <path>`.
       - Append one index line (path — title [keywords]) to the ## ADR Index section of <axis_root>/.axis/context.md (create the section if absent).
    - On `Note in brief only`: list the title & trade-off under `ADR Needed`; ax-plan adds its creation to `File Map`.
-6. **Lock Brief:** Once zero open points remain (or the user explicitly says lock, or picks `Lock brief as-is`), check the destination per `Artifact Identity`, write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
+6. **Lock Brief:** Once zero open points remain (or the user explicitly says lock, or picks `Lock brief as-is`), check the destination per `Artifact Identity`.
+   - Derive `**Size:**` at lock from settled scope: (<=2 files and <=4 steps) -> `S`; (<=5 files and <=8 steps) -> `M`; (>5 files or >8 steps) -> `L`.
+   - Last grill question at lock, before the step-6 handoff ask: `Confirm derived size <S|M|L> (Recommended)`; add `Approve S exception (skips ax-plan and ax-resolve)` only when derived M/L and zero open points; add `Revise brief`.
+   - Confirmation -> derived size; approval -> `**Size:** S (approved exception)`; `Revise brief` -> ask what to change, return to step 3, brief not yet written, handoff skipped; locked `S` (derived or approved exception) includes `## Implementation Steps`.
+   - Locked with ambiguity remaining -> derived `L`; ask offers only `Confirm derived size L (Recommended)` / `Revise brief`.
+   - Write the brief using the template below with `**Status:** LOCKED`, then ask the question below.
    - When locking with ambiguity remaining, write one Decisions row per remaining open point: `| <condition> | UNRESOLVED | user locked with ambiguity remaining |`.
    - When resuming, preserve the brief's existing `**Status:**` exactly — a PLANNED brief stays PLANNED even if it has no `**Plan:**` line.
    - When resuming, preserve the `**Plan:**` line exactly when present, omit it otherwise.
@@ -84,21 +78,20 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
      Linked plan file missing or Status unreadable -> report that filename, change nothing for that plan.
    - Demotion set-status runs the local `.axis/axis.mjs` as-is without a sync compare (ADR 0016 exception for this one demotion command); sync ritual stays in ax-plan/ax-resolve/ax-code/ax-review.
    - A brief is LOCKED until `/ax-plan` writes its plan.
-   - Record `**Size:** S (approved exception)` when the user approved an S exception at triage, `**Size:** S` for confirmed S without an exception, `**Size:** M` for confirmed M, `**Size:** L` otherwise.
    - Host subagents: if a subagent tool exists in this host's tool catalog write **Host subagents:** supported, else unsupported. On resume keep an existing record as-is; never add it to an old brief that lacks it (one-time migration backfill excepted).
-   - `auto-continue=on` -> load `ax-code` (confirmed S) or `ax-plan` without asking per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
+   - After the derived-size question, `auto-continue=on` -> load `ax-code` (locked `S`, including an approved exception) or `ax-plan` without the handoff ask per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load `ax-plan` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Revise brief`, return to step 3 carrying `<selected_brief_path>`; on `Stop here`, end.
-   - Confirmed S -> step 6 options `Continue with ax-code in this chat (Recommended)`, `Revise brief`, `Stop here` instead of ax-plan options.
+   - Derived S (including an approved exception) -> step 6 options `Continue with ax-code in this chat (Recommended)`, `Revise brief`, `Stop here` instead of ax-plan options.
    - Use actual resolved `<work_dir>` path in the handoff.
 
 ## Output Template (`<selected_brief_path>`)
 # Brief: <Title>
 **Status:** LOCKED
-**Size:** <S|M|L — S when S path confirmed (append " (approved exception)" when the user approved an S exception), M when M path confirmed, otherwise L>
+**Size:** <derived at lock: S <=2 files/<=4 steps, M <=5 files/<=8 steps, else L; S (approved exception) when approved at lock; L when locked with ambiguity>
 **Host subagents:** <supported|unsupported>
 **Fix attempts:** <0/3 — S briefs only; omit otherwise>
 **Partial code:** <comma-separated paths suffixed (modified)/(created) — ax-code writes only at the S-bounds stop; omit otherwise>

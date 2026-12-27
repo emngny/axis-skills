@@ -1,6 +1,6 @@
 ---
 name: ax-grill
-description: Clarify a brief from requirements. Use when asked to grill, clarify, brainstorm, or scope a change. Do NOT use when no .axis context exists (ax-init) or new work on a LOCKED brief (ax-plan; ax-code for confirmed S); LOCKED resume/revision is grill work (ax-grill).
+description: Clarify a brief from requirements. Use when asked to grill, clarify, brainstorm, or scope a change. Do NOT use when no .axis context exists (ax-init) or new work on a LOCKED brief (ax-plan; ax-code for derived S); LOCKED resume/revision is grill work (ax-grill).
 ---
 
 # Skill: ax-grill (Discovery & Interrogation)
