@@ -168,7 +168,7 @@ Template: `# NNNN: <Title>` / `Status:` / `Context:` (2 lines) / `Decision:` (2 
 Use `<axis_path>` as the chosen AXIS location relative to the AGENTS.md being updated (omit prefix when identical).
 <!-- AXIS:START -->
 ## AXIS Workflow
-- Read `<axis_path>/.axis/context.md` and `<axis_path>/.axis/GLOSSARY.md`; use the ADR Index in `<axis_path>/.axis/context.md` to select files under `<axis_path>/docs/adr/`.
+- Read `<axis_path>/.axis/context.md`; select ADRs/glossary via axis.mjs adr/glossary CLI.
 - For non-trivial work, follow: `ax-grill` -> `ax-plan` -> `ax-resolve` -> `ax-code` -> `ax-review`.
 - Never write implementation code during `ax-grill`, `ax-plan`, or `ax-resolve`.
 <!-- AXIS:END -->

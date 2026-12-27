@@ -2652,6 +2652,11 @@ test('axis.mjs locate/select usage lines and missing-command stub behavior', () 
     const select = axis(['select', '--json', 'plan', dir]);
     assert.equal(select.status, 2);
     assert.ok(select.stderr.startsWith('axis: usage:'), select.stderr);
+    for (const args of [['adr', '--json', dir, 'x'], ['glossary', '--json', dir, 'x']]) {
+      const r = axis(args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.ok(r.stderr.startsWith('axis: usage:'), r.stderr);
+    }
   });
 });
 

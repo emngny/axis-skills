@@ -345,18 +345,18 @@ test('shared Locate block and mini-Locate stay consistent across skills', () => 
   }
 });
 test('locate/select consumption: pointer, shared lines, sync-gate absent rule, selection actions', () => {
-  const ptr = '- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select absent -> stop per §Sync gate.';
+  const ptr = '- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select/adr/glossary absent -> stop per §Sync gate.';
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(content.includes(ptr), `${name}: exact pointer line missing`);
-    assert.ok(content.includes('locate/select absent') && content.includes('shared.md missing; using mini-Locate') && content.includes('shared.md §Locate absent; using mini-Locate'), `${name}: locate/select + warn tokens missing`);
+    assert.ok(content.includes('locate/select/adr/glossary absent') && content.includes('shared.md missing; using mini-Locate') && content.includes('shared.md §Locate absent; using mini-Locate'), `${name}: locate/select + warn tokens missing`);
   }
   const sharedLines = sharedText().split(/\r?\n/);
   assert.ok(sharedLines.includes('- Locate: node <canonical> locate --json [startDir] (candidate order §Sync gate); matches ordered self, ancestors upward, child Git repos.'), 'shared Locate line 2 exact missing');
   assert.ok(sharedLines.includes('- 1 match -> axisRoot from locate output. Multiple -> ask exact path, matches[0] marked `(Recommended)`, wait; re-run locate --json <chosen-dir>.'), 'shared Locate line 3 exact missing');
   assert.ok(sharedLines.includes('- Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.'), 'shared Locate line 6 exact missing');
   assert.ok(sharedLines.includes('- `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).'), 'shared Locate line 11 exact missing');
-  assert.ok(sharedText().includes('locate/select command absent (first arg locate/select AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init'), 'shared Sync gate: locate/select absent extension missing');
+  assert.ok(sharedText().includes('locate/select/adr/glossary command absent (first arg locate/select/adr/glossary AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init'), 'shared Sync gate: locate/select absent extension missing');
   const sel = (name) => fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     assert.ok(sel(name).includes(`node <canonical> select --json ${name} <work_dir> [explicit]`), `${name}: select invocation missing`);
@@ -460,7 +460,7 @@ test('mini-Locate fallback and shared pointer are identical across the five Loca
   // 'Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask' -> /Preferences: read `## Preferences` in `\.axis\/context\.md`; stored applies unasked \(announce\); absent\/unknown -> ask/
   // 'In memory only here' -> /In memory only here/
   // 'links are filenames only' -> /links are filenames only/
-  // '`## ADR Index`' -> /`## ADR Index`/
+  // 'ADR/glossary via CLI (adr/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all).' -> /ADR\/glossary via CLI \(adr\/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all\)\./
   // '`Work Dir:` preserve' -> /`Work Dir:` preserve/
   const tokens = [
     /Collect `\.axis\/context\.md` matches/,
@@ -473,14 +473,14 @@ test('mini-Locate fallback and shared pointer are identical across the five Loca
     /Preferences: read `## Preferences` in `\.axis\/context\.md`; stored applies unasked \(announce\); absent\/unknown -> ask/,
     /In memory only here/,
     /links are filenames only/,
-    /`## ADR Index`/,
+    /ADR\/glossary via CLI \(adr\/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all\)\./,
     /`Work Dir:` preserve/,
   ];
   assert.ok(sharedSection('Locate').length > 0, 'shared.md: Locate section missing');
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const section = blocks[i].join('\n');
-    assert.match(section, /Shared Locate: \.\.\/ax-init\/shared\.md §Locate; missing\/unreadable -> warn shared\.md missing; using mini-Locate; §Locate absent -> warn shared\.md §Locate absent; using mini-Locate; locate\/select absent -> stop per §Sync gate\./, `${name}: shared Locate pointer missing`);
+    assert.match(section, /Shared Locate: \.\.\/ax-init\/shared\.md §Locate; missing\/unreadable -> warn shared\.md missing; using mini-Locate; §Locate absent -> warn shared\.md §Locate absent; using mini-Locate; locate\/select\/adr\/glossary absent -> stop per §Sync gate\./, `${name}: shared Locate pointer missing`);
     assert.ok(section.includes('shared.md missing; using mini-Locate') && section.includes('shared.md §Locate absent; using mini-Locate'), `${name}: mini-Locate warn strings missing`);
     const miniStart = section.indexOf('### Mini-Locate');
     assert.ok(miniStart >= 0, `${name}: mini-Locate heading missing`);
@@ -574,16 +574,20 @@ test('skill guard coverage matches skillDirectories', () => {
 });
 test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   const block = sharedLocateSection().join('\n');
-  assert.ok(block.match(/## ADR Index/), 'shared Locate: ADR Index rule missing');
-  assert.ok(block.match(/when relevance is uncertain, read it/), 'Locate AXIS: uncertain relevance rule missing');
+  assert.ok(block.match(/node <canonical> glossary --json <axis_root> <term\.\.\.>/), 'shared Locate: glossary CLI rule missing');
+  assert.ok(block.match(/found:false -> term unknown/), 'shared Locate: glossary found:false rule missing');
+  assert.ok(block.match(/node <canonical> adr --json <axis_root> <keyword\.\.\.>/), 'shared Locate: adr CLI rule missing');
+  assert.ok(block.match(/index\.stale -> refresh/), 'shared Locate: index.stale refresh rule missing');
+  assert.ok(block.match(/uncertain -> read all ADRs/), 'Locate AXIS: uncertain relevance rule missing');
   assert.ok(block.match(/fall back to reading all ADRs/), 'Locate AXIS: fallback rule missing');
   assert.ok(block.match(/generate it on this call/), 'Locate AXIS: missing-index generation rule missing');
-  assert.ok(block.match(/index line count differs/), 'Locate AXIS: index refresh rule missing');
+  assert.ok(block.match(/index stale \(count differs or path mismatch\)/), 'Locate AXIS: index refresh rule missing');
   assert.ok(!block.match(/and `<axis_root>\/docs\/adr\/`\./), 'Locate AXIS: whole ADR directory read remains');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.match(/an empty `## ADR Index` section/), 'ax-init context must include empty ADR Index section');
   assert.ok(init.match(/\*\*ADR index:\*\*/));
-  assert.ok(init.match(/ADR Index in `<axis_path>\/\.axis\/context\.md`/), 'ax-init AGENTS template must select ADRs via index');
+  assert.ok(init.match(/Read `<axis_path>\/\.axis\/context\.md`; select ADRs\/glossary via axis\.mjs adr\/glossary CLI\./), 'ax-init AGENTS template must select ADRs/glossary via CLI');
+  assert.ok(!init.match(/ADR Index in `<axis_path>\/\.axis\/context\.md`/), 'ax-init AGENTS template: stale ADR Index select wording remains');
 });
 test('brief and plan links are filename-only', () => {
   const plan = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
@@ -782,9 +786,10 @@ test('ax-review Step 2 and Step 6 use compact decision tables', () => {
   assert.ok(review.slice(step6Start).match(/\| :--- \|/), 'ax-review: Step 6 missing decision table');
   assert.ok(Buffer.byteLength(review, 'utf8') < 23438, `ax-review: size ${Buffer.byteLength(review, 'utf8')} not smaller than 23438`);
 });
-test('Locate AXIS block is strictly shorter than pre-change 1645-char baseline', () => {
+// Cap raised from 1645: two CLI invocation sentences (glossary + adr --json) added; 1832 measured + 32.
+test('Locate AXIS block is strictly shorter than pre-change 1864-char baseline', () => {
   const len = sharedLocateSection().join('\n').length;
-  assert.ok(len < 1645, `shared Locate length ${len} not smaller than 1645`);
+  assert.ok(len < 1864, `shared Locate length ${len} not smaller than 1864`);
 });
 test('Locate AXIS reuse line is identical across skills and follows Multiple bullet', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
@@ -795,7 +800,7 @@ test('Locate AXIS reuse line is identical across skills and follows Multiple bul
   assert.ok(block.join('\n').match(/already resolved earlier in this chat/), 'shared Locate: reuse phrase missing');
   for (const name of names) {
     const section = locateSection(name).join('\n');
-    assert.ok(section.includes('### Mini-Locate (shared.md missing only; never when locate/select command absent)'), `${name}: mini-Locate gating heading missing`);
+    assert.ok(section.includes('### Mini-Locate (shared.md missing only; never when locate/select/adr/glossary command absent)'), `${name}: mini-Locate gating heading missing`);
   }
 });
 test('axis.mjs sync checks ask once per chat and reuse unchanged earlier decisions', () => {
