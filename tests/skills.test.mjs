@@ -1170,6 +1170,9 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
     assert.ok(!skill.match(/\(3-5 files and <=8 steps\)/), `${name}: stale lower-bound inclusion remains`);
   }
   assert.ok(!fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').match(/\(3-5 files/), 'README: stale M lower bound remains');
+  const svg = fs.readFileSync(path.join(ROOT, 'assets', 'axis-workflow.svg'), 'utf8');
+  assert.ok(svg.includes('M path (≤5 files'), 'SVG: canonical M path label missing');
+  assert.ok(!svg.includes('3–5 files'), 'SVG: stale M lower bound remains');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code']) {
     const skill = skillFullText(name);
     assert.ok(!skill.match(/3-5 files or <=8 steps/), `${name}: stale M inclusion form remains`);
