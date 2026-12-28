@@ -1380,6 +1380,15 @@ test('skills honor persistent preferences from context.md', () => {
   ]) {
     assert.ok(init.includes(key), `ax-init: preference key "${key}" missing`);
   }
+  const adr0038Path = path.join(ROOT, 'docs', 'adr', '0038-supersede-adr-0028-grill-size-triage-clause.md');
+  assert.ok(fs.existsSync(adr0038Path), 'ADR 0038: superseding ADR file missing');
+  const adr0038 = fs.readFileSync(adr0038Path, 'utf8');
+  assert.ok(adr0038.match(/supersed/i) && adr0038.includes('grill size-triage'), 'ADR 0038: must supersede the grill size-triage clause');
+  for (const key of ['axis-sync', 'review-scope', 'commit', 'push-default-branch', 'auto-continue']) {
+    assert.ok(adr0038.includes('`' + key + '`'), `ADR 0038: remaining preference key "${key}" missing`);
+  }
+  const adr0028 = fs.readFileSync(path.join(ROOT, 'docs', 'adr', '0028-persistent-approval-preferences.md'), 'utf8');
+  assert.ok(adr0028.includes('grill size-triage default'), 'ADR-0028: historical grill size-triage default clause must stay');
   assert.ok(init.match(/## Preferences/), 'ax-init: template Preferences heading missing');
   assert.ok(!init.includes('ask|allowed|blocked'), 'ax-init: placebo allowed vocabulary remains');
   assert.ok(texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: auto-continue wording missing');
