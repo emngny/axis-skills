@@ -95,21 +95,22 @@ function scanWorkerSource() {
     String(sha256OfSubstring),
     String(forbiddenDigestsInText),
     "parentPort.on('message', (tasks) => {",
-    '  const prefixes = [];',
-    '  for (const { texts, digests } of tasks) {',
-    '    for (const text of texts) {',
+    '  const hits = [];',
+    '  for (const { items, digests } of tasks) {',
+    '    for (const { index, text } of items) {',
     '      if (!text) continue;',
-    '      prefixes.push(...forbiddenDigestsInText(text, digests));',
+    '      const prefixes = forbiddenDigestsInText(text, digests);',
+    '      if (prefixes.length) hits.push([index, prefixes]);',
     '    }',
     '  }',
-    '  parentPort.postMessage(prefixes);',
+    '  parentPort.postMessage(hits);',
     '});',
   ].join('\n');
 }
-function charBalancedChunks(texts, chunkCount) {
-  const nonEmpty = texts.filter(Boolean);
+function charBalancedChunks(items, chunkCount) {
+  const nonEmpty = items.filter((item) => item.text);
   if (!nonEmpty.length) return [];
-  const totalChars = nonEmpty.reduce((total, text) => total + text.length, 0);
+  const totalChars = nonEmpty.reduce((total, item) => total + item.text.length, 0);
   const targetChars = totalChars / chunkCount;
   const chunks = [[]];
   let currentChars = 0;
@@ -127,12 +128,13 @@ async function forbiddenDigestsInCorpus(texts, digests = FORBIDDEN_DIGESTS) {
   const workerCount = Math.min(os.cpus().length, 8);
   const totalChars = texts.reduce((total, text) => total + text.length, 0);
   if (workerCount < 2 || totalChars < 10000) {
-    const found = new Set();
-    for (const text of texts) {
-      if (!text) continue;
-      for (const prefix of forbiddenDigestsInText(text, digests)) found.add(prefix);
-    }
-    return [...found].sort();
+    const byIndex = new Map();
+    texts.forEach((text, index) => {
+      if (!text) return;
+      const prefixes = [...new Set(forbiddenDigestsInText(text, digests))].sort();
+      if (prefixes.length) byIndex.set(index, prefixes);
+    });
+    return byIndex;
   }
   const grouped = new Map();
   for (const [length, digest] of digests) {
@@ -140,11 +142,12 @@ async function forbiddenDigestsInCorpus(texts, digests = FORBIDDEN_DIGESTS) {
     grouped.get(length).add(digest);
   }
   const tasks = [];
+  const indexedItems = texts.map((text, index) => ({ index, text }));
   for (const length of [...grouped.keys()].sort((a, b) => b - a)) {
     const chunkCount = length === 9 || length === 10 ? 2 : 1;
     const lengthDigests = [...grouped.get(length)].map((digest) => [length, digest]);
-    for (const chunk of charBalancedChunks(texts, chunkCount)) {
-      tasks.push({ length, texts: chunk, digests: lengthDigests });
+    for (const chunk of charBalancedChunks(indexedItems, chunkCount)) {
+      tasks.push({ length, items: chunk, digests: lengthDigests });
     }
   }
   const assignments = Array.from({ length: workerCount }, () => []);
@@ -161,9 +164,15 @@ async function forbiddenDigestsInCorpus(texts, digests = FORBIDDEN_DIGESTS) {
       worker.once('exit', (code) => {
         if (code !== 0) reject(new Error(`scan worker exited with code ${code}`));
       });
-      worker.postMessage(assigned.map(({ texts: taskTexts, digests: taskDigests }) => ({ texts: taskTexts, digests: taskDigests })));
+      worker.postMessage(assigned.map(({ items, digests: taskDigests }) => ({ items, digests: taskDigests })));
     })));
-    return [...new Set(results.flat())].sort();
+    const byIndex = new Map();
+    for (const [index, prefixes] of results.flat()) {
+      if (!byIndex.has(index)) byIndex.set(index, []);
+      byIndex.get(index).push(...prefixes);
+    }
+    for (const [index, prefixes] of byIndex) byIndex.set(index, [...new Set(prefixes)].sort());
+    return byIndex;
   } finally {
     await Promise.all(workers.map((worker) => worker.terminate()));
   }
@@ -206,14 +215,9 @@ test('no forbidden identifiers', async () => {
     entries.push({ nameOnly: true, text: name });
   }
 
-  const corpusHits = await forbiddenDigestsInCorpus(entries.map((entry) => entry.text));
-  if (corpusHits.length === 0) return;
-  const hitsByIndex = new Map();
-  entries.forEach((entry, index) => {
-    const prefixes = forbiddenDigestsInText(entry.text);
-    if (prefixes.length) hitsByIndex.set(index, prefixes);
-  });
-  assert.deepEqual(corpusHits, [], 'forbidden identifier digest hits:\n' + formatHits(entries, hitsByIndex).join('\n'));
+  const hitsByIndex = await forbiddenDigestsInCorpus(entries.map((entry) => entry.text));
+  if (hitsByIndex.size === 0) return;
+  assert.deepEqual(hitsByIndex, new Map(), 'forbidden identifier digest hits:\n' + formatHits(entries, hitsByIndex).join('\n'));
 });
 test('forbidden scan hit attribution hides tracked filenames', () => {
   const entries = [
@@ -293,8 +297,12 @@ test('forbidden scan parallel corpus matches synchronous scan', async () => {
   const digests = [[3, sha256OfSubstring('zzz')], [3, sha256OfSubstring('qqq')]];
   const filler = 'padding words only '.repeat(700);
   const texts = ['fake zzz line', 'fake zz<strong>z</strong> line', 'fake zz z line', 'fake qq q line', 'clean line', filler];
-  const expected = [...new Set(texts.flatMap((text) => forbiddenDigestsInText(text, digests)))].sort();
+  const expected = new Map();
+  texts.forEach((text, index) => {
+    const prefixes = [...new Set(forbiddenDigestsInText(text, digests))].sort();
+    if (prefixes.length) expected.set(index, prefixes);
+  });
   assert.deepEqual(await forbiddenDigestsInCorpus(texts, digests), expected);
-  assert.deepEqual(await forbiddenDigestsInCorpus([], digests), []);
-  assert.deepEqual(await forbiddenDigestsInCorpus([texts[0]], digests), forbiddenDigestsInText(texts[0], digests));
+  assert.deepEqual(await forbiddenDigestsInCorpus([], digests), new Map());
+  assert.deepEqual(await forbiddenDigestsInCorpus([texts[0]], digests), new Map([[0, [...new Set(forbiddenDigestsInText(texts[0], digests))].sort()]]));
 });
