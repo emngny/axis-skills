@@ -498,7 +498,7 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
     /marked `\(Recommended\)`/,
     /Zero matches/,
     /ax\-init.*Skill.*loading/,
-    /append to it/,
+    /append to the existing section/,
     /refresh.*missing.*stale/,
     /\(1 line\/ADR: path — title \[keywords\]\)/,
   ]) assert.match(shared, token, `shared Locate: missing ${token}`);
@@ -648,8 +648,8 @@ test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   assert.ok(block.match(/index\.stale -> refresh/), 'shared Locate: index.stale refresh rule missing');
   assert.ok(block.match(/uncertain -> read all ADRs/), 'Locate AXIS: uncertain relevance rule missing');
   assert.ok(block.match(/fall back to reading all ADRs/), 'Locate AXIS: fallback rule missing');
-  assert.ok(block.match(/generate it on this call/), 'Locate AXIS: missing-index generation rule missing');
-  assert.ok(block.match(/index stale \(count differs or path mismatch\)/), 'Locate AXIS: index refresh rule missing');
+  assert.ok(block.match(/generate them on this call/), 'Locate AXIS: missing-index generation rule missing');
+  assert.ok(block.match(/[Ii]ndex stale \(count differs or path mismatch\)/), 'Locate AXIS: index refresh rule missing');
   assert.ok(!block.match(/and `<axis_root>\/docs\/adr\/`\./), 'Locate AXIS: whole ADR directory read remains');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   const initFull = skillFullText('ax-init');
@@ -1158,7 +1158,7 @@ test('planned ADRs append one index line to context ADR Index via ax-code', () =
   const plan = skillFullText('ax-plan');
   assert.ok(plan.match(/path — title \[keywords\]/) && plan.match(/## ADR Index/) && plan.match(/context\.md/));
   const locate = sharedLocateSection().join('\n');
-  assertTokens(locate, ['`ax-grill`', '`ax-code`', 'append to it'], 'shared Locate: ADR Index append ownership tokens missing');
+  assertTokens(locate, ['`ax-grill`', '`ax-code`', 'append to the existing section'], 'shared Locate: ADR Index append ownership tokens missing');
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
   const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);

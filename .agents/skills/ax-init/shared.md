@@ -6,8 +6,9 @@
 - Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md`; terms via `node "<canonical>" glossary --json "<axis_root>" <term...>` (found:false -> term unknown; curation ax-grill live-glossary flow only, other stages proceed without definition).
 - ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> refresh (line 9) first; read matches in full; uncertain -> read all ADRs.
-- Missing index -> generate it on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]). If index stale (count differs or path mismatch) -> refresh (add missing, drop stale) before selecting. Malformed/missing file -> fall back to reading all ADRs.
-- In memory only here: only `ax-init` creates the section; `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to it (create if absent; keep existing lines).
+- Missing index lines -> generate them on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]) when the section exists.
+- Index stale (count differs or path mismatch) -> refresh (add missing, drop stale) before selecting; any stage may refresh an existing section. Malformed/missing file -> fall back to reading all ADRs.
+- In memory only here: only `ax-init` creates the section; if absent in other stages, fall back to reading all ADRs. `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to the existing section (keep existing lines).
 - `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
