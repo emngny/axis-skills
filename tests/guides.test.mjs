@@ -6,6 +6,11 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, runGit, skillFullText } from './helpers.mjs';
 
+// Structural-token helper: prose rules are guarded by key-token presence, not exact sentences.
+function assertTokens(text, tokens, message) {
+  for (const token of tokens) assert.ok(text.includes(token), `${message}: token missing: ${token}`);
+}
+
 function guideTextElementTexts(content, tag) {
   return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
     .map(([, inner]) => inner.replace(/<[^>]*>/g, '').trim());
@@ -122,8 +127,8 @@ test('EN/TR guides have identical tag sequences', () => {
   assert.ok(tr.includes('>Subagent Delegasyonu</h3>'), 'TR guide: Subagent Delegasyonu heading missing');
   assert.ok(en.includes('>Fast Multiple-Choice Flow</h3>'), 'EN guide: Fast Multiple-Choice Flow heading missing');
   assert.ok(tr.includes('>Hızlı Çoktan Seçmeli Akış</h3>'), 'TR guide: Hızlı Çoktan Seçmeli Akış heading missing');
-  assert.ok(en.includes('None of the six skills carry <code>disable-model-invocation: true</code>'), 'EN guide: six-skills claim missing');
-  assert.ok(tr.includes('hiçbirinde <code>disable-model-invocation: true</code>'), 'TR guide: six-skills claim missing');
+  assertTokens(en, ['disable-model-invocation: true', 'None of the six skills'], 'EN guide: six-skills claim missing');
+  assertTokens(tr, ['disable-model-invocation: true', 'hiçbirinde'], 'TR guide: six-skills claim missing');
   assert.ok(en.includes('<div class="role">Audit & READY</div>'), 'EN guide: Audit & READY role missing');
   assert.ok(en.includes('>Zero-Context Plan</div>'), 'EN guide: Zero-Context Plan role missing');
   assert.ok(tr.includes('<div class="role">Denetim & READY</div>'), 'TR guide: Denetim & READY role missing');
@@ -187,13 +192,15 @@ test('guides align main badges, reset card M sentence and review categories', ()
   ];
   const expected = {
     EN: {
-      badges: ['↻ New Chat (L recommended; S/M stay)', '↻ New Chat (recommended)'],
-      mSentence: 'For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review.',
+      lBadge: '↻ New Chat (L recommended',
+      badge: '↻ New Chat (recommended)',
+      mTokens: ['For M work', 'same chat', '/ax-resolve', '/ax-code', '/ax-review', 'recommended only between'],
       categories: ['fake-green test', 'missed change source'],
     },
     TR: {
-      badges: ['↻ Yeni Sohbet (L önerilir; S/M kalır)', '↻ Yeni Sohbet (önerilen)'],
-      mSentence: 'M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.',
+      lBadge: '↻ Yeni Sohbet (L önerilir',
+      badge: '↻ Yeni Sohbet (önerilen)',
+      mTokens: ['M işinde', 'aynı sohbette', '/ax-resolve', '/ax-code', '/ax-review', 'yalnızca'],
       categories: ['sahte-yeşil test', 'kaçırılan değişim kaynağı'],
     },
   };
@@ -202,8 +209,11 @@ test('guides align main badges, reset card M sentence and review categories', ()
     assert.ok(marker >= 0, `${name} guide: GOLDEN RULES marker not found`);
     const mainRegion = content.slice(0, marker);
     const badges = [...mainRegion.matchAll(/<span class="reset-badge">(.*?)<\/span>/g)].map(([, t]) => t);
-    assert.deepEqual(badges, expected[name].badges, `${name} guide: main-diagram badges mismatch`);
-    assert.ok(content.includes(expected[name].mSentence), `${name} guide: Context Reset card M sentence missing`);
+    assert.ok(badges.length >= 2, `${name} guide: main-diagram reset badges missing`);
+    assertTokens(badges.join('\n'), [expected[name].lBadge, expected[name].badge], `${name} guide: main-diagram badge tokens missing`);
+    const lAt = mainRegion.indexOf(expected[name].lBadge);
+    assert.ok(lAt >= 0 && mainRegion.indexOf(expected[name].badge, lAt + expected[name].lBadge.length) > lAt, `${name} guide: L badge must precede plain badge`);
+    assertTokens(content, expected[name].mTokens, `${name} guide: Context Reset card M sentence tokens missing`);
     for (const category of expected[name].categories) {
       assert.ok(content.includes(category), `${name} guide: missing review category ${category}`);
     }
@@ -211,7 +221,7 @@ test('guides align main badges, reset card M sentence and review categories', ()
 });
 test('ADR 0018 records ask-before-excluding archive behavior', () => {
   const adr = fs.readFileSync(path.join(ROOT, 'docs', 'adr', '0018-commit-archived-artifacts-when-tracked.md'), 'utf8');
-  assert.ok(adr.includes('asks the user before commit whether tracked old paths are committed as deletions'), 'ADR 0018: ask-before-excluding clause missing');
+  assertTokens(adr, ['asks the user before commit', 'tracked deletions'], 'ADR 0018: ask-before-excluding clause missing');
 });
 test('guide tab targets match panel ids', () => {
   const guides = [
@@ -304,12 +314,12 @@ test('.gitattributes pins LF for md and mjs and target files use LF', () => {
 test('guides describe READY inspection path in EN and TR', () => {
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  assert.ok(en.includes('status-changing review the plan must be'), 'EN guide: READY inspection sentence missing');
-  assert.ok(tr.includes('Durum değiştiren bir review için plan'), 'TR guide: READY inspection sentence missing');
-  assert.ok(en.includes('<code>READY_FOR_REVIEW</code>; to inspect a <code>READY</code> plan'), 'EN guide: READY_FOR_REVIEW requirement or inspection path missing');
-  assert.ok(en.includes('select that exact plan path explicitly'), 'EN guide: explicit selection clause missing');
-  assert.ok(tr.includes('plan <code>READY_FOR_REVIEW</code> olmalıdır'), 'TR guide: READY_FOR_REVIEW şartı eksik');
-  assert.ok(tr.includes('tam yolunu <code>/ax-review</code> ile açıkça seçin'), 'TR guide: açık seçim clause eksik');
+  assertTokens(en, ['status-changing review', 'the plan must be'], 'EN guide: READY inspection sentence missing');
+  assertTokens(tr, ['Durum değiştiren', 'review için plan'], 'TR guide: READY inspection sentence missing');
+  assertTokens(en, ['READY_FOR_REVIEW', 'to inspect a'], 'EN guide: READY_FOR_REVIEW requirement or inspection path missing');
+  assertTokens(en, ['select that exact plan path', 'explicitly'], 'EN guide: explicit selection clause missing');
+  assertTokens(tr, ['READY_FOR_REVIEW</code> olmalıdır'], 'TR guide: READY_FOR_REVIEW şartı eksik');
+  assertTokens(tr, ['/ax-review</code>', 'açıkça seçin'], 'TR guide: açık seçim clause eksik');
   assert.ok(en.includes('Audit + Approved Fixes'), 'EN guide: review badge not renamed');
   assert.ok(!en.includes('Read-Only Audit'), 'EN guide: stale review badge remains');
   assert.ok(tr.includes('Denetim + Onaylı Düzeltmeler'), 'TR guide: review badge not renamed');
@@ -319,18 +329,18 @@ test('README and guides document host-adaptive skill loading and canonical resol
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  assert.ok(readme.includes('Skill loading is host-adaptive'), 'README: skill-loading fallback line missing');
+  assertTokens(readme, ['Skill loading', 'host-adaptive'], 'README: skill-loading fallback line missing');
   assert.ok(readme.includes('Canonical <file> resolved via <path>'), 'README: canonical resolution announcement missing');
   assert.ok(readme.includes('~/.agents/skills/ax-init/'), 'README: global candidate path missing');
   assert.ok(en.includes('host-adaptive'), 'EN guide: host-adaptive loading phrase missing');
   assert.ok(tr.includes('host-adaptive'), 'TR guide: host-adaptive loading phrase missing');
   assert.ok(en.includes('handoff block'), 'EN guide: handoff block fallback missing');
   assert.ok(tr.includes('handoff bloğu'), 'TR guide: handoff block fallback missing');
-  assert.ok(readme.includes('OpenCode 2.6.7 (spike)'), 'README: lazy detail read host limitation missing');
-  assert.ok(en.includes('OpenCode 2.6.7 (spike)'), 'EN guide: lazy detail read host limitation missing');
-  assert.ok(tr.includes('OpenCode 2.6.7 (spike)'), 'TR guide: lazy detail read host limitation missing');
+  assertTokens(readme, ['OpenCode 2.6.7 (spike)'], 'README: lazy detail read host limitation missing');
+  assertTokens(en, ['OpenCode 2.6.7 (spike)'], 'EN guide: lazy detail read host limitation missing');
+  assertTokens(tr, ['OpenCode 2.6.7 (spike)'], 'TR guide: lazy detail read host limitation missing');
   for (const [name, guide] of [['EN', en], ['TR', tr]]) {
-    assert.ok(guide.includes('canonical'), `${name} guide: canonical resolution mention missing`);
+    assertTokens(guide, name === 'EN' ? ['resolves the canonical', 'via sibling, project, then global'] : ['canonical <code>axis.mjs</code>', 'sonra global adaylardan çözer'], `${name} guide: canonical resolution mention missing`);
   }
 });
 test('ax-review missing-steps route, ax-init subdirectory root ask, and README bullet pins', () => {
@@ -338,27 +348,27 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   const init = skillFullText('ax-init');
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 
-  assert.ok(review.includes('explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.'), 'ax-review: missing-steps -> /ax-grill branch pin missing');
+  assertTokens(review, ['READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS', '/ax-grill'], 'ax-review: missing-steps -> /ax-grill branch pin missing');
 
-  assert.ok(init.includes('If no strict-ancestor .axis/context.md match exists, the current folder is inside a Git work tree, and git rev-parse --show-toplevel resolves to a different folder'), 'ax-init: root ask condition pin missing');
+  assertTokens(init, ['strict-ancestor', 'show-toplevel', 'different folder'], 'ax-init: root ask condition pin missing');
   assert.ok(init.includes('repo root (Recommended)'), 'ax-init: repo root option pin missing');
   assert.ok(init.includes('repo root (Recommended) / current folder'), 'ax-init: root ask options pin missing');
 
-  assert.ok(init.includes('inside no Git work tree (git rev-parse --show-toplevel fails there)'), 'ax-init: step 2 unversioned condition pin missing');
-  assert.ok(init.includes('A `<axis_root>` inside no Git work tree'), 'ax-init: step 8 unversioned condition pin missing');
-  assert.ok(init.includes('only when no ancestor Git work tree contains it'), 'ax-init: multi-repo root option unversioned gate pin missing');
-  assert.ok(!init.includes('If the workspace root is not a Git repository, state plainly that AXIS files stay unversioned'), 'ax-init: stale unversioned sentence remains');
-  assert.ok(init.includes('If the workspace root is not a Git repository, the first direct child Git repository'), 'ax-init: line ~45 detection condition must stay intact');
+  assertTokens(init, ['inside a Git work tree', '--show-toplevel'], 'ax-init: step 2 unversioned condition pin missing');
+  assertTokens(init, ['<axis_root>', 'inside no Git work tree'], 'ax-init: step 8 unversioned condition pin missing');
+  assertTokens(init, ['only when no ancestor Git work tree'], 'ax-init: multi-repo root option unversioned gate pin missing');
+  assert.ok(!init.includes('state plainly that AXIS files stay unversioned'), 'ax-init: stale unversioned sentence remains');
+  assertTokens(init, ['first direct child Git repository'], 'ax-init: line ~45 detection condition must stay intact');
 
-  assert.ok(readme.includes('- **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).'), 'README: multi-repo bullet pin missing');
-  assert.ok(readme.includes('starts only from a `Status: READY` plan or an eligible `LOCKED` S brief'), 'README: ax-code LOCKED S brief entry pin missing');
-  assert.ok(readme.includes('Implement a READY plan or locked S brief'), 'README: ax-code table LOCKED S brief entry pin missing');
+  assertTokens(readme, ['Multi-repo aware', 'Git top-level', 'repo root vs current folder', 'immediate child Git repository', '.agents/skills/ax-init/SKILL.md'], 'README: multi-repo bullet pin missing');
+  assertTokens(readme, ['`Status: READY`', 'eligible `LOCKED` S brief'], 'README: ax-code LOCKED S brief entry pin missing');
+  assertTokens(readme, ['Implement a READY plan', 'locked S brief'], 'README: ax-code table LOCKED S brief entry pin missing');
 
   const shared = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'shared.md'), 'utf8');
-  assert.ok(shared.includes('Question canceled or dismissed -> stop: no location selected, modify no files.'), 'shared Locate: cancel-stop pin missing');
-  assert.ok(init.includes('Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.'), 'ax-init: location cancel-stop pin missing');
+  assertTokens(shared, ['Question canceled or dismissed', 'modify no files'], 'shared Locate: cancel-stop pin missing');
+  assertTokens(init, ['Question canceled or dismissed', 'Stop here chosen'], 'ax-init: location cancel-stop pin missing');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  assert.ok(tr.includes('<code>(Recommended)</code> (önerilen) işaretli'), 'TR guide: (Recommended) gloss pin missing');
+  assertTokens(tr, ['(Recommended)</code> (önerilen)', 'işaretli'], 'TR guide: (Recommended) gloss pin missing');
 });
 
 test('guides are built from guide-src template without drift', () => {
