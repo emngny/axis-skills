@@ -6,7 +6,7 @@
 <!-- AXIS:END -->
 
 ## Repository Facts
-- Static skill repo: Markdown skills in `.agents/skills/*/SKILL.md` plus EN/TR HTML guides. No package manifest or lint. CI (`.github/workflows/test.yml`) runs the Node.js built-in test runner on push/PR.
+- Static skill repo: Markdown skills in `.agents/skills/*/SKILL.md` plus EN/TR HTML guides. No package manifest or external linter; repo-local `tests/lint-lines.mjs` runs in CI. CI (`.github/workflows/test.yml`) runs the Node.js built-in test runner on push/PR.
 - Test: `node --test tests/*.test.mjs`
 - Single test: `node --test --test-name-pattern="<name>" tests/*.test.mjs`
 - `.gitignore` is an allowlist (`/*` plus negations): unlisted files stay untracked. `AGENTS.md` is tracked via `!/AGENTS.md` negation; `.axis/` is currently ignored; `docs/adr/*.md` is tracked via explicit negations. Add explicit `!` entries before expecting Git to track other new files.

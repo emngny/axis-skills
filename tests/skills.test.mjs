@@ -1371,12 +1371,12 @@ test('skills honor persistent preferences from context.md', () => {
   assert.ok(init.match(/## Preferences/), 'ax-init: template Preferences heading missing');
   assert.ok(!texts['ax-grill'].match(/grill-triage=S/) && texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: stale triage-skip or auto-continue wording missing');
   assert.ok(texts['ax-init'].match(/\(on = same-chat-Recommended handoffs only\)/), 'ax-init: auto-continue scope missing');
-  assert.ok(texts['ax-resolve'].match(/`auto-continue=on` \+ plan `Size:\*\* M`/), 'ax-resolve: M-scoped auto-continue missing');
+  assert.ok(texts['ax-resolve'].match(/`auto-continue=on` \+ plan `\*\*Size:\*\* M`/), 'ax-resolve: M-scoped auto-continue missing');
   assert.ok(texts['ax-resolve'].match(/auto\-continue.*ignored.*fresh\-chat/), 'ax-resolve: fresh-chat notice must still ask');
   assert.ok(texts['ax-code'].match(/`auto-continue=on` \+ S brief ->/), 'ax-code: S-scoped auto-continue missing');
   assert.ok(texts['ax-code'].match(/\+ plan \(any Size, or missing\/unrecognized\)/), 'ax-code: any-plan fresh-chat scope missing');
   assert.ok(texts['ax-code'].match(/auto\-continue.*ignored.*fresh\-chat/), 'ax-code: fresh-chat notice missing');
-  const resolveAuto = texts['ax-resolve'].indexOf('`auto-continue=on` + plan `Size:** M`');
+  const resolveAuto = texts['ax-resolve'].indexOf('`auto-continue=on` + plan `**Size:** M`');
   const resolveL = texts['ax-resolve'].indexOf('Otherwise (Size L');
   assert.ok(resolveL > -1 && texts['ax-resolve'].split('Otherwise (Size L').length === 2, 'ax-resolve: Size L branch missing or not unique');
   assert.ok(resolveL > resolveAuto, 'ax-resolve: Size L branch must follow M-scoped auto-continue bullet');
@@ -1384,7 +1384,7 @@ test('skills honor persistent preferences from context.md', () => {
   const codePlanQ = texts['ax-code'].indexOf('For a plan: native question tool');
   assert.ok(codePlanQ > -1 && texts['ax-code'].split('For a plan: native question tool').length === 2, 'ax-code: plan question missing or not unique');
   assert.ok(codePlanQ > codeNotice, 'ax-code: plan question must follow fresh-chat notice bullet');
-  assert.ok(texts['ax-code'].indexOf('- For a plan: read `Size:**`') > -1 && texts['ax-code'].indexOf('- For a plan: read `Size:**`') < codeNotice, 'ax-code: plan Size reading must be first step-5 bullet');
+  assert.ok(texts['ax-code'].indexOf('- For a plan: read `**Size:**`') > -1 && texts['ax-code'].indexOf('- For a plan: read `**Size:**`') < codeNotice, 'ax-code: plan Size reading must be first step-5 bullet');
   for (const key of ['review-scope', 'commit', 'push-default-branch']) {
     assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
   }

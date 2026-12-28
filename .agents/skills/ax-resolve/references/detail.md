@@ -57,7 +57,7 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Then run `node "<axis_root>/.axis/axis.mjs" set-status "<selected plan path>" READY`.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
-   - `auto-continue=on` + plan `Size:** M` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).
+   - `auto-continue=on` + plan `**Size:** M` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (4->5); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
    - If the plan `**Size:** M`, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Continue with ax-code in this chat (Recommended)`, `Start fresh chat & run ax-code`, `Audit again`, `Stop here`).
    - Otherwise (Size L, or missing/unrecognized): `auto-continue=on` -> print `auto-continue ignored for fresh-chat handoff` only when stored on, then ask below.
