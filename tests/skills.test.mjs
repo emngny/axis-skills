@@ -129,7 +129,7 @@ test('each skill has valid frontmatter', () => {
     'ax-init': ['Set up AXIS', 'already set up', 'separate-root', 'axis.mjs update'],
     'ax-grill': ['no .axis context', 'LOCKED brief', 'LOCKED resume'],
     'ax-plan': ['no eligible brief', 'plan is DRAFT', 'PLANNED sub-plans'],
-    'ax-resolve': ['no DRAFT', 'READY_FOR_REVIEW', 'IN_PROGRESS or DONE'],
+    'ax-resolve': ['no DRAFT', 'READY_FOR_REVIEW', 'IN_PROGRESS or DONE', 'repair-only'],
     'ax-code': ['plan is DRAFT', 'LOCKED S briefs', 'READY_FOR_REVIEW or DONE'],
     'ax-review': ['plan is DRAFT', 'READY_FOR_REVIEW', 'inspection-only'],
   };
