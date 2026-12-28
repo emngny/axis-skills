@@ -3167,6 +3167,8 @@ test('axis.mjs glossary --json matches terms and avoid synonyms case-insensitive
     '- **Brief:** Clarified requirements. *Avoid: spec, requirements doc*',
     '- Malformed line without pattern',
     '- **Parity:** Equality between guides. *Avoid: birebir çeviri, metin eşitliği*',
+    '- **Tenant:** Multi-tenant isolation. *Avoid: tenants, client*',
+    '- **Work Dir:** Directory. *Avoid: folder*',
   ].join('\n');
   withAxisDir({ '.axis/GLOSSARY.md': glossary }, (dir, axis) => {
     const run = (...terms) => {
@@ -3192,6 +3194,23 @@ test('axis.mjs glossary --json matches terms and avoid synonyms case-insensitive
     });
     assert.deepEqual(run('malformed'), { matches: [], found: false });
     assert.deepEqual(run('nonexistent'), { matches: [], found: false });
+    assert.deepEqual(run('tenantlar'), {
+      matches: [{ term: 'Tenant', definition: 'Multi-tenant isolation.', avoid: ['tenants', 'client'] }],
+      found: true,
+    });
+    assert.deepEqual(run('work'), {
+      matches: [{ term: 'Work Dir', definition: 'Directory.', avoid: ['folder'] }],
+      found: true,
+    });
+    assert.deepEqual(run('ten'), {
+      matches: [{ term: 'Tenant', definition: 'Multi-tenant isolation.', avoid: ['tenants', 'client'] }],
+      found: true,
+    });
+    assert.deepEqual(run('workdir'), {
+      matches: [{ term: 'Work Dir', definition: 'Directory.', avoid: ['folder'] }],
+      found: true,
+    });
+    assert.deepEqual(run('te'), { matches: [], found: false });
   });
 });
 

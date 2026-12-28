@@ -711,10 +711,11 @@ function glossarySearch(axisRoot, terms) {
   try { glossaryIsFile = fs.existsSync(glossaryPath) && fs.statSync(glossaryPath).isFile(); } catch { glossaryIsFile = false; }
   if (!glossaryIsFile) fail(`axis: glossary not found: ${glossaryPath}`, 1);
   const records = parseGlossary(fs.readFileSync(glossaryPath, 'utf8'));
-  const wanted = new Set(terms.flatMap((term) => caseVariants(term)));
+  const fuzzyVariants = (value) => caseVariants(value).map((variant) => variant.replace(/[\s_-]+/g, ''));
+  const wanted = terms.flatMap((term) => fuzzyVariants(term));
   const matches = records.filter((record) => {
-    const names = [record.term, ...record.avoid].flatMap((name) => caseVariants(name));
-    return names.some((name) => wanted.has(name));
+    const names = [record.term, ...record.avoid].flatMap((name) => fuzzyVariants(name));
+    return names.some((name) => wanted.some((query) => query === name || (Math.min(query.length, name.length) >= 3 && (query.startsWith(name) || name.startsWith(query)))));
   });
   return { matches, found: matches.length > 0 };
 }
