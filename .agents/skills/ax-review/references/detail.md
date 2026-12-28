@@ -6,7 +6,7 @@ Review current changes against the selected plan and project constraints.
 
 ## Hard Gates
 - NEVER comment on formatting, whitespace, lintable style.
-- NEVER modify code during review unless user explicitly chooses handoff fixes.
+- NEVER modify code during review unless user explicitly chooses handoff fixes or approves a `context.md` drift update.
 
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
@@ -62,7 +62,7 @@ Review current changes against the selected plan and project constraints.
    - Never set `DONE` on incomplete review.
 6. **Handoff:**
    - Inspection mode: skip this handoff entirely — report findings, stop; no fix options or status command.
-   - Stale context facts flagged -> ask wrt diff lines: `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit (only exception).
+   - Stale context facts flagged -> ask wrt diff lines: `Update context.md (Recommended)`, `Leave unchanged`; approved -> edit (one of the two Hard Gates exceptions).
    - Ask *"Review complete. Next step?"* with `Fix CRITICAL & HIGH issues`, `Fix all findings`, `Finish review` (or `Finish review (waive MEDIUM)` when no `CRITICAL`/`HIGH` and `MEDIUM`; `Finish review (waive HIGH)` when no `CRITICAL` and any `HIGH`).
      - Plan also offers `Return plan to DRAFT and run ax-resolve` here.
    - Recommended: CRITICAL/HIGH -> first; MEDIUM -> second; else `Finish review`.
