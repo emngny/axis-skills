@@ -468,7 +468,7 @@
         <p class="skill-summary"><code>01-YYYY-MM-DD-&lt;topic&gt;-brief.md</code> dosyasını sıfır bağlamlı bir geliştiricinin tek başına uygulayabileceği kesin, sıralı teknik plana dönüştürür.</p>
         <ul class="meta-list">
           <li><strong>Üretir:</strong> <code>.axis/work/02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: DRAFT</code>).</li>
-          <li><strong>Zorunlu:</strong> Kesin dosya/sembol adları, hata davranışları, mevcut helper'lar ve <strong>unit test adımı</strong>.</li>
+          <li><strong>Zorunlu:</strong> Kesin dosya/sembol adları, hata davranışları, mevcut helper'lar ve <strong>unit test adımı (brief'in ## Test Waiver bölümü feragat etmedikçe)</strong>.</li>
         </ul>
       </div>
 
@@ -489,7 +489,7 @@
           <span class="skill-cmd">/ax-code</span>
           <span class="badge code">Uygulama & Test</span>
         </div>
-        <p class="skill-summary"><code>Status: READY</code> planıyla veya açıkça seçilen LOCKED S brief ile başlar (tek uygun aday READY plan gibi otomatik seçilir), açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
+        <p class="skill-summary"><code>Status: READY</code> planıyla veya açıkça seçilen LOCKED S brief ile başlar (tek uygun aday READY plan gibi otomatik seçilir), açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar (brief'in ## Test Waiver bölümü feragat etmedikçe) ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
         <ul class="meta-list">
           <li><strong>Kısıt:</strong> Plan dışı refactor veya mimari değişiklik yasak; çelişki çıkarsa durup sorar.</li>
           <li><strong>Sonrası:</strong> S brief'ler için bu sohbette <code>/ax-review</code> ile devam etmeyi önerir; planlar için /ax-review adımına yeni sohbet önerilir; veya aynı sohbette devam edilebilir (host-adaptive yükleme, handoff bloğu yedeği).</li>

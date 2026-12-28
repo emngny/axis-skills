@@ -422,6 +422,29 @@ test('guides use start folder wording in EN and TR', () => {
   assertTokens(tr, ['başlangıç klasörü', 'Klasör Yapısı (Global + Başlangıç Klasörü)'], 'TR guide: start folder wording missing');
   assert.ok(!/Global \+ Workspace|Multi-Repo Workspace|Çalışma Alanı|üst workspace/i.test(enSrc + trSrc + en + tr), 'guides: legacy sense-B workspace wording remains');
 });
+
+test('guides unit-test wording carries Test Waiver clause in EN and TR', () => {
+  const enStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8'));
+  const trStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8'));
+  const enLines = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8').split(/\r?\n/);
+  const trLines = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8').split(/\r?\n/);
+  const enClause = "(unless the brief's ## Test Waiver section waives it)";
+  const trClause = "(brief'in ## Test Waiver bölümü feragat etmedikçe)";
+
+  assertTokens(enStrings.t65_l471, ['unit test step', enClause], 'EN t65_l471: Test Waiver clause missing');
+  assertTokens(enLines[470], ['unit test step', enClause], 'EN guide line 471: Test Waiver clause missing');
+  assertTokens(enStrings.t71_l492, ['writes the unit tests', enClause], 'EN t71_l492: Test Waiver clause missing');
+  assertTokens(enLines[491], ['writes the unit tests', enClause], 'EN guide line 492: Test Waiver clause missing');
+  assertTokens(trStrings.t65_l471, ['unit test adımı', trClause], 'TR t65_l471: Test Waiver clause missing');
+  assertTokens(trLines[470], ['unit test adımı', trClause], 'TR guide line 471: Test Waiver clause missing');
+  assertTokens(trStrings.t71_l492, ['unit testleri yazar', trClause], 'TR t71_l492: Test Waiver clause missing');
+  assertTokens(trLines[491], ['unit testleri yazar', trClause], 'TR guide line 492: Test Waiver clause missing');
+
+  assert.ok(!enStrings.t49_l423.includes('## Test Waiver'), 'EN t49_l423: Test Waiver clause out of scope');
+  assert.ok(!trStrings.t49_l423.includes('## Test Waiver'), 'TR t49_l423: Test Waiver clause out of scope');
+  assert.ok(enStrings.t49_l423.endsWith('and unit test step without reading any other document'), 'EN t49_l423: wording drift');
+  assert.ok(trStrings.t49_l423.endsWith('ve unit test adımlarını görür'), 'TR t49_l423: wording drift');
+});
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {
     template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
