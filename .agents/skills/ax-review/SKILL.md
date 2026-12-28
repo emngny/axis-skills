@@ -38,7 +38,7 @@ description: Review changes against plan and brief. Use when asked to review, au
 
 ## Hard Gates
 - Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-review/references/detail.md.
-- ALWAYS DELEGATE step 3 inspection (when a subagent tool exists) to subagent; NEVER inspect inline or waive step 3.
+- ALWAYS DELEGATE step 3 inspection (when a subagent tool exists) to subagent; NEVER inspect inline or waive step 3. S-brief: READY_FOR_REVIEW_S_BRIEF MAY be inspected inline by main agent (subagent optional), devil's-advocate record mandatory (below). Plans: ALWAYS DELEGATE, never inline or waive.
 - Exception: fix-loop re-reviews (Step 6, plan and S brief) run inline by the main agent.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
 - Subagent gets brief path; ## Test Waiver reason present -> missing-tests unreported

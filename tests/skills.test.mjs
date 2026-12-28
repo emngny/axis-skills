@@ -373,6 +373,10 @@ test('lifecycle recovery rules are documented', () => {
   assertTokens(resolve, ['sole exception: step 5', 'brief-link repair'], 'ax-resolve: patch-only exception missing');
   assertTokens(resolve, ['never inline when', 'subagent tool exists'], 'ax-resolve: never-inline-when-tool-exists rule missing');
   assertTokens(review, ['subagent (when a subagent tool exists)'], 'ax-review: follow-up subagent delegation rule missing');
+  assertTokens(review, [
+    'READY_FOR_REVIEW_S_BRIEF MAY be inspected inline by main agent (subagent optional), devil\'s-advocate record mandatory (below)',
+    'Plans: ALWAYS DELEGATE, never inline or waive.',
+  ], 'ax-review: S-brief inline exception or unconditional plan delegation pin missing');
   assert.ok(review.match(/absent -> REVIEW INCOMPLETE/), 'ax-review: bare INCOMPLETE shorthand remains');
   assert.ok(review.match(/complete --dry-run "<selected plan or S-brief path>"/));
   assertTokens(review, ['`Do nothing`', 'End without commit/push'], 'ax-review: Do nothing row missing');
