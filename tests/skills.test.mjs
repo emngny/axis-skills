@@ -1443,6 +1443,18 @@ test('single-candidate auto-select announces only candidate in plan resolve code
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(content.match(/Auto-selected only candidate: <exact path>/), `${name}: single-candidate announcement missing`);
   }
+  const planAsk = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
+  assert.ok(planAsk.includes('names-only'), 'ax-plan: names-only ask form missing');
+  assert.ok(!planAsk.includes('None—provide an exact path'), 'ax-plan: ask must stay names-only (no None option)');
+  for (const name of ['ax-resolve', 'ax-code', 'ax-review']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(content.includes('None—provide an exact path (Recommended)'), `${name}: None ask option missing`);
+  }
+  const adr0039Path = path.join(ROOT, 'docs', 'adr', '0039-ax-plan-ask-names-only-selection.md');
+  assert.ok(fs.existsSync(adr0039Path), 'ADR 0039: ax-plan ask names-only ADR missing');
+  const adr0039 = fs.readFileSync(adr0039Path, 'utf8');
+  assert.ok(adr0039.includes('names-only'), 'ADR 0039: names-only decision missing');
+  assert.ok(adr0039.includes('0034'), 'ADR 0039: ADR-0034 reference missing');
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
   assert.ok(code.match(/LOCKED_S_BRIEF.*auto\-selects.*READY_PLAN/), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
   assert.ok(!code.match(/even a single `LOCKED_S_BRIEF`/), 'ax-code: stale explicit LOCKED_S_BRIEF must-ask rule remains');
