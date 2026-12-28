@@ -39,7 +39,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - `- **axis-sync:** ask|update|keep`
      - `- **review-scope:** ask|full|working-tree`
      - `- **commit:** ask|commit|commit-push|never`
-     - `- **push-default-branch:** ask|allowed|blocked`
+     - `- **push-default-branch:** ask|blocked`
      - `- **auto-continue:** ask|on|off (on = same-chat-Recommended handoffs only)`
      - `- **grill-triage:** ask|S|M|L`
      - Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.

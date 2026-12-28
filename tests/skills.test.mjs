@@ -1293,7 +1293,8 @@ test('ax-review guards Commit & Push on default branch', () => {
   assert.ok(review.match(/Default\-branch.*precedes.*push\-default\-branch/), 'ax-review: guard precedence missing');
   assert.ok(review.match(/`main`, `master`, or matches `origin\/HEAD`/), 'ax-review: default-branch check missing');
   assert.ok(review.match(/blocked.*push=skipped:/), 'ax-review: blocked skip missing');
-  assertTokens(review, ['stored `allowed` -> ask', 'never pushes unasked'], 'ax-review: allowed must ask missing');
+  assertTokens(review, ['legacy `allowed`', 'ask row below', 'never pushes unasked'], 'ax-review: allowed must ask missing');
+  assert.ok(!review.includes('Push anyway and remember'), 'ax-review: placebo push-remember option remains');
   assert.ok(review.match(/Keep local commit only \(Recommended\)/), 'ax-review: keep local commit option missing');
   assert.ok(review.match(/Push to <branch> anyway/), 'ax-review: push override option missing');
   assert.ok(review.match(/push=skipped: default branch/), 'ax-review: skip report missing');
@@ -1359,13 +1360,14 @@ test('skills honor persistent preferences from context.md', () => {
     '- **axis-sync:** ask|update|keep',
     '- **review-scope:** ask|full|working-tree',
     '- **commit:** ask|commit|commit-push|never',
-    '- **push-default-branch:** ask|allowed|blocked',
+    '- **push-default-branch:** ask|blocked',
     '- **auto-continue:** ask|on|off',
     '- **grill-triage:** ask|S|M|L',
   ]) {
     assert.ok(init.includes(key), `ax-init: preference key "${key}" missing`);
   }
   assert.ok(init.match(/## Preferences/), 'ax-init: template Preferences heading missing');
+  assert.ok(!init.includes('ask|allowed|blocked'), 'ax-init: placebo allowed vocabulary remains');
   assert.ok(!texts['ax-grill'].match(/grill-triage=S/) && texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: stale triage-skip or auto-continue wording missing');
   assert.ok(texts['ax-init'].match(/\(on = same-chat-Recommended handoffs only\)/), 'ax-init: auto-continue scope missing');
   assert.ok(texts['ax-resolve'].match(/`auto-continue=on` \+ plan `\*\*Size:\*\* M`/), 'ax-resolve: M-scoped auto-continue missing');
