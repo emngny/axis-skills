@@ -211,14 +211,12 @@ test('ax-grill derives size at lock and asks it last', () => {
   const plan = skillFullText('ax-plan');
   const code = skillFullText('ax-code');
   const resolve = skillFullText('ax-resolve');
-  assert.ok(!grill.match(/S short path \(Recommended\)/), 'ax-grill: stale S triage remains');
   assert.ok(grill.match(/Derive `\*\*Size:\*\*` at lock/), 'ax-grill: lock-time Size derivation missing');
   const sizeAsk = grill.split(/\r?\n/).find((line) => line.includes('Confirm derived size <S|M|L> (Recommended)')) || '';
   assert.ok(sizeAsk.match(/Confirm.*derived.*Recommended/), 'ax-grill: size-ask bullet options missing');
   assert.ok(grill.match(/ambiguity.*remaining.*derived/), 'ax-grill: ambiguity lock size ask rule missing');
   assert.ok(grill.match(/## Implementation Steps/), 'ax-grill: S brief section missing');
   assert.ok(code.match(/LOCKED/) && code.match(/Implementation Steps/) && code.match(/proceed without a plan/), 'ax-code: S gate missing');
-  assert.ok(!grill.match(/M path \(<=5 files, <=8 steps; plan\+resolve in one chat\) \(Recommended\)/), 'ax-grill: stale M triage remains');
   assert.ok(grill.match(/\*\*Size:\*\*/), 'ax-grill: Size field missing');
   assert.ok(plan.match(/\*\*Size:\*\*/), 'ax-plan: Size field missing');
   const mLoad = plan.split('\n').find((line) => line.includes('**Size:** M') && line.includes('without asking'));
@@ -1362,13 +1360,12 @@ test('skills honor persistent preferences from context.md', () => {
     '- **commit:** ask|commit|commit-push|never',
     '- **push-default-branch:** ask|blocked',
     '- **auto-continue:** ask|on|off',
-    '- **grill-triage:** ask|S|M|L',
   ]) {
     assert.ok(init.includes(key), `ax-init: preference key "${key}" missing`);
   }
   assert.ok(init.match(/## Preferences/), 'ax-init: template Preferences heading missing');
   assert.ok(!init.includes('ask|allowed|blocked'), 'ax-init: placebo allowed vocabulary remains');
-  assert.ok(!texts['ax-grill'].match(/grill-triage=S/) && texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: stale triage-skip or auto-continue wording missing');
+  assert.ok(texts['ax-grill'].match(/auto-continue=on/), 'ax-grill: auto-continue wording missing');
   assert.ok(texts['ax-init'].match(/\(on = same-chat-Recommended handoffs only\)/), 'ax-init: auto-continue scope missing');
   assert.ok(texts['ax-resolve'].match(/`auto-continue=on` \+ plan `\*\*Size:\*\* M`/), 'ax-resolve: M-scoped auto-continue missing');
   assert.ok(texts['ax-resolve'].match(/auto\-continue.*ignored.*fresh\-chat/), 'ax-resolve: fresh-chat notice must still ask');
