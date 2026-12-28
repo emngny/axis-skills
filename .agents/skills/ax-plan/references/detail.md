@@ -58,7 +58,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Repository scope unclear -> ask user before drafting.
    - Record an established comparison branch as fully qualified `refs/heads/<name>` or `refs/remotes/<remote>/<name>` ref, or full commit object ID; write `Unknown—ask at review` when base unknown.
    - Do not invent a base or ask for an unknown base during planning.
-   - Selected brief lists `ADR Needed` marked `Note in brief only` -> include creating `<axis_root>/docs/adr/NNNN-<title>.md` in `File Map` and an `Atomic Steps` entry appending one index line (`path — title [keywords]`) to `## ADR Index` in `<axis_root>/.axis/context.md`.
+   - Selected brief lists `ADR Needed` `Note in brief only` -> `File Map`: create `<axis_root>/docs/adr/NNNN-<title>.md`; `Atomic Steps`: append `path — title [keywords]` to `## ADR Index` in `<axis_root>/.axis/context.md` (create the section at end of file if absent).
    - Resolve `<NNNN>` at plan time as highest existing `<axis_root>/docs/adr/NNNN-*.md` number + 1 (`0001` if none).
    - `ADR Needed` marked `Recorded: <path>` -> reference that file only; do not create it.
    - Plan introduces a domain term missing from `GLOSSARY.md` or new ADR-level decision absent from brief -> ask user via native question tool before drafting that step.

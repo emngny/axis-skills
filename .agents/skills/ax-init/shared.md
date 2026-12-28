@@ -8,7 +8,7 @@
 - ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> refresh (line 9) first; read matches in full; uncertain -> read all ADRs.
 - Missing index lines -> generate them on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]) when the section exists.
 - Index stale (count differs or path mismatch) -> refresh (add missing, drop stale) before selecting; any stage may refresh an existing section. Malformed/missing file -> fall back to reading all ADRs.
-- In memory only here: only `ax-init` creates the section; if absent in other stages, fall back to reading all ADRs. `ax-grill` (when recording an ADR) and `ax-code` (when creating a planned ADR) append to the existing section (keep existing lines).
+- In memory only here: ax-init creates the section at init; ax-grill (when recording an ADR) and ax-code (when creating a planned ADR) may create the section at end of file if absent and append to it (keep existing lines); if absent in other stages, fall back to reading all ADRs.
 - `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.

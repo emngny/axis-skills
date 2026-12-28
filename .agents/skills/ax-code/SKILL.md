@@ -15,7 +15,7 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 - In-chat reuse; cancel -> stop, modify no files
 - Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
 - ADR/glossary via CLI (adr/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all).
-- In memory only here; only ax-init creates; grill/code append; no rewrite
+- In memory only here; ax-init creates at init; grill/code may create if absent + append; no rewrite
 - Brief/Plan links are filenames only in `<work_dir>` root
 - `Work Dir:` preserve
 

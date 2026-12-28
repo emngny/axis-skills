@@ -493,10 +493,12 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
     /marked `\(Recommended\)`/,
     /Zero matches/,
     /ax\-init.*Skill.*loading/,
-    /append to the existing section/,
+    /may create the section at end of file if absent/,
+    /\(keep existing lines\)/,
     /refresh.*missing.*stale/,
     /\(1 line\/ADR: path — title \[keywords\]\)/,
   ]) assert.match(shared, token, `shared Locate: missing ${token}`);
+  assert.ok(!sharedText().includes('only `ax-init` creates the section'), 'shared: ax-init-only creation claim remains');
   assert.ok(!shared.match(/Legacy absolute/), 'shared Locate: legacy recovery remains');
   assert.ok(!shared.match(/basename/), 'shared Locate: basename wording remains');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
@@ -1153,7 +1155,7 @@ test('planned ADRs append one index line to context ADR Index via ax-code', () =
   const plan = skillFullText('ax-plan');
   assert.ok(plan.match(/path — title \[keywords\]/) && plan.match(/## ADR Index/) && plan.match(/context\.md/));
   const locate = sharedLocateSection().join('\n');
-  assertTokens(locate, ['`ax-grill`', '`ax-code`', 'append to the existing section'], 'shared Locate: ADR Index append ownership tokens missing');
+  assertTokens(locate, ['ax-grill', 'ax-code', 'may create the section at end of file if absent'], 'shared Locate: ADR Index append ownership tokens missing');
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
   const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);
