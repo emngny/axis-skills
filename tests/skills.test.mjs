@@ -970,6 +970,12 @@ test('shared Adversarial audit core moves to shared.md with per-skill pointers',
     assert.ok(!content.match(/At least 2 counted challenges/), `${name}: full adversarial core must move to shared.md`);
   }
 });
+test('README adversarial-audit sentence does not mandate specific challenge categories', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const sentence = readme.split(/\r?\n/).find((line) => line.includes('file:line-referenced challenges')) || '';
+  assert.ok(sentence.includes('at least 2 file:line-referenced challenges from different categories'), 'README: adversarial-audit category rule missing');
+  assert.ok(!/skipped step|half-specified contract/i.test(sentence), 'README: adversarial-audit sentence must not mandate skipped step or half-specified contract');
+});
 test('shared Subagent sessions canonical rule with per-skill pointers', () => {
   const shared = sharedSection('Subagent sessions').join('\n');
   for (const token of [
