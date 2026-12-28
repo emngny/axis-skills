@@ -33,7 +33,7 @@
 
 ## Verification
 - Baseline: PASS 12/12
-- **Commands:** `node --test tests/validate-skills.test.mjs` (illustrative placeholder)
+- **Commands:** `node --test tests/*.test.mjs`
 - **Done When:**
   - [ ] GET retries transient failures up to 3 times.
   - [ ] Exhausted retries surface the last error unchanged.

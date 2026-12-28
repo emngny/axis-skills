@@ -41,6 +41,8 @@ test('docs examples exist and are labeled', () => {
   assert.ok(plan.includes('- Baseline: PASS 12/12'), 'example-plan.md: Baseline example value missing');
   assert.ok(!plan.includes('<PASS'), 'example-plan.md: raw Baseline placeholder remains');
   assert.ok(!plan.includes('passed/total'), 'example-plan.md: raw Baseline placeholder remains');
+  assert.ok(plan.includes('node --test tests/*.test.mjs'), 'example-plan.md: real test command missing');
+  assert.ok(!plan.includes('validate-skills'), 'example-plan.md: nonexistent test command remains');
 });
 test('Turkish and English guides exist', () => {
   for (const guide of ['axis-howto.tr.html', 'axis-howto.en.html']) {
