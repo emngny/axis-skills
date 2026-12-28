@@ -83,7 +83,6 @@ export function withAxisDir(files, run, opts = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
   try {
     const scriptPath = path.join(root, 'axis.mjs');
-    fs.writeFileSync(scriptPath, fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8'), 'utf8');
     for (const [name, content] of Object.entries(files)) {
       const target = path.join(root, name);
       fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -111,4 +110,8 @@ export function archiveBrief(planNames) {
 }
 export function archivePlan(briefName) {
   return `# Plan\n\n**Status:** DONE\n**Brief:** ${briefName}\n`;
+}
+// Structural-token helper: prose rules are guarded by key-token presence, not exact sentences.
+export function assertTokens(text, tokens, message) {
+  for (const token of tokens) assert.ok(text.includes(token), `${message}: token missing: ${token}`);
 }

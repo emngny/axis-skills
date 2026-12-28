@@ -5,12 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { findOversizedLines, scanSkills } from './lint-lines.mjs';
-
-// Structural-token helper: prose rules are guarded by key-token presence, not exact sentences.
-function assertTokens(text, tokens, message) {
-  for (const token of tokens) assert.ok(text.includes(token), `${message}: token missing: ${token}`);
-}
-import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, locateSection, runAxis, sharedLocateSection, sharedSection, sharedText, skillDirectories, skillFullText, withAxisDir } from './helpers.mjs';
+import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, assertTokens, locateSection, runAxis, sharedLocateSection, sharedSection, sharedText, skillDirectories, skillFullText, withAxisDir } from './helpers.mjs';
 
 function hasFrontmatterFlag(lines) {
   const closingIndex = lines.findIndex((line, index) => index > 0 && line === '---');

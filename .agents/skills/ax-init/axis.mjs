@@ -73,8 +73,8 @@ function ensureInsideWorkDir(workDir, target, label, soft = false) {
     if (soft) return detail;
     fail(`axis: ${detail}`, 2);
   }
-  const baseKey = process.platform === 'win32' ? realBase.toLowerCase() : realBase;
-  const targetKey = process.platform === 'win32' ? realTarget.toLowerCase() : realTarget;
+  const baseKey = dedupeKey(realBase);
+  const targetKey = dedupeKey(realTarget);
   const rel = path.relative(baseKey, targetKey);
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
     const detail = `link escapes work dir: ${label}`;
@@ -539,8 +539,8 @@ function isInsideDir(baseDir, targetPath) {
   let targetReal = path.resolve(targetPath);
   try { baseReal = fs.realpathSync(baseReal); } catch { baseReal = path.resolve(baseDir); }
   try { if (fs.existsSync(targetReal)) targetReal = fs.realpathSync(targetReal); } catch { targetReal = path.resolve(targetPath); }
-  const baseKey = process.platform === 'win32' ? baseReal.toLowerCase() : baseReal;
-  const targetKey = process.platform === 'win32' ? targetReal.toLowerCase() : targetReal;
+  const baseKey = dedupeKey(baseReal);
+  const targetKey = dedupeKey(targetReal);
   const rel = path.relative(baseKey, targetKey);
   return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
 }
@@ -919,6 +919,16 @@ function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) 
     else { hunks.push([hs, he]); hs = ns; he = Math.min(ops.length - 1, changed[c] + ctx); }
   }
   hunks.push([hs, he]);
+  const lastOldOp = ops.findLastIndex((o) => o[0] !== '+');
+  const lastNewOp = ops.findLastIndex((o) => o[0] !== '-');
+  const ensureFinalLineHunk = (idx) => {
+    if (idx < 0) return;
+    const last = hunks[hunks.length - 1];
+    if (last && idx <= last[1] + ctx) last[1] = Math.max(last[1], idx);
+    else hunks.push([Math.max(0, idx - ctx), idx]);
+  };
+  if (!aHasNl) ensureFinalLineHunk(lastOldOp);
+  if (!bHasNl) ensureFinalLineHunk(lastNewOp);
   const out = [`--- ${localLabel}`, `+++ ${canonicalLabel}`];
   for (const [start, end] of hunks) {
     const slice = ops.slice(start, end + 1);
@@ -927,7 +937,12 @@ function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) 
     const oldStart = oldLines === 0 ? (slice[0][2] - 1) : slice[0][2];
     const newStart = newLines === 0 ? (slice[0][3] - 1) : slice[0][3];
     out.push(`@@ -${oldStart},${oldLines} +${newStart},${newLines} @@`);
-    for (const [tag, line] of slice) out.push(`${tag}${line}`);
+    for (let i = 0; i < slice.length; i++) {
+      const [tag, line] = slice[i];
+      out.push(`${tag}${line}`);
+      if (!aHasNl && start + i === lastOldOp) out.push('\\ No newline at end of file');
+      if (!bHasNl && start + i === lastNewOp) out.push('\\ No newline at end of file');
+    }
   }
   return out.join('\n');
 }
@@ -979,7 +994,7 @@ if (cmd === 'status') {
   let next = text.slice(0, end).replace(/^\*\*Status:\*\*[ \t]+\S+/m, `**Status:** ${status}`);
   if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     const crlf = next.includes('\r\n');
-    next = next.replace(/^(\*\*Status:\*\*[ \t]+\S+[^\r\n]*)(\r?)$/m, (_, line, eol) => `${line}${eol}${eol ? '\n' : (crlf ? '\r\n' : '\n')}**Implementation started from:** READY${eol}`);
+    next = next.replace(/^(\*\*Status:\*\*[ \t]+\S+[^\r\n]*)(\r?)$/m, (_, line, eol) => `${line}${eol}${eol ? (next.includes('\n') ? '\n' : '') : (next.includes('\n') ? (crlf ? '\r\n' : '\n') : '\r')}**Implementation started from:** READY${eol}`);
   }
   if (flags.includes('--marker-ready') && !hasProvenanceMarker(next)) {
     fail('axis: --marker-ready marker was not inserted', 2);

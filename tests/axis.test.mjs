@@ -270,6 +270,22 @@ test('axis.mjs marker-ready accepts adjacent CR-only marker and does not duplica
   assert.equal(result.status, 0, result.stderr);
   assert.equal(files['02-2026-01-01-target-plan.md'].split('**Implementation started from:**').length - 1, 1);
 });
+test('axis.mjs marker-ready inserts CR-only separator without introducing LF', () => {
+  const fixture = '# P\r**Status:** READY\r## Notes\r';
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  const expected = '# P\r**Status:** IN_PROGRESS\r**Implementation started from:** READY\r## Notes\r';
+  assert.equal(files['02-2026-01-01-target-plan.md'], expected);
+  assert.ok(!files['02-2026-01-01-target-plan.md'].split('## Notes')[0].includes('\n'));
+});
+test('axis.mjs marker-ready inserts CR separator in CR-only preamble when Status is followed by another line', () => {
+  const fixture = '# P\r**Status:** READY\r**Brief:** 01-2026-01-01-x-brief.md\r## Notes\r';
+  const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker-ready'], { '02-2026-01-01-target-plan.md': fixture });
+  assert.equal(result.status, 0, result.stderr);
+  const expected = '# P\r**Status:** IN_PROGRESS\r**Implementation started from:** READY\r**Brief:** 01-2026-01-01-x-brief.md\r## Notes\r';
+  assert.equal(files['02-2026-01-01-target-plan.md'], expected);
+  assert.ok(!files['02-2026-01-01-target-plan.md'].split('## Notes')[0].includes('\n'));
+});
 test('axis.mjs rejects unknown --marker_ready flag with usage and leaves file unchanged', () => {
   const fixture = '# P\n\n**Status:** READY\n';
   const { result, files } = runAxis(['set-status', '02-2026-01-01-target-plan.md', 'IN_PROGRESS', '--marker_ready'], { '02-2026-01-01-target-plan.md': fixture });
@@ -1993,6 +2009,18 @@ test('axis.mjs sync --diff returns MATCH or unified diff with expected exit code
     'empty.txt': '',
     'multi-a.txt': '1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n',
     'multi-b.txt': '1\nTWO\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\nFOURTEEN\n15\n',
+    'no-nl-a.txt': 'line1\nline2',
+    'no-nl-b.txt': 'line1\nlineX\n',
+    'nl-a.txt': 'line1\nline2\n',
+    'nl-b.txt': 'line1\nlineX',
+    'mh-a.txt': ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L13', 'L14', 'L15'].join('\n'),
+    'mh-b.txt': ['L1', 'X2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8', 'L9', 'L10', 'L11', 'L12', 'L13', 'X14', 'L15'].join('\n') + '\n',
+    'suffix-a.txt': 'X\nline2',
+    'suffix-b.txt': 'Y\nline2\n',
+    'tail-a.txt': '1\nX\n3\n4\n5\n6\n7\n8\n9\n10',
+    'tail-b.txt': '1\nY\n3\n4\n5\n6\n7\n8\n9\n10\n',
+    'tail-r-a.txt': '1\nY\n3\n4\n5\n6\n7\n8\n9\n10\n',
+    'tail-r-b.txt': '1\nX\n3\n4\n5\n6\n7\n8\n9\n10',
   }, (dir, axis) => {
     const eq = axis(['sync', '--diff', 'a.txt', 'a-crlf.txt']);
     assert.equal(eq.status, 0, eq.stderr);
@@ -2020,6 +2048,42 @@ test('axis.mjs sync --diff returns MATCH or unified diff with expected exit code
     assert.equal(nlOnly.status, 3, nlOnly.stderr);
     assert.ok(nlOnly.stdout.includes('\\ No newline at end of file'), nlOnly.stdout);
     assert.ok(nlOnly.stdout.includes('@@ '), nlOnly.stdout);
+
+    const leftNoNl = axis(['sync', '--diff', 'no-nl-a.txt', 'no-nl-b.txt']);
+    assert.equal(leftNoNl.status, 3, leftNoNl.stderr);
+    assert.ok(leftNoNl.stdout.includes('-line2\n\\ No newline at end of file'), leftNoNl.stdout);
+
+    const rightNoNl = axis(['sync', '--diff', 'nl-a.txt', 'nl-b.txt']);
+    assert.equal(rightNoNl.status, 3, rightNoNl.stderr);
+    assert.ok(rightNoNl.stdout.includes('+lineX\n\\ No newline at end of file'), rightNoNl.stdout);
+
+    const multiHunk = axis(['sync', '--diff', 'mh-a.txt', 'mh-b.txt']);
+    assert.equal(multiHunk.status, 3, multiHunk.stderr);
+    assert.equal((multiHunk.stdout.match(/\\ No newline at end of file/g) || []).length, 1, multiHunk.stdout);
+    const mhLines = multiHunk.stdout.split('\n');
+    const mhMarker = mhLines.findIndex((l) => l === '\\ No newline at end of file');
+    const mhPlus = mhLines.findIndex((l) => l === '+X14');
+    assert.ok(mhMarker > mhPlus, multiHunk.stdout);
+    assert.equal(mhLines[mhMarker - 1], ' L15', multiHunk.stdout);
+
+    const suffix = axis(['sync', '--diff', 'suffix-a.txt', 'suffix-b.txt']);
+    assert.equal(suffix.status, 3, suffix.stderr);
+    assert.ok(suffix.stdout.includes(' line2\n\\ No newline at end of file'), suffix.stdout);
+    assert.equal((suffix.stdout.match(/\\ No newline at end of file/g) || []).length, 1, suffix.stdout);
+
+    const tailLeft = axis(['sync', '--diff', 'tail-a.txt', 'tail-b.txt']);
+    assert.equal(tailLeft.status, 3, tailLeft.stderr);
+    assert.equal((tailLeft.stdout.match(/\\ No newline at end of file/g) || []).length, 1, tailLeft.stdout);
+    const tailLeftLines = tailLeft.stdout.split('\n');
+    const tailLeftMarker = tailLeftLines.findIndex((l) => l === '\\ No newline at end of file');
+    assert.equal(tailLeftLines[tailLeftMarker - 1], ' 10', tailLeft.stdout);
+
+    const tailRight = axis(['sync', '--diff', 'tail-r-a.txt', 'tail-r-b.txt']);
+    assert.equal(tailRight.status, 3, tailRight.stderr);
+    assert.equal((tailRight.stdout.match(/\\ No newline at end of file/g) || []).length, 1, tailRight.stdout);
+    const tailRightLines = tailRight.stdout.split('\n');
+    const tailRightMarker = tailRightLines.findIndex((l) => l === '\\ No newline at end of file');
+    assert.equal(tailRightLines[tailRightMarker - 1], ' 10', tailRight.stdout);
 
     const multi = axis(['sync', '--diff', 'multi-a.txt', 'multi-b.txt']);
     assert.equal(multi.status, 3, multi.stderr);

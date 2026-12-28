@@ -4,12 +4,7 @@ import * as os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, runGit, skillFullText } from './helpers.mjs';
-
-// Structural-token helper: prose rules are guarded by key-token presence, not exact sentences.
-function assertTokens(text, tokens, message) {
-  for (const token of tokens) assert.ok(text.includes(token), `${message}: token missing: ${token}`);
-}
+import { EXPECTED_SKILLS, ROOT, SKILLS_DIR, assertTokens, runGit, skillFullText } from './helpers.mjs';
 
 function guideTextElementTexts(content, tag) {
   return [...content.matchAll(new RegExp('<' + tag + '\\b[^>]*>(.*?)</' + tag + '>', 'gs'))]
