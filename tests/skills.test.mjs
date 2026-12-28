@@ -1042,7 +1042,8 @@ test('brief records host subagents and shared uses it at transitions', () => {
   assertTokens(lockLine, ['Host subagents:', 'else unsupported'], 'ax-grill: host subagent detection sentence missing');
   assert.ok(lockLine.includes('else unsupported'), 'ax-grill: host subagent unsupported branch missing');
   assertTokens(grill, ['never add it to an old brief', 'one-time migration backfill'], 'ax-grill: host subagent resume rule missing');
-  assertTokens(sharedSection('Subagent sessions').join('\n'), ['Host subagents:', 'sole truth', 'frozen at lock', 'Spawn failure'], 'shared Subagent sessions: host subagents bullet missing or drifted');
+  assertTokens(sharedSection('Subagent sessions').join('\n'), ['Host subagents:', 'sole truth', 'frozen at lock', 'Spawn failure', 'plan->resolve', 'code->review', 'pass without asking'], 'shared Subagent sessions: host subagents bullet missing or drifted');
+  assert.ok(!sharedSection('Subagent sessions').join('\n').includes('resolve->code'), 'shared Subagent sessions: resolve->code must stay out of the host-subagents bypass scope');
 });
 test('embedded sync gate fallback stays self-contained in every sync skill', () => {
     for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
