@@ -90,6 +90,11 @@ test('README heading order and npx commands are exact', () => {
   for (const command of ['npx skills add emngny/axis-skills', 'npx skills update --source emngny/axis-skills -p', 'npx skills update --source emngny/axis-skills -g']) {
     assert.ok(trimmed.includes(command), `README: missing exact command line: ${command}`);
   }
+  const cliLine = trimmed.find((line) => line.includes('also exposes'));
+  assert.ok(cliLine, 'README: missing CLI highlight line');
+  for (const token of ['including', 'discover', 'select', 'set-status', 'complete', 'archive']) {
+    assert.ok(cliLine.includes(token), `README CLI highlight line: missing ${token}`);
+  }
 });
 test('README links full guide and the guide exists', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');

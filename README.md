@@ -46,7 +46,7 @@ Full guide: [EN](https://emngny.github.io/axis-skills/axis-howto.en.html) · [TR
 node .axis/axis.mjs next .axis/work
 ```
 
-The same `axis.mjs` CLI also exposes `discover`, `select`, `set-status`, `complete`, and `archive`.
+The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, and `archive`.
 
 ## Update
 
