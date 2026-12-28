@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
 export const SKILLS_DIR = path.join(ROOT, '.agents', 'skills');
+const { run: runAxisInProcess } = await import(pathToFileURL(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs')).href);
 // Normalization doc home: tests/privacy-scan.test.mjs (top comment).
 export function skillDirectories() {
   assert.ok(fs.existsSync(SKILLS_DIR), 'skills: missing skill directory');
@@ -90,7 +91,17 @@ export function withAxisDir(files, run, opts = {}) {
     }
     const cwd = opts.cwdSubdir ? path.join(root, opts.cwdSubdir) : root;
     fs.mkdirSync(cwd, { recursive: true });
-    return run(cwd, (args) => spawnSync(process.execPath, [scriptPath, ...args], { cwd, encoding: 'utf8' }));
+    return run(cwd, (args) => {
+      if (Object.prototype.hasOwnProperty.call(files, 'axis.mjs')) return spawnSync(process.execPath, [scriptPath, ...args], { cwd, encoding: 'utf8' });
+      const prev = process.cwd();
+      process.chdir(cwd);
+      try {
+        const r = runAxisInProcess(args);
+        return { status: r.code, stdout: r.stdout, stderr: r.stderr };
+      } finally {
+        process.chdir(prev);
+      }
+    });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

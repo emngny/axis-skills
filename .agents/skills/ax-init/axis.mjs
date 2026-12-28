@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // --- config ---
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
@@ -8,7 +9,6 @@ const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROG
 const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS'], IN_PROGRESS: ['LOCKED', 'READY_FOR_REVIEW'], READY_FOR_REVIEW: ['LOCKED', 'DONE', 'IN_PROGRESS'], PLANNED: ['LOCKED'] };
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
-const [cmd, ...args] = process.argv.slice(2);
 
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | glossary --json <axisRoot> <term...>';
 
@@ -21,9 +21,16 @@ const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
 const IMPL_STEPS_RE = /^## Implementation Steps[ \t]*$/m;
 
 // --- primitives ---
+class AxisExit extends Error {
+  constructor(code, message) {
+    super(message ?? '');
+    this.exitCode = code;
+    this.axisMessage = message;
+  }
+}
+
 function fail(message, code) {
-  console.error(message);
-  process.exit(code);
+  throw new AxisExit(code, message);
 }
 
 const stripBackticks = (v) => (v.length > 2 && v.startsWith('`') && v.endsWith('`') ? v.slice(1, -1) : v);
@@ -915,6 +922,16 @@ function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) 
 }
 
 // --- dispatch ---
+export function run(argv) {
+  const [cmd, ...args] = argv;
+  let pendingCode = 0;
+  const out = [];
+  const err = [];
+  const origLog = console.log;
+  const origErr = console.error;
+  console.log = (...a) => out.push(a.join(' ') + '\n');
+  console.error = (...a) => err.push(a.join(' ') + '\n');
+  try {
 if (cmd === 'status') {
   const dir = args[0];
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
@@ -1009,7 +1026,7 @@ if (cmd === 'status') {
     result.preferencesPresent = parsed.preferencesPresent;
   }
   console.log(JSON.stringify(result));
-  if (matches.length === 0) process.exitCode = 1;
+  if (matches.length === 0) pendingCode = 1;
 } else if (cmd === 'select') {
   if (args[0] !== '--json' || args.length < 3 || args.length > 4) fail(USAGE, 2);
   const skill = args[1].replace(/^ax-/, '');
@@ -1102,6 +1119,7 @@ if (cmd === 'status') {
       if (!fs.existsSync(p) || !fs.statSync(p).isFile()) fail(`axis: file not found: ${p}`, 1);
       return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
     } catch (err) {
+      if (err instanceof AxisExit) throw err;
       fail(`axis: cannot read file: ${p} (${err.message})`, 1);
     }
   };
@@ -1110,12 +1128,39 @@ if (cmd === 'status') {
   if (a === b) console.log('MATCH');
   else if (diff) {
     console.log(buildUnifiedDiff(a, b, localFile, canonicalFile));
-    process.exit(3);
+    throw new AxisExit(3, null);
   } else {
     console.log('DIFFER');
-    process.exit(3);
+    throw new AxisExit(3, null);
   }
 } else {
   fail(USAGE, 2);
+}
+    return { code: pendingCode, stdout: out.join(''), stderr: err.join('') };
+  } catch (e) {
+    if (e instanceof AxisExit) {
+      if (e.axisMessage != null) err.push(e.axisMessage + '\n');
+      return { code: e.exitCode, stdout: out.join(''), stderr: err.join('') };
+    }
+    throw e;
+  } finally {
+    console.log = origLog;
+    console.error = origErr;
+  }
+}
+
+if (process.argv[1]) {
+  let mainPath = process.argv[1];
+  try {
+    mainPath = fs.realpathSync(mainPath);
+  } catch {
+    mainPath = process.argv[1];
+  }
+  if (import.meta.url === pathToFileURL(mainPath).href) {
+    const r = run(process.argv.slice(2));
+    process.stdout.write(r.stdout);
+    process.stderr.write(r.stderr);
+    process.exitCode = r.code;
+  }
 }
 
