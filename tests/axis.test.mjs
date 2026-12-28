@@ -3063,6 +3063,7 @@ test('axis.mjs adr --json scores keyword, title, and slug token matches', () => 
       assert.equal(miss.uncertain, true, query);
       assert.equal(miss.index.malformed, false, query);
       assert.equal(miss.index.stale, false, query);
+      assert.equal('unindexed' in miss, false);
     }
   });
 });
@@ -3078,6 +3079,7 @@ test('axis.mjs adr --json falls back to all disk ADRs when index is malformed or
       uncertain: false,
       index: { present: true, total: 1, stale: false, malformed: true },
     });
+    assert.equal('unindexed' in out, false);
   });
   withAxisDir({
     '.axis/context.md': '# Context\n',
@@ -3125,10 +3127,12 @@ test('axis.mjs adr --json reports each stale cause and parses CRLF context', () 
     const out = JSON.parse(axis(['adr', '--json', dir, 'alpha', 'beta']).stdout);
     assert.deepEqual(out.matches.map((m) => m.path), [path.resolve(dir, 'docs/adr/0001-first.md')]);
     assert.deepEqual(out.index, { present: true, total: 2, stale: true, malformed: false });
+    assert.equal('unindexed' in out, false);
     const beta = JSON.parse(axis(['adr', '--json', dir, 'beta']).stdout);
     assert.deepEqual(beta.matches, []);
     assert.equal(beta.uncertain, true);
     assert.equal(beta.index.stale, true);
+    assert.equal('unindexed' in beta, false);
   });
   withAxisDir({
     '.axis/context.md': '# Context\n\n## ADR Index\ndocs/adr/0001-first.md — Alpha [alpha]\n',
@@ -3138,9 +3142,11 @@ test('axis.mjs adr --json reports each stale cause and parses CRLF context', () 
     const out = JSON.parse(axis(['adr', '--json', dir, 'alpha', 'beta']).stdout);
     assert.deepEqual(out.matches.map((m) => m.path), [path.resolve(dir, 'docs/adr/0001-first.md')]);
     assert.deepEqual(out.index, { present: true, total: 1, stale: true, malformed: false });
+    assert.deepEqual(out.unindexed, [{ path: path.resolve(dir, 'docs/adr/0002-second.md'), title: 'Disk beta', keywords: [], score: 0 }]);
     const beta = JSON.parse(axis(['adr', '--json', dir, '0002']).stdout);
     assert.deepEqual(beta.matches, []);
     assert.equal(beta.index.stale, true);
+    assert.deepEqual(beta.unindexed, [{ path: path.resolve(dir, 'docs/adr/0002-second.md'), title: 'Disk beta', keywords: [], score: 0 }]);
   });
   withAxisDir({
     '.axis/context.md': '# Context\r\n\r\n## ADR Index\r\ndocs/adr/0001-first.md — Alpha [alpha]\r\n',

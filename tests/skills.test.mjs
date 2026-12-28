@@ -647,6 +647,7 @@ test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   assert.ok(block.match(/fall back to reading all ADRs/), 'Locate AXIS: fallback rule missing');
   assert.ok(block.match(/generate them on this call/), 'Locate AXIS: missing-index generation rule missing');
   assert.ok(block.match(/[Ii]ndex stale \(count differs or path mismatch\)/), 'Locate AXIS: index refresh rule missing');
+  assert.ok(block.match(/unindexed/), 'Locate AXIS: unindexed safety-net rule missing');
   assert.ok(!block.match(/and `<axis_root>\/docs\/adr\/`\./), 'Locate AXIS: whole ADR directory read remains');
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   const initFull = skillFullText('ax-init');

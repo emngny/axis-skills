@@ -662,11 +662,20 @@ function adrSearch(axisRoot, keywords) {
       .filter((match) => match.score > 0);
   }
   matches.sort((a, b) => (b.score - a.score) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return {
+  const missing = diskRelPaths.filter((relPath) => !indexSet.has(relPath));
+  const result = {
     matches,
     uncertain: matches.length === 0 && !malformed,
     index: { present: parsed.present, total: parsed.entries.length, stale, malformed },
   };
+  if (!malformed && missing.length > 0) {
+    result.unindexed = missing.map((relPath) => {
+      const fullPath = path.resolve(axisRoot, relPath);
+      const name = path.basename(relPath);
+      return { path: fullPath, title: adrTitleFromFile(fullPath, name, adrDir), keywords: [], score: 0 };
+    });
+  }
+  return result;
 }
 
 function parseGlossary(text) {
