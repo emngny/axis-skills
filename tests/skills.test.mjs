@@ -1052,6 +1052,33 @@ test('embedded sync gate fallback stays self-contained in every sync skill', () 
     assert.ok(content.indexOf('Update axis.mjs (Recommended)') < content.indexOf('Preference applied: axis-sync=update') && content.indexOf('Preference applied: axis-sync=update') < content.indexOf('Preference saved: <key>=<value>'), `${name}: fallback option order or announcements missing`);
   }
 });
+test('sync gate block and Script missing pointer sit under Hard Gates in every sync skill', () => {
+  const read = (name) => fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const content = read(name);
+    const hg = content.indexOf('## Hard Gates');
+    const wf = content.indexOf('## Workflow', hg);
+    assert.ok(hg >= 0 && wf > hg, `${name}: Hard Gates/Workflow headings missing or misordered`);
+    const hardGates = content.slice(hg, wf);
+    assert.ok(hardGates.includes('sync --diff'), `${name}: sync --diff missing under Hard Gates`);
+    assert.ok(hardGates.includes('Script missing'), `${name}: Script missing pointer missing under Hard Gates`);
+    const workflow = content.slice(wf);
+    assert.ok(!workflow.includes('sync --diff'), `${name}: sync --diff must not sit under Workflow`);
+    assert.ok(!workflow.includes('Script missing'), `${name}: Script missing must not sit under Workflow`);
+  }
+  assert.ok(!read('ax-grill').includes('sync --diff'), 'ax-grill: sync block must stay out');
+  const planLines = read('ax-plan').split(/\r?\n/);
+  const planSync = planLines.findIndex((line) => line.includes('sync --diff'));
+  const codeLines = read('ax-code').split(/\r?\n/);
+  const codeSync = codeLines.findIndex((line) => line.includes('sync --diff'));
+  assert.ok(codeSync >= 0, 'ax-code: sync block start missing');
+  assert.deepEqual(planLines.slice(planSync, planSync + 5), codeLines.slice(codeSync, codeSync + 5), 'ax-plan: moved sync block must match ax-code sync block byte-for-byte');
+  const resolveLines = read('ax-resolve').split(/\r?\n/);
+  const resolveHg = resolveLines.findIndex((line) => line === '## Hard Gates');
+  const resolveWf = resolveLines.findIndex((line) => line === '## Workflow');
+  const resolveScript = resolveLines.slice(resolveHg, resolveWf).find((line) => line.includes('Script missing'));
+  assert.ok(resolveScript && resolveScript.startsWith('- Script missing'), 'ax-resolve: Script missing must sit at column 0 under Hard Gates');
+});
 test('installed ax-init carries axis.mjs beside SKILL.md', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-init-install-test-'));
   try {

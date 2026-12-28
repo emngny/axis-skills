@@ -46,6 +46,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
   Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
 - Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
   update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
+- Script missing -> ../ax-init/shared.md §Sync gate.
 - ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
   - Exception: Audit again re-audits run inline by the main agent; the devil's-advocate record rules below apply unchanged.
   - NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.
@@ -61,4 +62,3 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 
 ## Workflow
 - Detail: references/detail.md §Workflow — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
-   - Script missing -> ../ax-init/shared.md §Sync gate.
