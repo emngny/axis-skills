@@ -1,6 +1,6 @@
 ---
 name: ax-review
-description: Review changes against plan and brief. Use when asked to review, audit, or check changes. Do NOT use when plan is DRAFT (ax-resolve) or nothing else is READY_FOR_REVIEW (ax-code); a READY plan is inspection-only (ax-review).
+description: Review changes against plan and brief. Use when asked to review, audit, or check changes. Do NOT use when plan is DRAFT (ax-resolve) or nothing else is READY_FOR_REVIEW (zero-pool routes follow select record `next`); a READY plan is inspection-only (ax-review).
 ---
 
 # Skill: ax-review (Diff & Plan Audit)
