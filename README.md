@@ -59,7 +59,7 @@ npx skills update --source emngny/axis-skills -g
 
 ## Supported environments
 
-- Hosts with subagent tools delegate token-heavy reading/search/verification and plan reviews to a subagent; inline exceptions include `READY_FOR_REVIEW` S-brief inspection, `/ax-resolve` Audit again re-audits, `/ax-review` fix-loop re-reviews, and fallback to inline adversarial audit after a subagent error. No `PASSED` or `DONE` without an inspection record, subagent or inline.
+- Hosts with subagent tools delegate token-heavy reading/search/verification and plan reviews to a subagent; inline exceptions include `READY_FOR_REVIEW` S-brief inspection, `/ax-resolve` Audit again re-audits, `/ax-review` fix-loop re-reviews (except L-plan round 2, which is delegated), and fallback to inline adversarial audit after a subagent error. No `PASSED` or `DONE` without an inspection record, subagent or inline.
 - Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories, including skipped step and half-specified contract) before `READY`, `PASSED`, or `DONE`.
 - Hosts without a native question tool fall back to plain-text questions.
 - Skill loading is host-adaptive: the host `skill` tool when available, then the host's equivalent skill-loading mechanism, then reading the installed `SKILL.md` under project `.agents/skills/` or global `~/.agents/skills/`, then a printed handoff block fallback. Lazy `references/detail.md` reading was verified only on OpenCode 2.6.7 (spike); other hosts may preload or copy skill files differently.

@@ -12,6 +12,8 @@ Review current changes against the selected plan and project constraints.
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
    - S scope: brief Implementation Steps files; none -> REVIEW INCOMPLETE. Repo missing/ambiguous -> ask scope.
 2. **Choose and Verify Base Per Repository:**
+   - Review round determination: count lines starting '- Review round:' in selected plan ## Verification; current round = count + 1. Fix-attempt resets do not change the count.
+   - Delegation gate (Step 3): round 1 -> existing delegation rules; round 2 + Size L (plan Size; missing/unrecognized = L) -> delegated step 3 inspection; all other rounds/sizes -> inline (S brief may inline per Hard Gates).
    - Scope selection gate, per repo: `<pathspec>` = current plan File Map paths (S briefs: Implementation Steps paths) verbatim; no subtraction from it.
    - Prereq filter (plans only; S briefs: none): read transitive prereq File Maps via **Depends-On:** chain, checking **Status:** DONE, in `<work_dir>` root then `<work_dir>/archive/`;
      prereq-only paths = prereq File Map paths not in current File Map; missing/unreadable/non-DONE prereq -> no filter, normal warning, review continues.
@@ -54,6 +56,8 @@ Review current changes against the selected plan and project constraints.
    - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests (waived brief: missing-unit-tests HIGH suppressed); `MEDIUM` perf/maintainability/glossary; `LOW` cleanup.
    - Omit empty tiers; each finding: `- \`file:line\` — issue + 1-line fix`.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes, no findings.
+   - On every completed review round, append '- Review round: <n> (subagent)' or '- Review round: <n> (inline)' (matching how this review inspected) to selected plan ## Verification (plan reviews only; S briefs write no round line).
+   - Also applies in inspection-mode READY plan reviews (line appended; no status/DONE/archive change).
    - Complete on `PASSED`, LOW-only `Finish review`, or waived `Finish review (waive MEDIUM)` / `Finish review (waive HIGH)` (no CRITICAL; `CRITICAL` never DONE; waived listed in report, no plain `PASSED`) when prior `**Status:**` is `READY_FOR_REVIEW`:
      - Run `node "<axis_root>/.axis/axis.mjs" complete --dry-run "<selected plan or S-brief path>"`.
      - Then run `node "<axis_root>/.axis/axis.mjs" complete "<selected plan or S-brief path>"`.
@@ -71,8 +75,8 @@ Review current changes against the selected plan and project constraints.
    - Apply fixes, re-run verification. `set-status` below uses `node "<axis_root>/.axis/axis.mjs"`.
    | Work Kind | Pre-Loop Status | Pass Outcome | Fail Outcome |
    | :--- | :--- | :--- | :--- |
-   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 inline by the main agent (no subagent; devil's-advocate record mandatory), reusing stored `review_scope` | leave IN_PROGRESS (marker present or absent; never restore READY_FOR_REVIEW), see post-loop increment once, report failure, no DONE re-review |
-   | S brief | `READY_FOR_REVIEW` | pass -> `set-status "<linked brief path>" READY_FOR_REVIEW`, then as Plan pass row | S brief verification fails -> brief stays IN_PROGRESS, see post-loop increment once, report failure, no DONE re-review |
+   | Plan | `READY_FOR_REVIEW` | `set-status READY_FOR_REVIEW` -> re-run review from step 2 (round 2 + Size L: delegated step 3 inspection to subagent, per-source record mandatory; else inline by the main agent, devil's-advocate record mandatory), reusing stored `review_scope` | leave IN_PROGRESS (marker present or absent; never restore READY_FOR_REVIEW), see post-loop increment once, report failure, no DONE re-review |
+   | S brief | `READY_FOR_REVIEW` | pass -> `set-status "<linked brief path>" READY_FOR_REVIEW`, then as Plan pass row; S brief re-reviews inline at every round (L round-2 delegation does not apply) | S brief verification fails -> brief stays IN_PROGRESS, see post-loop increment once, report failure, no DONE re-review |
    - Post-loop fail: increment `- Fix attempts: N/3` first, once per failure (S: **Fix attempts:** header).
      - N<3: ask "Fix verification failed. Next step?" — `Fix again (Recommended)`, `Return plan to DRAFT and run ax-resolve` (plan), `Stop here`.
      - N=3: ask `Fix loop exhausted after 3 attempts.` — `Stop here (Recommended)`, `Try one more fix` (reset 0/3, continue), `Return plan to DRAFT and run ax-resolve` (plan).

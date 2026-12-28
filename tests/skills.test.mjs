@@ -176,8 +176,8 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(skill.match(/set-status "<selected brief path>" IN_PROGRESS/), 'ax-code: S fix-first IN_PROGRESS missing');
   assert.ok(review.match(/set-status "<linked brief path>" IN_PROGRESS/), 'ax-review: S fix-loop IN_PROGRESS missing');
   assert.ok(review.match(/set-status "<linked brief path>" READY_FOR_REVIEW/), 'ax-review: S re-review READY_FOR_REVIEW missing');
-  assertTokens(review, ['fix-loop re-reviews', 'Step 6, plan and S brief'], 'ax-review: fix-loop inline exception missing');
-  assertTokens(review, ['set-status READY_FOR_REVIEW', 're-run review from step 2 inline'], 'ax-review: Plan row inline re-review missing');
+  assertTokens(review, ['fix-loop re-reviews', 'L-plan round 2', 'Review round:', 'round 2 + Size L', 'every completed review round', '- Review round: <n> (subagent)', '- Review round: <n> (inline)'], 'ax-review: fix-loop inline exception missing');
+  assertTokens(review, ['set-status READY_FOR_REVIEW', 're-run review from step 2'], 'ax-review: Plan row inline re-review missing');
   assert.ok(resolve.match(/Audit again.*step 2 inline/), 'ax-resolve: Audit again inline exception missing');
   assert.ok(resolve.match(/subagent.*devil's\-advocate.*mandatory/), 'ax-resolve: Audit again inline return missing');
   assert.ok(review.match(/inline by the main agent/), 'ax-review: S re-review inline missing');
