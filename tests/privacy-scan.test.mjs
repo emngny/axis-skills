@@ -166,6 +166,16 @@ async function forbiddenDigestsInCorpus(texts, digests = FORBIDDEN_DIGESTS) {
   }
 }
 
+function formatHits(entries, hitsByIndex) {
+  const lines = [];
+  entries.forEach((entry, index) => {
+    for (const prefix of hitsByIndex.get(index) ?? []) {
+      lines.push(`${entry.nameOnly ? '<tracked filename>' : entry.path}: ${prefix}`);
+    }
+  });
+  return lines;
+}
+
 test('no forbidden identifiers', async () => {
   const skillFiles = filesRecursively(SKILLS_DIR);
   const filesToScan = [
@@ -181,19 +191,37 @@ test('no forbidden identifiers', async () => {
     ...['guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs'].map((rel) => path.join(ROOT, rel)),
     path.join(ROOT, '.github', 'workflows', 'test.yml'),
   ];
-  const texts = [];
+  const entries = [];
 
   for (const filePath of filesToScan) {
-    texts.push(fs.readFileSync(filePath, 'utf8'));
+    entries.push({ path: path.relative(ROOT, filePath).split(path.sep).join('/'), text: fs.readFileSync(filePath, 'utf8') });
   }
   // Tracked filenames are scanned; untracked and ignored contents (.axis/, AGENTS.md) are not scanned.
   const lsFiles = runGit(['-C', ROOT, 'ls-files']);
   assert.equal(lsFiles.status, 0, 'git ls-files failed with exit ' + lsFiles.status);
   for (const name of lsFiles.stdout.split('\n').filter(Boolean)) {
-    texts.push(name);
+    entries.push({ nameOnly: true, text: name });
   }
 
-  assert.deepEqual(await forbiddenDigestsInCorpus(texts), []);
+  const corpusHits = await forbiddenDigestsInCorpus(entries.map((entry) => entry.text));
+  if (corpusHits.length === 0) return;
+  const hitsByIndex = new Map();
+  entries.forEach((entry, index) => {
+    const prefixes = forbiddenDigestsInText(entry.text);
+    if (prefixes.length) hitsByIndex.set(index, prefixes);
+  });
+  assert.deepEqual(corpusHits, [], 'forbidden identifier digest hits:\n' + formatHits(entries, hitsByIndex).join('\n'));
+});
+test('forbidden scan hit attribution hides tracked filenames', () => {
+  const entries = [
+    { path: 'docs/zzz-note.md', text: 'fake zzz line' },
+    { nameOnly: true, text: 'docs/zzz-tracked.md' },
+  ];
+  const lines = formatHits(entries, new Map([[0, ['11111111']], [1, ['22222222']]]));
+  assert.deepEqual(lines, ['docs/zzz-note.md: 11111111', '<tracked filename>: 22222222']);
+  const output = lines.join('\n');
+  assert.ok(!output.includes('zzz-tracked'));
+  assert.deepEqual(formatHits([], new Map()), []);
 });
 test('forbidden scan detects a planted digest', () => {
   const planted = createHash('sha256').update('zzz', 'utf8').digest('hex');
