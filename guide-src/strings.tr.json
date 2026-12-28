@@ -22,7 +22,7 @@
   "t21_l341": "Çok dosya okuma, sembol tarama, uzun test logları ve büyük <code>git diff</code> incelemeleri destekleyen ortamlarda subagent'a devredilir; ana sohbete sadece kısa özet döner. Oturumlar yalnızca aynı brief içinde yeniden kullanılır; farklı brief her zaman yeni subagent oturumu alır",
   "t22_l342": "Subagent aracı olmayan hostlar aynı denetimleri satır içi (inline) çalıştırır. Inspection kaydı yine zorunludur ve inline denetimler şeytanın avukatı bölümü içermelidir: plan READY olmadan veya review geçmeden önce, farklı kategorilerden (sınır değer, hata yolu, test boşluğu, varsayım kırma, kapsam kaçağı, sahte-yeşil test, kaçırılan değişim kaynağı) dosya:satır referanslı en az iki meydan okuma kaydedilmelidir",
   "t23_l345": "Hızlı Çoktan Seçmeli Akış",
-  "t24_l346": "Tüm sorular ve sonraki adım önerileri aracın yerel soru arayüzüyle, çoktan seçmeli ve bir tanesi <code>(Recommended)</code> (önerilen) işaretli olarak sunulur",
+  "t24_l346": "Tüm sorular ve sonraki adım önerileri aracın yerel soru arayüzüyle, çoktan seçmeli ve bir tanesi <code>(Recommended)</code> (önerilen) işaretli olarak sunulur; böyle bir araç yoksa aynı sorular düz metinle sorulur. Hatırlama seçenekleri işaretsiz eklenir",
   "t25_l351": "Hangi Senaryoda Hangi Sıra",
   "t26_l353": "Yeni Özellik / Karmaşık İş",
   "t27_l354": "Yeni Repo / Multi-Repo Kurulum",
