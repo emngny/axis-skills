@@ -199,6 +199,17 @@ function collectArchiveChain(file) {
   };
   const givenPreamble = givenText.slice(0, preambleEnd(givenText));
   const briefMatch = givenPreamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+  const addListed = (link, expectedPath, expectedName) => {
+    const entry = addLink(link);
+    const preamble = entry.text.slice(0, preambleEnd(entry.text));
+    const linkedMatch = preamble.match(/^\*\*Brief:\*\*[ \t]+(\S+)/m);
+    if (!linkedMatch) fail(`axis: plan ${link} has no Brief link to ${expectedName}`, 2);
+    const linked = stripBackticks(linkedMatch[1]);
+    if (!isPlainFilename(linked) || dedupeKey(path.join(workDir, linked)) !== dedupeKey(expectedPath)) {
+      fail(`axis: plan ${link} does not link back to brief ${expectedName}`, 2);
+    }
+    return entry;
+  };
   if (briefMatch) {
     const briefName = stripBackticks(briefMatch[1]);
     briefEntry = addLink(briefName);
@@ -207,10 +218,10 @@ function collectArchiveChain(file) {
     if (!listedPlans.some((l) => dedupeKey(path.join(workDir, l)) === dedupeKey(file))) {
       fail(`axis: brief ${briefName} does not list plan ${path.basename(file)}`, 2);
     }
-    for (const link of listedPlans) addLink(link);
+    for (const link of listedPlans) addListed(link, briefEntry.path, briefName);
   } else {
     listedPlans = [...givenPreamble.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
-    for (const link of listedPlans) addLink(link);
+    for (const link of listedPlans) addListed(link, file, path.basename(file));
   }
   return { workDir, chain, briefEntry, listedPlans };
 }
@@ -988,8 +999,9 @@ if (cmd === 'status') {
   const file = dryRun ? args[1] : args[0];
   if (args.length > (dryRun ? 2 : 1)) fail(USAGE, 2);
   if (!file) fail(USAGE, 2);
-  const { chain } = collectArchiveChain(file);
+  readStatus(file);
   if (isAlreadyArchived(file)) fail(`axis: already archived: ${file}`, 2);
+  const { chain } = collectArchiveChain(file);
   if (!dryRun) {
     for (const entry of chain) {
       if (entry.status !== 'DONE') fail(`axis: not DONE: ${entry.path} (${entry.status})`, 2);

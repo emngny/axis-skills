@@ -1662,6 +1662,62 @@ test('axis.mjs archive --dry-run refuses an already archived file', () => {
     assert.deepEqual(fs.readdirSync(path.join(dir, 'archive')), [planName]);
   });
 });
+test('axis.mjs complete and archive refuse a listed plan linked to another brief', () => {
+  const briefName = '01-2026-12-19-alpha-brief.md';
+  const planName = '02-2026-12-19-alpha-plan.md';
+  const otherPlanName = '02-2026-12-19-beta-plan.md';
+  const otherBriefName = '01-2026-12-19-beta-brief.md';
+  const files = {
+    [briefName]: `# Brief\n\n**Status:** PLANNED\n**Plan:** ${planName}\n**Plan:** ${otherPlanName}\n`,
+    [planName]: `# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`,
+    [otherPlanName]: `# Plan\n\n**Status:** DONE\n**Brief:** ${otherBriefName}\n`,
+    [otherBriefName]: `# Brief\n\n**Status:** DONE\n**Plan:** ${otherPlanName}\n`,
+  };
+  withAxisDir(files, (dir, axis) => {
+    for (const args of [['complete', planName], ['archive', planName]]) {
+      const result = axis(args);
+      assert.equal(result.status, 2, `${args[0]}: ${result.stderr}`);
+      assert.ok(result.stderr.includes('does not link back to brief'), result.stderr);
+    }
+    assert.ok(!fs.existsSync(path.join(dir, 'archive')), 'no archive dir created');
+    for (const [name, text] of Object.entries(files)) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), text);
+  });
+});
+test('axis.mjs complete refuses listed plan with missing or non-plain Brief link', () => {
+  const briefName = '01-2026-12-19-alpha-brief.md';
+  const planName = '02-2026-12-19-alpha-plan.md';
+  const otherPlanName = '02-2026-12-19-beta-plan.md';
+  const variants = [
+    `# Plan\n\n**Status:** DONE\n`,
+    `# Plan\n\n**Status:** DONE\n**Brief:** ../01-2026-12-19-beta-brief.md\n`,
+  ];
+  for (const otherPlan of variants) {
+    withAxisDir({
+      [briefName]: `# Brief\n\n**Status:** PLANNED\n**Plan:** ${planName}\n**Plan:** ${otherPlanName}\n`,
+      [planName]: `# Plan\n\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`,
+      [otherPlanName]: otherPlan,
+    }, (dir, axis) => {
+      const before = Object.fromEntries([briefName, planName, otherPlanName].map((name) => [name, fs.readFileSync(path.join(dir, name), 'utf8')]));
+      const result = axis(['complete', planName]);
+      assert.equal(result.status, 2, result.stderr);
+      assert.ok(!fs.existsSync(path.join(dir, 'archive')), 'no archive dir created');
+      for (const [name, text] of Object.entries(before)) assert.equal(fs.readFileSync(path.join(dir, name), 'utf8'), text);
+    });
+  }
+});
+test('axis.mjs archive reports already archived before reading chain siblings', () => {
+  const briefName = '01-2026-12-19-arch-brief.md';
+  const planName = '02-2026-12-19-arch-plan.md';
+  const missingName = '02-2026-12-19-missing-plan.md';
+  withAxisDir({
+    [path.join('archive', briefName)]: `# Brief\n\n**Status:** DONE\n**Plan:** ${planName}\n**Plan:** ${missingName}\n`,
+    [path.join('archive', planName)]: `# Plan\n\n**Status:** DONE\n**Brief:** ${briefName}\n`,
+  }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', path.join('archive', planName)]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
+  });
+});
 test('axis.mjs archive --dry-run refuses a parent-relative Plan link without creating archive', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
   const planLink = '../outside-plan.md';
