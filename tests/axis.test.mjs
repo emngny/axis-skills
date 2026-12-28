@@ -3062,3 +3062,92 @@ test('axis.mjs glossary --json handles Turkish case, last Avoid anchor, CRLF, an
     });
   });
 });
+
+test('axis.mjs discover ignores READY plan whose brief link escapes work dir', () => {
+  const planName = '02-2026-12-28-escape-plan.md';
+  const plan = '# Plan\n**Status:** READY\n**Brief:** link-brief.md\n';
+  const outsideBrief = `# Brief\n**Status:** PLANNED\n**Plan:** ${planName}\n`;
+  withAxisDir({
+    [path.join('work', planName)]: plan,
+    'outside-brief.md': outsideBrief,
+  }, (dir, axis) => {
+    try {
+      fs.symlinkSync(path.join(path.dirname(dir), 'outside-brief.md'), path.join(dir, 'link-brief.md'), 'file');
+    } catch {
+      return; // symlink creation unsupported on this host
+    }
+    const disc = axis(['discover', '--json', '.']);
+    assert.equal(disc.status, 0, disc.stderr);
+    const records = JSON.parse(disc.stdout);
+    const rec = records.find((r) => r.name === planName);
+    assert.ok(rec, `record missing: ${disc.stdout}`);
+    assert.deepEqual(
+      { name: rec.name, kind: rec.kind, eligible: rec.eligible, reason: rec.reason, next: rec.next },
+      {
+        name: planName,
+        kind: 'STALE_READY_PLAN',
+        eligible: false,
+        reason: 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)',
+        next: `/ax-resolve ${planName}`,
+      },
+    );
+    const sel = axis(['select', '--json', 'code', '.']);
+    assert.equal(sel.status, 0, sel.stderr);
+    const decision = JSON.parse(sel.stdout);
+    assert.equal(decision.action, 'route');
+    assert.equal(decision.route, 'empty-records');
+    assert.deepEqual(decision.pool, []);
+  }, { cwdSubdir: 'work' });
+});
+
+test('axis.mjs archive and complete allow Work Dir named archive', () => {
+  const planName = '02-2026-12-28-demo-plan.md';
+  const briefName = '01-2026-12-28-demo-brief.md';
+  const brief = `# Brief\n**Status:** PLANNED\n**Plan:** ${planName}\n`;
+  const plan = `# Plan\n**Status:** READY_FOR_REVIEW\n**Brief:** ${briefName}\n`;
+  withAxisDir({
+    '.axis/context.md': '# AXIS Context\n\nWork Dir: archive\n',
+    [path.join('archive', briefName)]: brief,
+    [path.join('archive', planName)]: plan,
+  }, (dir, axis) => {
+    const planRel = path.join('archive', planName);
+    const arch = axis(['archive', '--dry-run', planRel]);
+    assert.equal(arch.status, 0, arch.stderr);
+    assert.ok(!arch.stderr.includes('already archived'), arch.stderr);
+    const comp = axis(['complete', '--dry-run', planRel]);
+    assert.equal(comp.status, 0, comp.stderr);
+    assert.ok(!comp.stderr.includes('already archived'), comp.stderr);
+  });
+});
+
+test('axis.mjs archive rejects symlinked archive destination escaping work dir', () => {
+  const planName = '02-2026-12-28-link-plan.md';
+  const plan = '# Plan\n**Status:** DONE\n';
+  withAxisDir({
+    [path.join('work', planName)]: plan,
+    'outside/keep.txt': 'keep\n',
+  }, (dir, axis) => {
+    try {
+      fs.symlinkSync(path.join(path.dirname(dir), 'outside'), path.join(dir, 'archive'), 'dir');
+    } catch {
+      return; // symlink creation unsupported on this host
+    }
+    const res = axis(['archive', planName]);
+    assert.equal(res.status, 2, res.stderr);
+    assert.ok(res.stderr.includes('axis: link escapes work dir:'), res.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(path.dirname(dir), 'outside')), ['keep.txt']);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+  }, { cwdSubdir: 'work' });
+});
+
+test('axis.mjs set-status reports clean error when status write fails', () => {
+  const planName = '02-2026-12-23-' + 'a'.repeat(227) + '-plan.md';
+  const plan = '# Plan\n\n**Status:** READY_FOR_REVIEW\n';
+  withAxisDir({ [planName]: plan }, (dir, axis) => {
+    const res = axis(['set-status', planName, 'DONE']);
+    assert.equal(res.status, 1, res.stderr);
+    assert.ok(res.stderr.includes('axis: cannot write file:'), res.stderr);
+    assert.ok(!res.stderr.includes('\n    at '), res.stderr);
+    assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
+  });
+});

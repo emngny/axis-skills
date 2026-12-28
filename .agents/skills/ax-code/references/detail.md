@@ -63,7 +63,8 @@ Implement the selected plan exactly as specified, including unit tests (unless w
      - Full-flow -> rewrite Size (drop marker; **Size:** M (<=5 files and <=8 steps), else **Size:** L; keep **Status:** LOCKED), then load `ax-plan` per ../ax-init/shared.md §Skill loading.
      - Stop here -> ask `Keep written code (Recommended)`, `Revert written code`; Keep -> end.
      - Revert per `**Partial code:**`: staged -> skip + warn (unstaged stays); pre-session-dirty tracked -> show `git diff -- "<path>"`, revert only on per-file approval (unapproved stays + warn).
-     - Clean tracked -> `git checkout -- "<path>"` (no per-file prompt; listed once); created -> show list, remove only approved (pre-existing untracked untouched); trim `**Partial code:**` header to survivors (delete if none); end.
+     - Clean tracked -> `git checkout -- "<path>"`; recheck sub-bullet below applies; created -> show list, remove only approved (pre-existing untracked untouched); trim `**Partial code:**` header to survivors (delete if none); end.
+       - Clean tracked recheck: run `git status --porcelain -- "<path>"` immediately before revert; changed -> stop + report, do not revert that path; stop entire revert sequence (no `git checkout --` for that path or later paths).
    - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
    - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.

@@ -9,10 +9,11 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
 export const SKILLS_DIR = path.join(ROOT, '.agents', 'skills');
 // Forbidden terms are stored only as [length, SHA-256 of normalized term] pairs, so this
-// public file names no employer, username, or local path. A term is found when some
-// normalized substring (tags stripped, entities decoded, five zero-width characters
-// removed, then scanned as CR/LF-removed, whitespace-collapsed, and whitespace-removed
-// NFC/lowercase copies with U+0307 dropped) matches a stored digest. Encoded tags are literal text (ADR 0010).
+// public file names no employer, username, or local path.
+// Copies strip U+00AD, U+034F, U+200B-U+200F, U+2060-U+2064, U+FE0F, U+FEFF and NFKC-normalize.
+// A term is found when some normalized substring (tags stripped, entities decoded, then
+// scanned as CR/LF-removed, whitespace-collapsed, and whitespace-removed lowercase copies
+// with U+0307 dropped) matches a stored digest. Encoded tags are literal text (ADR 0010).
 export function skillDirectories() {
   assert.ok(fs.existsSync(SKILLS_DIR), 'skills: missing skill directory');
   return fs.readdirSync(SKILLS_DIR, { withFileTypes: true })

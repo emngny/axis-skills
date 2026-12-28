@@ -8,10 +8,11 @@ import { Worker } from 'node:worker_threads';
 import { ROOT, SKILLS_DIR, filesRecursively, runGit } from './helpers.mjs';
 
 // Forbidden terms are stored only as [length, SHA-256 of normalized term] pairs, so this
-// public file names no employer, username, or local path. A term is found when some
-// normalized substring (tags stripped, entities decoded, five zero-width characters
-// removed, then scanned as CR/LF-removed, whitespace-collapsed, and whitespace-removed
-// NFC/lowercase copies with U+0307 dropped) matches a stored digest. Encoded tags are literal text (ADR 0010).
+// public file names no employer, username, or local path.
+// Copies strip U+00AD, U+034F, U+200B-U+200F, U+2060-U+2064, U+FE0F, U+FEFF and NFKC-normalize.
+// A term is found when some normalized substring (tags stripped, entities decoded, then
+// scanned as CR/LF-removed, whitespace-collapsed, and whitespace-removed lowercase copies
+// with U+0307 dropped) matches a stored digest. Encoded tags are literal text (ADR 0010).
 const FORBIDDEN_DIGESTS = [
   [8, 'b1fdd9fb306fcd910a30a9aa4718c710f6d7386c7ad9cf6bbc046224c2b33a47'],
   [6, 'cc6d7cb4421504e940652a362b6f3ce48eee51a51082e08539b05bc5d6ed0812'],
@@ -51,7 +52,7 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
     }
     return decoded;
   };
-  const normalize = (value) => value.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').normalize('NFC').toLowerCase().replace(/\u0307/g, '');
+  const normalize = (value) => value.replace(/[\u00AD\u034F\u200B-\u200F\u2060-\u2064\uFE0F\uFEFF]/g, '').normalize('NFKC').toLowerCase().replace(/\u0307/g, '');
   const stripped = normalize(decodeEntities(text.replace(/<\/?[a-zA-Z][^<>]*>/g, '')));
   const unstripped = normalize(decodeEntities(text));
   const copies = [
@@ -264,6 +265,11 @@ test('forbidden scan detects a planted digest', () => {
   for (const zeroWidth of ['\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF']) {
     assert.deepEqual(forbiddenDigestsInText(`fake z${zeroWidth}zz line`, [[3, planted]]), hit);
   }
+  assert.deepEqual(forbiddenDigestsInText('fake zz\u00ADz line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz\u200Ez line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake \uff5a\uff5a\uff5a line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&#173;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz\ufe0fz line', [[3, planted]]), hit);
   const spaced = createHash('sha256').update('a b', 'utf8').digest('hex');
   assert.deepEqual(forbiddenDigestsInText('fake a  b line', [[3, spaced]]), [spaced.slice(0, 8)]);
   const plantedAmp = createHash('sha256').update('z&z', 'utf8').digest('hex');

@@ -155,6 +155,18 @@ function classifyDeps(dir, rootName, rootText) {
 }
 
 // --- archive and complete ---
+function isAlreadyArchived(file) {
+  const parent = path.dirname(path.resolve(file));
+  if (path.basename(parent) !== 'archive') return false;
+  const matches = locateCandidates(parent).filter((dir) => {
+    try { return fs.statSync(path.join(dir, '.axis', 'context.md')).isFile(); } catch { return false; }
+  });
+  if (matches.length !== 1) return true;
+  const text = fs.readFileSync(path.join(matches[0], '.axis', 'context.md'), 'utf8');
+  const workDir = resolveWorkDirValue(matches[0], text);
+  return dedupeKey(parent) === dedupeKey(path.join(workDir, 'archive'));
+}
+
 function collectArchiveChain(file) {
   const { text: givenText, status: givenStatus } = readStatus(file);
   const workDir = path.dirname(file);
@@ -199,6 +211,7 @@ function collectArchiveChain(file) {
 function archiveChain(chain, dryRun) {
   const workDir = path.dirname(chain[0].path);
   const destDir = path.join(workDir, 'archive');
+  ensureInsideWorkDir(workDir, destDir, 'archive');
   for (const entry of chain) entry.dest = path.join(destDir, path.basename(entry.path));
   const collisions = chain.map((entry) => entry.dest).filter((dest) => fs.existsSync(dest));
   if (collisions.length) return { ok: false, message: `axis: archive destination exists: ${collisions.join(', ')} (archived artifacts are terminal; choose a distinct dated topic)`, code: 2 };
@@ -240,7 +253,7 @@ function restoreSnapshots(snapshots, cause) {
 
 function computeCompletePlan(file, dryRun) {
   const { status: givenStatus } = readStatus(file);
-  if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
+  if (isAlreadyArchived(file)) fail(`axis: already archived: ${file}`, 2);
   if (givenStatus !== 'READY_FOR_REVIEW') {
     fail(`axis: complete requires READY_FOR_REVIEW: ${file} (${givenStatus})`, 2);
   }
@@ -349,12 +362,16 @@ function discoverEntries(dir) {
           try {
             if (fs.existsSync(briefPath) && fs.statSync(briefPath).isFile()) {
               briefExists = true;
-              const { text: bt, status: bs } = readStatus(briefPath, false);
-              briefStatusValue = bs;
-              if (bs === 'PLANNED') {
-                const bp = bt.slice(0, preambleEnd(bt));
-                const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
-                valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
+              if (ensureInsideWorkDir(dir, briefPath, briefName, true)) {
+                valid = false;
+              } else {
+                const { text: bt, status: bs } = readStatus(briefPath, false);
+                briefStatusValue = bs;
+                if (bs === 'PLANNED') {
+                  const bp = bt.slice(0, preambleEnd(bt));
+                  const listed = [...bp.matchAll(/^\*\*Plan:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
+                  valid = listed.some((l) => isPlainFilename(l) && dedupeKey(path.join(dir, l)) === dedupeKey(full));
+                }
               }
             }
           } catch { valid = false; }
@@ -947,7 +964,11 @@ if (cmd === 'status') {
     next = next.replace(/^(\*\*Status:\*\*[ \t]+\S+[^\r\n\u2028\u2029]*)(\r\n|[\r\n\u2028\u2029])\*\*Implementation started from:\*\* READY[ \t]*(\r\n|[\r\n\u2028\u2029])?/m, (_, statusLine, sep1, sep2) => (sep2 ? `${statusLine}${sep1}` : statusLine));
     if (hasProvenanceMarker(next)) fail('axis: --clear-marker marker was not cleared', 2);
   }
-  writeFileAtomic(file, next + text.slice(end));
+  try {
+    writeFileAtomic(file, next + text.slice(end));
+  } catch (err) {
+    fail(`axis: cannot write file: ${file} (${err.message})`, 1);
+  }
   console.log(`axis: ${file} -> ${status}`);
 } else if (cmd === 'archive') {
   const dryRun = args[0] === '--dry-run';
@@ -955,7 +976,7 @@ if (cmd === 'status') {
   if (args.length > (dryRun ? 2 : 1)) fail(USAGE, 2);
   if (!file) fail(USAGE, 2);
   const { chain } = collectArchiveChain(file);
-  if (path.basename(path.dirname(path.resolve(file))) === 'archive') fail(`axis: already archived: ${file}`, 2);
+  if (isAlreadyArchived(file)) fail(`axis: already archived: ${file}`, 2);
   if (!dryRun) {
     for (const entry of chain) {
       if (entry.status !== 'DONE') fail(`axis: not DONE: ${entry.path} (${entry.status})`, 2);

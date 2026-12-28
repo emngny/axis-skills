@@ -315,7 +315,7 @@ test('ax-code reports S-brief baseline in chat and fix attempts in brief header'
   assert.ok(code.match(/Stop here/), 'ax-code: stop-here option missing');
   assert.ok(code.match(/Keep written code \(Recommended\)/), 'ax-code: keep-code option missing');
   assert.ok(code.match(/Revert written code/), 'ax-code: revert option missing');
-  for (const token of [/staged -> skip \+ warn/, /unstaged stays/, /pre-session-dirty tracked/, /per-file approval/, /unapproved stays \+ warn/, /listed once/, /show list, remove only approved/, /\(pre-existing untracked untouched\)/]) {
+  for (const token of [/staged -> skip \+ warn/, /unstaged stays/, /pre-session-dirty tracked/, /per-file approval/, /unapproved stays \+ warn/, /show list, remove only approved/, /\(pre-existing untracked untouched\)/, /git status --porcelain --/, /immediately before revert/, /stop \+ report, do not revert that path/]) {
     assert.match(code, token, `ax-code: safe-revert token missing: ${token}`);
   }
   const sBriefLine = code.split('\n').find((l) => l.startsWith('  - S brief ->'));
