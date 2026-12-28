@@ -1,6 +1,6 @@
 <!-- AXIS:START -->
 ## AXIS Workflow
-- Read `.axis/context.md` and `.axis/GLOSSARY.md`; use the ADR Index in `.axis/context.md` to select relevant files under `docs/adr/`.
+- Read `.axis/context.md` and `.axis/GLOSSARY.md`; select ADRs/glossary via axis.mjs adr/glossary CLI (stale index -> refresh first per shared.md §Locate).
 - For non-trivial work, follow: `ax-grill` -> `ax-plan` -> `ax-resolve` -> `ax-code` -> `ax-review`.
 - Never write implementation code during `ax-grill`, `ax-plan`, or `ax-resolve`.
 <!-- AXIS:END -->
