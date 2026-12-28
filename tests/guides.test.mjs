@@ -396,6 +396,17 @@ test('guides are built from guide-src template without drift', () => {
   }
 });
 
+test('guides use start folder wording in EN and TR', () => {
+  const enSrc = Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8'))).join('\n');
+  const trSrc = Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8'))).join('\n');
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assertTokens(enSrc, ['New Repo or Multi-Repo Start Folder Setup', 'parent start folder that holds Git repos', 'multi-repo start folder, sets up', 'Folder Structure (Global + Start Folder)', 'Start Folder (Single Repo or Multi-Repo Parent Folde'], 'EN guide strings: start folder wording missing');
+  assertTokens(trSrc, ['Yeni Repo veya Multi-Repo Başlangıç Klasörü Kurulumu', 'üst başlangıç klasöründe', 'rojeyi veya multi-repo başlangıç klasörünü sığ şekilde tarar', 'Klasör Yapısı (Global + Başlangıç Klasörü)', 'Başlangıç Klasörü (Tek Repo veya Multi-Repo Üst Klasö'], 'TR guide strings: start folder wording missing');
+  assertTokens(en, ['New Repo or Multi-Repo Start Folder Setup', 'start folder', 'Folder Structure (Global + Start Folder)'], 'EN guide: start folder wording missing');
+  assertTokens(tr, ['başlangıç klasörü', 'Klasör Yapısı (Global + Başlangıç Klasörü)'], 'TR guide: start folder wording missing');
+  assert.ok(!/Global \+ Workspace|Multi-Repo Workspace|Çalışma Alanı|üst workspace/i.test(enSrc + trSrc + en + tr), 'guides: legacy sense-B workspace wording remains');
+});
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {
     template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),

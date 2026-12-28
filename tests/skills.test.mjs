@@ -700,9 +700,17 @@ test('ax-init adds host pointers only to existing CLAUDE.md and GEMINI.md', () =
   assert.ok(init.match(/not created/), 'ax-init: absent pointer files rule missing');
   assert.ok(init.match(/byte-unchanged/), 'ax-init: denied approval pointer untouched rule missing');
   assert.ok(init.match(/step 10 reports each pointer target SKIPPED/), 'ax-init: denied pointer SKIPPED report pin missing');
-  assert.ok(init.match(/workspace-root target/), 'ax-init: workspace-root pointer target missing');
+  assert.ok(init.match(/start-folder target/), 'ax-init: start-folder pointer target missing');
   assert.ok(init.match(/newline/), 'ax-init: pointer newline guard missing');
   assert.ok(init.match(/Add these AGENTS\.md\/pointer diffs to bundle/) && init.match(/AGENTS\.md.*pointer/), 'ax-init: pointer diff must join bundle before ask');
+});
+test('sense-B workspace root usages are renamed to start folder', () => {
+  const init = skillFullText('ax-init');
+  const plan = skillFullText('ax-plan');
+  assertTokens(init, ['start folder', 'start-folder target'], 'ax-init: start folder wording missing');
+  assert.ok(!/workspace[\s-]root/i.test(init), 'ax-init: legacy workspace root wording remains');
+  assertTokens(plan, ['relative to `<axis_root>`'], 'ax-plan: axis_root relative paths wording missing');
+  assert.ok(!plan.includes('relative to workspace root'), 'ax-plan: legacy workspace root wording remains');
 });
 test('Locate AXIS blocks document filename-only links without legacy recovery', () => {
   const block = sharedLocateSection().join('\n');

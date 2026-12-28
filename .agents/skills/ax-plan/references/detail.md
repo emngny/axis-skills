@@ -99,7 +99,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 **Context:** <2 sentences: why this change exists and what is explicitly out of scope>
 
 ## Repository Review Bases
-List every affected Git repository once. Use repository-root paths relative to workspace root. Identify a known base as `Branch: refs/heads/<name>`, `Branch: refs/remotes/<remote>/<name>`, or `Commit: <full commit object ID>`; if unknown, write `Unknown—ask at review`.
+List every affected Git repository once. Use repository-root paths relative to `<axis_root>`. Identify a known base as `Branch: refs/heads/<name>`, `Branch: refs/remotes/<remote>/<name>`, or `Commit: <full commit object ID>`; if unknown, write `Unknown—ask at review`.
 | Repository | Planned changes | Review base |
 | :--- | :--- | :--- |
 | `<repo-path>` | <affected paths or summary> | <Branch: refs/heads/... / refs/remotes/... / Commit: full object ID / Unknown—ask at review> |

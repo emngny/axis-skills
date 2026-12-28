@@ -13,27 +13,27 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
   - Create missing files only; never move, merge, or delete an existing setup.
   - Exception: approved `<axis_root>/.axis/axis.mjs` update under Workflow step 6.
   - Exception: approved `<axis_root>/docs/adr/README.md` update under Workflow step 7.
-- Do not create a workspace-root locator file.
+- Do not create a start-folder locator file.
 
 ## Workflow
-1. **Scan Workspace:** Treat current directory as provisional workspace root. Detect root and immediate child Git repositories. Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).
+1. **Scan Start Folder:** Treat current directory as provisional start folder. Detect root and immediate child Git repositories. Inspect relevant manifests, configs, README files, and top-level directories (max depth 2).
 2. **Select AXIS Location:** Before any other check, collect strict-ancestor `.axis/context.md` matches only: parent folders upward to the filesystem root (current folder excluded).
    - Strict-ancestor match -> stop before creating anything, list exact paths, ask: `Reuse existing AXIS (Recommended)`, `Create separate AXIS here`, `Stop here`.
    - On `Reuse existing AXIS (Recommended)`, report path; on `Stop here`, stop, create nothing.
    - On `Create separate AXIS here` or no strict-ancestor match -> continue step 2; never move or merge.
    - If no strict-ancestor .axis/context.md match exists, the current folder is inside a Git work tree, and git rev-parse --show-toplevel resolves to a different folder,
      ask via the native question tool: repo root (Recommended) / current folder / Stop here; chosen root used thereafter; re-run step 1 before step 3.
-   - Check workspace root + immediate child Git repos for `.axis/context.md`.
+   - Check start folder + immediate child Git repos for `.axis/context.md`.
    - If exactly one exists, reuse it.
-   - If multiple exist, ask one option per exact context path, mark workspace-root `(Recommended)` when present (else first listed), plus `Stop here`.
-   - No match and direct child Git repos exist -> multi-repo even if workspace root is also a Git repo.
+   - If multiple exist, ask one option per exact context path, mark start folder `(Recommended)` when present (else first listed), plus `Stop here`.
+   - No match and direct child Git repos exist -> multi-repo even if start folder is also a Git repo.
      - Ask once: *"Where should AXIS live for this workspace?"*
-     - Root is Git repo -> options `Workspace root (Recommended)` + one per direct child Git repo.
-     - If the workspace root is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
-       - Options: that child, each other direct child repo, and `Workspace root (no Git repository at this level — .axis/ and docs/adr/ stay unversioned from this folder only when no ancestor Git work tree contains it)`.
+     - Root is Git repo -> options `Start folder (Recommended)` + one per direct child Git repo.
+     - If the start folder is not a Git repository, the first direct child Git repository in alphabetical path order is `(Recommended)`.
+       - Options: that child, each other direct child repo, and `Start folder (no Git repository at this level — .axis/ and docs/adr/ stay unversioned from this folder only when no ancestor Git work tree contains it)`.
      - Await explicit selection; `Stop here` last; no arbitrary paths or combined repos.
      - Question canceled or dismissed, or Stop here chosen -> stop init, create nothing.
-   - No direct child Git repos -> workspace root.
+   - No direct child Git repos -> start folder.
    - Chosen root inside no Git work tree (git rev-parse --show-toplevel fails there) -> say plainly AXIS files stay unversioned, cannot be committed or backed up via Git from this folder (ancestor check in step 2).
    - After `<axis_root>` resolution, Preferences from locate output (absent = unavailable -> read `<axis_root>/.axis/context.md` `## Preferences`):
      - `- **axis-sync:** ask|update|keep`
@@ -45,7 +45,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat wins (stored same unless always); safety stops (S-boundary/recovery/blocker/illegal) win and ask (ignored).
      - Write procedure: on remember-variant/always/never for a core decision, update/insert one key line under `## Preferences` after `Work Dir:`, before `## ADR Index` (create heading if absent; without `Work Dir:`, before `## ADR Index`; never rewrite other lines),
      announce `Preference saved: <key>=<value>`. One-off ("this once") -> apply once, write nothing.
-3. **Validate AGENTS Markers Before Writing:** Targets: `<axis_root>/AGENTS.md`, plus workspace-root `AGENTS.md` when `<axis_root>` is a child.
+3. **Validate AGENTS Markers Before Writing:** Targets: `<axis_root>/AGENTS.md`, plus start-folder `AGENTS.md` when `<axis_root>` is a child.
    - Read every existing target before creating/editing context, workdir, ADR, or AGENTS files; missing file valid.
    - Unreadable target or unvalidatable markers -> report exact path/error, stop before any write; never treat as missing or invent contents.
    - Zero exact AXIS markers is valid; block appends in step 9 only if user approves exact proposed diff.
@@ -111,8 +111,8 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
        - After bundle write (5), verify `git -C "<axis_root>" check-ignore -q -- "<work_dir>/probe"` exits 1.
    - A `<axis_root>` inside no Git work tree leaves `.axis/` (including work dir) and `docs/adr/` unversioned from this folder; say so plainly; never claim committability.
 9. **AGENTS.md (Bundled):** Write no AGENTS.md until bundle approval of exact proposed diff.
-   - Bundle complete diff per target: create `<axis_root>/AGENTS.md` if missing or update AXIS block; child repo -> also workspace-root `AGENTS.md` if missing or block needs update.
-   - Host pointers (same bundle): beside each target above (incl. workspace-root target),
+   - Bundle complete diff per target: create `<axis_root>/AGENTS.md` if missing or update AXIS block; child repo -> also start-folder `AGENTS.md` if missing or block needs update.
+   - Host pointers (same bundle): beside each target above (incl. start-folder target),
      if `CLAUDE.md` exists there without a line equal to `@AGENTS.md`, include one appended final line `@AGENTS.md` in shown diff (newline first if needed);
      if `GEMINI.md` exists there without the exact pointer sentence, include one appended final line `Read and follow the instructions in AGENTS.md in this directory.` (newline first if needed).
    - Pointer files that do not exist are not created; denial leaves them byte-unchanged; step 10 reports each pointer target SKIPPED (denial prints these instead).
