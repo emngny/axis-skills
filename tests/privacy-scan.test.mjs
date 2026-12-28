@@ -27,10 +27,12 @@ const FORBIDDEN_DIGESTS = [
 // SHA-256 of a substring does not depend on the target digest set, copy, or
 // file, so memoize it: clean text repeats most short substrings across the six
 // copies and across files, and hashing only distinct substrings finds the same hits.
+// Cache is cleared when it reaches 100000 entries so memory stays bounded per worker.
 const substringSha256 = new Map();
 function sha256OfSubstring(value) {
   let digest = substringSha256.get(value);
   if (digest === undefined) {
+    if (substringSha256.size >= 100000) substringSha256.clear();
     digest = createHash('sha256').update(value, 'utf8').digest('hex');
     substringSha256.set(value, digest);
   }
@@ -276,6 +278,16 @@ test('forbidden scan detects a planted digest', () => {
   assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
   assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake z q z q line', [[3, planted]]), []);
+});
+test('substring sha256 cache stays bounded and recomputes after clear', () => {
+  let first;
+  for (let i = 0; i <= 100000; i++) {
+    const digest = sha256OfSubstring(`x${i}y`);
+    if (i === 0) first = digest;
+  }
+  assert.ok(substringSha256.size <= 100000);
+  assert.match(first, /^[0-9a-f]{64}$/);
+  assert.equal(sha256OfSubstring('x0y'), createHash('sha256').update('x0y', 'utf8').digest('hex'));
 });
 test('forbidden scan parallel corpus matches synchronous scan', async () => {
   const digests = [[3, sha256OfSubstring('zzz')], [3, sha256OfSubstring('qqq')]];

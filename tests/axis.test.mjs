@@ -2607,6 +2607,82 @@ test('axis.mjs surfaces READY_FOR_REVIEW S brief missing Implementation Steps', 
   });
 });
 
+test('axis.mjs select --json accepts in-work symlink alias and rejects outside symlink alias', () => {
+  const brief = '01-2026-01-01-sym-brief.md';
+  const plan = '02-2026-01-01-sym-plan.md';
+  withAxisDir({
+    'outside.md': '# Outside\n**Status:** DONE\n',
+    [`work/${brief}`]: `# Brief\n**Status:** PLANNED\n**Plan:** ${plan}\n`,
+    [`work/${plan}`]: `# Plan\n**Status:** READY\n**Brief:** ${brief}\n`,
+  }, (workDir, axis) => {
+    try {
+      fs.symlinkSync(path.join(workDir, plan), path.join(workDir, 'alias.md'), 'file');
+      fs.symlinkSync(path.join(path.dirname(workDir), 'outside.md'), path.join(workDir, 'alias-out.md'), 'file');
+    } catch {
+      return; // symlink creation unsupported on this host
+    }
+    const r = axis(['select', '--json', 'code', workDir, 'alias.md']);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'proceed');
+    assert.equal(out.explicit.name, plan);
+    const ro = axis(['select', '--json', 'code', workDir, 'alias-out.md']);
+    assert.equal(ro.status, 0, ro.stderr);
+    const outO = JSON.parse(ro.stdout);
+    assert.equal(outO.action, 'stop');
+    assert.equal(outO.explicitError, 'explicit selection outside work dir: alias-out.md');
+  }, { cwdSubdir: 'work' });
+});
+
+test('axis.mjs select --json matches explicit plan through symlinked work dir path', () => {
+  const brief = '01-2026-01-01-symdir-brief.md';
+  const plan = '02-2026-01-01-symdir-plan.md';
+  withAxisDir({
+    [`work/${brief}`]: `# Brief\n**Status:** PLANNED\n**Plan:** ${plan}\n`,
+    [`work/${plan}`]: `# Plan\n**Status:** READY\n**Brief:** ${brief}\n`,
+  }, (workDir, axis) => {
+    const root = path.dirname(workDir);
+    const dirLink = path.join(root, 'dirlink');
+    try {
+      fs.symlinkSync(workDir, dirLink, 'dir');
+    } catch {
+      return; // symlink creation unsupported on this host
+    }
+    const r = axis(['select', '--json', 'code', dirLink, plan]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'proceed');
+    assert.equal(out.explicit.name, plan);
+  }, { cwdSubdir: 'work' });
+});
+
+test('axis.mjs plain discover and next surface READY_FOR_REVIEW S brief missing Implementation Steps', () => {
+  const sMissing = '01-2026-01-01-s-missing-steps-brief.md';
+  withAxisDir({ [sMissing]: '# Brief\n**Status:** READY_FOR_REVIEW\n**Size:** S\n' }, (dir, axis) => {
+    const disc = axis(['discover', dir]);
+    assert.equal(disc.status, 0, disc.stderr);
+    assert.equal(disc.stdout.trim(), `READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS: ${sMissing} (READY_FOR_REVIEW S brief missing ## Implementation Steps)`);
+    const discJson = axis(['discover', '--json', dir]);
+    assert.equal(discJson.status, 0, discJson.stderr);
+    assert.deepEqual(JSON.parse(discJson.stdout).find((x) => x.name === sMissing), {
+      name: sMissing,
+      kind: 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS',
+      eligible: false,
+      reason: 'READY_FOR_REVIEW S brief missing ## Implementation Steps',
+      next: `/ax-grill ${sMissing}`,
+    });
+    const nextPlain = axis(['next', dir]);
+    assert.equal(nextPlain.status, 0, nextPlain.stderr);
+    assert.equal(nextPlain.stdout.trim(), `Next: /ax-grill\n${sMissing}`);
+    const nextJson = axis(['next', '--json', dir]);
+    assert.equal(nextJson.status, 0, nextJson.stderr);
+    const rec = JSON.parse(nextJson.stdout);
+    assert.equal(rec.kind, 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS');
+    assert.equal(rec.tier, '/ax-grill');
+    assert.equal(rec.next, `/ax-grill ${sMissing}`);
+  });
+});
+
 test('axis.mjs keeps LOCKED S brief missing Implementation Steps as LOCKED_BRIEF', () => {
   const sLocked = '01-2026-01-01-s-locked-brief.md';
   withAxisDir({ [sLocked]: '# Brief\n**Status:** LOCKED\n**Size:** S\n' }, (dir, axis) => {

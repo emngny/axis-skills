@@ -344,6 +344,7 @@ function discoverEntries(dir) {
     prereqPlan: [],
     codePrereq: [],
     grillStale: [],
+    sBriefMissingSteps: [],
     draftPlans: [],
     lockedBriefs: [],
   };
@@ -436,6 +437,7 @@ function discoverEntries(dir) {
           decisionRecords.push({ name, kind: 'PLANNED_BRIEF', eligible: true, reason: 'PLANNED brief; explicitly selectable to gain sub-plans', next: `/ax-plan ${name}` });
         }
       } else if (!hasPlans && status === 'READY_FOR_REVIEW' && S_SIZE_RE.test(preamble)) {
+        nextBuckets.sBriefMissingSteps.push(name);
         decisionRecords.push({ name, kind: 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS', eligible: false, reason: 'READY_FOR_REVIEW S brief missing ## Implementation Steps', next: `/ax-grill ${name}` });
       } else if (!hasPlans && status === 'LOCKED') {
         nextBuckets.lockedBriefs.push(name);
@@ -721,14 +723,7 @@ function selectDecision(skill, workDir, explicit) {
   }
   if (explicit !== undefined) {
     const target = path.isAbsolute(explicit) ? path.resolve(explicit) : path.resolve(base, explicit);
-    let baseReal = base;
-    try { baseReal = fs.realpathSync(base); } catch { baseReal = base; }
-    let targetReal = target;
-    try { if (fs.existsSync(target)) targetReal = fs.realpathSync(target); } catch { targetReal = target; }
-    const baseKey = process.platform === 'win32' ? baseReal.toLowerCase() : baseReal;
-    const targetKey = process.platform === 'win32' ? targetReal.toLowerCase() : targetReal;
-    const rel = path.relative(baseKey, targetKey);
-    const inside = rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+    const inside = isInsideDir(base, target);
     if (!inside) {
       result.action = 'stop';
       result.explicitError = `explicit selection outside work dir: ${explicit}`;
@@ -741,7 +736,8 @@ function selectDecision(skill, workDir, explicit) {
       result.explicitError = `explicit selection not found: ${explicit}`;
       return result;
     }
-    const record = decisionRecords.find((r) => dedupeKey(path.resolve(workDir, r.name)) === dedupeKey(target));
+    const realKey = (p) => { try { return dedupeKey(fs.realpathSync(p)); } catch { return dedupeKey(path.resolve(p)); } };
+    const record = decisionRecords.find((r) => realKey(path.resolve(workDir, r.name)) === realKey(target));
     if (!record) {
       result.action = 'stop';
       result.explicitError = 'no matching entry';
@@ -827,7 +823,7 @@ function formatDiscoverLines(decisionRecords) {
   const plain = new Set(['READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
   const lines = [];
   for (const { kind, name, reason } of decisionRecords) {
-    if (kind === 'BLOCKED_READY_PLAN' || kind === 'STALE_READY_PLAN') lines.push(`${kind}: ${name} (${reason})`);
+    if (kind === 'BLOCKED_READY_PLAN' || kind === 'STALE_READY_PLAN' || kind === 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS') lines.push(`${kind}: ${name} (${reason})`);
     else if (plain.has(kind)) lines.push(`${kind}: ${name}`);
   }
   return lines;
@@ -1060,6 +1056,7 @@ if (cmd === 'status') {
     ['/ax-plan', nextBuckets.prereqPlan],
     ['/ax-code', nextBuckets.codePrereq],
     ['/ax-grill', nextBuckets.grillStale],
+    ['/ax-grill', nextBuckets.sBriefMissingSteps],
     ['/ax-resolve', nextBuckets.draftPlans],
     ['/ax-plan', nextBuckets.lockedBriefs],
   ];

@@ -93,6 +93,9 @@ try {
     temps.push({ tmp, dest: path.join(outDir, file) });
     fs.writeFileSync(tmp, body, 'utf8');
   }
+  for (const { dest } of temps) {
+    if (fs.existsSync(dest) && fs.statSync(dest).isDirectory()) throw new Error(`guide destination is a directory: ${dest}`);
+  }
   for (const { tmp, dest } of temps) fs.renameSync(tmp, dest);
 } catch (err) {
   for (const { tmp } of temps) {

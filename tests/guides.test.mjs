@@ -19,6 +19,18 @@ function guideSectionParagraphCounts(content) {
   return content.split(/(?=<h2[\s>])/).map((section) => (section.match(/<p[\s>]/g) || []).length);
 }
 
+function withBuildFixture(run) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
+  try {
+    fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'guide-src'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(root, 'scripts', 'build-guides.mjs'));
+    return run(root);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 test('docs examples exist and are labeled', () => {
   for (const name of ['example-brief.md', 'example-plan.md']) {
     const content = fs.readFileSync(path.join(ROOT, 'docs', 'examples', name), 'utf8');
@@ -143,7 +155,6 @@ test('guides carry exact update commands', () => {
   }
 });
 
-// shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
 // shortcut: tab script (activateTab + Arrow/Home/End handler) is never executed by tests, upgrade when a DOM test setup exists
 test('guides name ax-init auto/manual, axis.mjs archive and tree outputs', () => {
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
@@ -402,11 +413,7 @@ test('build-guides rejects missing, unused, and undefined keys without writing',
     (data) => { data.template = data.template.replace('{{t01_l6}}', '{{undefined_key}}'); delete data.en['t01_l6']; delete data.tr['t01_l6']; },
   ];
   for (const mutate of cases) {
-    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
-    try {
-      fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
-      fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
-      fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
+    withBuildFixture((fixture) => {
       const data = structuredClone(original);
       mutate(data);
       fs.writeFileSync(path.join(fixture, 'guide-src', 'template.html'), data.template, 'utf8');
@@ -417,18 +424,12 @@ test('build-guides rejects missing, unused, and undefined keys without writing',
       assert.ok(result.stderr.startsWith('axis:'), result.stderr);
       assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.en.html')), 'failed build wrote en guide');
       assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.tr.html')), 'failed build wrote tr guide');
-    } finally {
-      fs.rmSync(fixture, { recursive: true, force: true });
-    }
+    });
   }
 });
 
 test('build-guides leaves placeholder-like dictionary values literal', () => {
-  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
-  try {
-    fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
-    fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
+  withBuildFixture((fixture) => {
     fs.copyFileSync(path.join(ROOT, 'guide-src', 'template.html'), path.join(fixture, 'guide-src', 'template.html'));
     for (const lang of ['en', 'tr']) {
       const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', `strings.${lang}.json`), 'utf8'));
@@ -438,35 +439,25 @@ test('build-guides leaves placeholder-like dictionary values literal', () => {
     const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.ok(fs.readFileSync(path.join(fixture, 'out', 'axis-howto.en.html'), 'utf8').includes('{{t02_l278}}'), 'inserted placeholder text was re-substituted');
-  } finally {
-    fs.rmSync(fixture, { recursive: true, force: true });
-  }
+  });
 });
 
 test('build-guides rejects non-string values and missing lang attribute without writing', () => {
-  const runBad = (mutate) => {
-    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
-    try {
-      fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
-      fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
-      fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
-      const data = {
-        template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
-        en: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8')),
-        tr: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8')),
-      };
-      mutate(data);
-      fs.writeFileSync(path.join(fixture, 'guide-src', 'template.html'), data.template, 'utf8');
-      fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.en.json'), JSON.stringify(data.en), 'utf8');
-      fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.tr.json'), JSON.stringify(data.tr), 'utf8');
-      const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
-      assert.equal(result.status, 1, result.stderr);
-      assert.ok(result.stderr.startsWith('axis:'), result.stderr);
-      assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.en.html')), 'failed build wrote en guide');
-    } finally {
-      fs.rmSync(fixture, { recursive: true, force: true });
-    }
-  };
+  const runBad = (mutate) => withBuildFixture((fixture) => {
+    const data = {
+      template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
+      en: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8')),
+      tr: JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8')),
+    };
+    mutate(data);
+    fs.writeFileSync(path.join(fixture, 'guide-src', 'template.html'), data.template, 'utf8');
+    fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.en.json'), JSON.stringify(data.en), 'utf8');
+    fs.writeFileSync(path.join(fixture, 'guide-src', 'strings.tr.json'), JSON.stringify(data.tr), 'utf8');
+    const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.ok(result.stderr.startsWith('axis:'), result.stderr);
+    assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.en.html')), 'failed build wrote en guide');
+  });
   runBad((data) => { data.en[Object.keys(data.en)[0]] = 42; });
   runBad((data) => { data.template = data.template.replace('<html lang="en">', '<html>'); });
 });
@@ -484,13 +475,24 @@ test('build-guides rejects duplicate and flag-like --out values with usage', () 
   }
 });
 
+test('build-guides leaves both guides untouched when second destination is blocked', () => {
+  withBuildFixture((fixture) => {
+    fs.mkdirSync(path.join(fixture, 'out', 'axis-howto.tr.html'), { recursive: true });
+    for (const name of ['template.html', 'strings.en.json', 'strings.tr.json']) {
+      fs.copyFileSync(path.join(ROOT, 'guide-src', name), path.join(fixture, 'guide-src', name));
+    }
+    const result = spawnSync(process.execPath, [path.join(fixture, 'scripts', 'build-guides.mjs'), '--out', path.join(fixture, 'out')], { encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.ok(!fs.existsSync(path.join(fixture, 'out', 'axis-howto.en.html')));
+    const leftovers = fs.readdirSync(path.join(fixture, 'out')).filter((name) => name.includes('.tmp-'));
+    assert.deepEqual(leftovers, []);
+    assert.ok(fs.statSync(path.join(fixture, 'out', 'axis-howto.tr.html')).isDirectory());
+  });
+});
+
 test('build-guides cleans temp files when a rename destination is blocked', () => {
-  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-build-'));
-  try {
-    fs.mkdirSync(path.join(fixture, 'scripts'), { recursive: true });
-    fs.mkdirSync(path.join(fixture, 'guide-src'), { recursive: true });
+  withBuildFixture((fixture) => {
     fs.mkdirSync(path.join(fixture, 'out', 'axis-howto.en.html'), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'scripts', 'build-guides.mjs'), path.join(fixture, 'scripts', 'build-guides.mjs'));
     for (const name of ['template.html', 'strings.en.json', 'strings.tr.json']) {
       fs.copyFileSync(path.join(ROOT, 'guide-src', name), path.join(fixture, 'guide-src', name));
     }
@@ -499,7 +501,5 @@ test('build-guides cleans temp files when a rename destination is blocked', () =
     assert.ok(result.stderr.startsWith('axis:'), result.stderr);
     const leftovers = fs.readdirSync(path.join(fixture, 'out')).filter((name) => name.includes('.tmp-'));
     assert.deepEqual(leftovers, []);
-  } finally {
-    fs.rmSync(fixture, { recursive: true, force: true });
-  }
+  });
 });
