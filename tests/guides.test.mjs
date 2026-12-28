@@ -375,6 +375,16 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assertTokens(readme, ['`Status: READY`', 'eligible `LOCKED` S brief'], 'README: ax-code LOCKED S brief entry pin missing');
   assertTokens(readme, ['Implement a READY plan', 'locked S brief'], 'README: ax-code table LOCKED S brief entry pin missing');
 
+  for (const name of ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-review']) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const descriptionLine = skill.split(/\r?\n/).find((line) => line.startsWith('description: '));
+    assert.ok(descriptionLine, `${name}: SKILL.md description line missing`);
+    const firstSentence = descriptionLine.slice('description: '.length).split(' Use when')[0];
+    const row = readme.split(/\r?\n/).find((line) => line.startsWith(`| \`${name}\` |`));
+    assert.ok(row, `${name}: README Skills table row missing`);
+    assert.equal(row.split('|')[2].trim(), firstSentence, `${name}: README Skills table cell does not mirror frontmatter first sentence`);
+  }
+
   const shared = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'shared.md'), 'utf8');
   assertTokens(shared, ['Question canceled or dismissed', 'modify no files'], 'shared Locate: cancel-stop pin missing');
   assertTokens(init, ['Question canceled or dismissed', 'Stop here chosen'], 'ax-init: location cancel-stop pin missing');
