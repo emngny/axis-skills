@@ -85,7 +85,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - `axis-sync=update` / `Update axis.mjs*` -> bundle sibling verbatim, `UPDATED` (error -> stop, report path/error); remember -> `axis-sync=update`.
    - Differ at `ask` -> summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`.
    - `Show diff` -> print unified diff, re-ask same list with `Keep existing (once)` replacing `Show diff`.
-   - Host cap <4 -> drop remember variants first: `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (after diff: minus `Show diff`); always/never writes.
+   - Host cap <4 -> drop remember variants first: `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (after diff: minus `Show diff`); typed always-wording still saves it (`Preference saved: axis-sync=<value>`); one-off picks write nothing.
    - `axis-sync=keep` / `Keep existing*` or unanswered -> local copy, `SKIPPED`; remember -> `axis-sync=keep`.
 7. **ADR Guide:** Sync `<axis_root>/docs/adr/README.md` with ADR template below.
    - Missing target -> bundle create from template below, report `CREATED`.

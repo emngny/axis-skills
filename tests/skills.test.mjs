@@ -933,6 +933,16 @@ test('shared Sync gate canonical contract moves to shared.md', () => {
     assert.ok(!content.match(/Keep existing and remember/), `${name}: full sync option list must move to shared.md`);
   }
 });
+test('shared Sync gate cap<4 saves axis-sync via always-wording', () => {
+  const sync = sharedSection('Sync gate').join('\n');
+  for (const token of ['typed always-wording still saves it', 'Preference saved: axis-sync=']) {
+    assert.ok(sync.includes(token), `shared Sync gate: cap<4 always-wording save token missing: ${token}`);
+  }
+  assert.ok(!sync.match(/always\/never writes/), 'shared Sync gate: stale always/never writes wording remains');
+  for (const token of ['Update axis.mjs (Recommended)', 'Show diff', 'Keep existing', 'Update axis.mjs and remember (Recommended)', 'Keep existing and remember']) {
+    assert.ok(sync.includes(token), `shared Sync gate: cap option token missing: ${token}`);
+  }
+});
 test('shared Adversarial audit core moves to shared.md with per-skill pointers', () => {
   const shared = sharedSection('Adversarial audit').join('\n');
   assert.ok(shared.match(/## Adversarial audit/), 'shared Adversarial audit: heading missing');

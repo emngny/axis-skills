@@ -24,7 +24,7 @@
 - `axis-sync`: `update` -> write sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
 - Exit `3` at `ask` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`;
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
-- Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); always/never writes.
+- Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); typed always-wording still saves it (`Preference saved: axis-sync=<value>`); one-off picks write nothing.
 - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
 - Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further; locate/select/adr/glossary command absent (first arg locate/select/adr/glossary AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init.
 
