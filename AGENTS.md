@@ -12,7 +12,7 @@
 - `.gitignore` is an allowlist (`/*` plus negations): unlisted files stay untracked. `AGENTS.md` is tracked via `!/AGENTS.md` negation; `.axis/` is currently ignored; `docs/adr/*.md` is tracked via explicit negations. Add explicit `!` entries before expecting Git to track other new files.
 - Tests enforce exactly six skill dirs (`ax-code`, `ax-grill`, `ax-init`, `ax-plan`, `ax-resolve`, `ax-review`); adding a dir under `.agents/skills` fails.
 - Skill frontmatter: `---` first line, closes within 10 lines, `name` equals dir, non-empty `description`; no skill sets `disable-model-invocation: true`.
-- Tests pin README heading order, exact `npx skills` install/update lines, MIT `LICENSE` first line, and EN/TR guide parity (both guides carry update commands; no "all skills"/"tüm skill'ler" claims).
+- Tests pin README heading order, exact `npx skills` install/update lines, MIT `LICENSE` first line, and EN/TR guide parity (both guides carry update commands; no sentence pairs all/every/tüm skills with a flagged/marked/update claim).
 - Test scans skill files, `.gitignore`, `README.md`, `LICENSE`, both HTML guides, `docs/adr/*.md`, `docs/examples/**`, `tests/*.mjs` (including itself), `guide-src/template.html`,
   `guide-src/strings.en.json`, `guide-src/strings.tr.json`, `scripts/build-guides.mjs`, `.github/workflows/test.yml`, and every `git ls-files` filename for forbidden identifiers (digest-only, not enumerable).
   Keep personal/employer identifiers and local paths out of those files. `AGENTS.md` and `.axis/` not scanned; `docs/adr/*.md` scanned.
