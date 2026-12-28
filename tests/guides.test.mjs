@@ -299,6 +299,21 @@ test('ax-init embedded ADR README matches source', () => {
   const section = rest.slice(0, next.length ? Math.min(...next) : rest.length);
   assert.ok(section.includes(body), 'ax-init embedded ADR copy stale vs docs/adr/README.md');
 });
+test('newest ADR keeps Context and Decision blocks at 2 physical lines each', () => {
+  const adrs = fs.readdirSync(path.join(ROOT, 'docs', 'adr'))
+    .filter((name) => /^\d{4}-.*\.md$/.test(name))
+    .sort((a, b) => Number(b.slice(0, 4)) - Number(a.slice(0, 4)));
+  const newest = adrs[0];
+  const lines = fs.readFileSync(path.join(ROOT, 'docs', 'adr', newest), 'utf8').split(/\r?\n/);
+  const contextIndex = lines.findIndex((line) => line.startsWith('Context:'));
+  assert.ok(contextIndex >= 0, `${newest}: Context: line missing`);
+  const decisionIndex = lines.findIndex((line, index) => index > contextIndex && line.startsWith('Decision:'));
+  assert.ok(decisionIndex >= 0, `${newest}: Decision: line missing`);
+  const consequencesIndex = lines.findIndex((line, index) => index > decisionIndex && line.startsWith('Consequences:'));
+  assert.ok(consequencesIndex >= 0, `${newest}: Consequences: line missing`);
+  assert.equal(decisionIndex - contextIndex, 2, `${newest}: Context block must be 2 physical lines`);
+  assert.equal(consequencesIndex - decisionIndex, 2, `${newest}: Decision block must be 2 physical lines`);
+});
 test('.gitattributes pins LF for md and mjs and target files use LF', () => {
   const gitattributes = fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8');
   assert.ok(gitattributes.includes('*.md text eol=lf'), '.gitattributes: missing *.md rule');
