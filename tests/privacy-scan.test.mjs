@@ -39,8 +39,8 @@ function sha256OfSubstring(value) {
   return digest;
 }
 function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
-  const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', commat: '@', period: '.', semi: ';', num: '#', ast: '*', excl: '!', quest: '?', sol: '/', equals: '=', plus: '+', lpar: '(', rpar: ')', hyphen: '-', lowbar: '_' };
-  const entityPattern = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&(amp|lt|gt|quot|apos|colon|commat|period|semi|num|ast|excl|quest|sol|equals|plus|lpar|rpar|hyphen|lowbar);?/g;
+  const namedEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', commat: '@', period: '.', semi: ';', num: '#', ast: '*', excl: '!', quest: '?', sol: '/', equals: '=', plus: '+', lpar: '(', rpar: ')', hyphen: '-', lowbar: '_', nbsp: '\u00A0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', hairsp: '\u200A', ZeroWidthSpace: '\u200B', ZeroWidthJoiner: '\u200D', ZeroWidthNoJoiner: '\u200C', shy: '\u00AD', Tab: '\t', NewLine: '\n', MediumSpace: '\u205F', NoBreak: '\u2060' };
+  const entityPattern = /&#(\d+);?|&#[xX]([0-9a-fA-F]+);?|&(amp|lt|gt|quot|apos|colon|commat|period|semi|num|ast|excl|quest|sol|equals|plus|lpar|rpar|hyphen|lowbar|nbsp|ensp|emsp|thinsp|hairsp|ZeroWidthSpace|ZeroWidthJoiner|ZeroWidthNoJoiner|shy|Tab|NewLine|MediumSpace|NoBreak);?/g;
   const decodeEntities = (value) => {
     let decoded = value;
     for (;;) {
@@ -55,7 +55,7 @@ function forbiddenDigestsInText(text, digests = FORBIDDEN_DIGESTS) {
     return decoded;
   };
   const normalize = (value) => value.replace(/[\u00AD\u034F\u200B-\u200F\u2060-\u2064\uFE0F\uFEFF]/g, '').normalize('NFKC').toLowerCase().replace(/\u0307/g, '');
-  const stripped = normalize(decodeEntities(text.replace(/<\/?[a-zA-Z][^<>]*>/g, '')));
+  const stripped = normalize(decodeEntities(text.replace(/<!-->|<!--->|<!--[\s\S]*?(?:-->|!>)|<!--/g, '').replace(/<\/?[a-zA-Z][^<>]*>/g, '')));
   const unstripped = normalize(decodeEntities(text));
   const copies = [
     stripped.replace(/[\r\n]/g, ''),
@@ -201,6 +201,8 @@ test('no forbidden identifiers', async () => {
     ...filesRecursively(path.join(ROOT, 'docs', 'examples')),
     ...fs.readdirSync(path.join(ROOT, 'tests')).filter((n) => n.endsWith('.mjs')).sort().map((n) => path.join(ROOT, 'tests', n)),
     ...['guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs'].map((rel) => path.join(ROOT, rel)),
+    path.join(ROOT, 'assets', 'axis-workflow.svg'),
+    path.join(ROOT, '.gitattributes'),
     path.join(ROOT, '.github', 'workflows', 'test.yml'),
   ];
   const entries = [];
@@ -282,6 +284,18 @@ test('forbidden scan detects a planted digest', () => {
   assert.deepEqual(forbiddenDigestsInText('fake z&amp;z line', [[3, plantedAmp]]), [plantedAmp.slice(0, 8)]);
   assert.deepEqual(forbiddenDigestsInText('fake zz z line', [[3, planted]]), hit);
   assert.deepEqual(forbiddenDigestsInText('fake z q z q line', [[3, planted]]), []);
+  const plantedSpace = createHash('sha256').update('zz z', 'utf8').digest('hex');
+  assert.deepEqual(forbiddenDigestsInText('fake zz&nbsp;z line', [[4, plantedSpace]]), [plantedSpace.slice(0, 8)]);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&ZeroWidthSpace;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&shy;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<!---->z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<!--x-->z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&Tab;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz&NewLine;z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<!--->z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<!-->z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<!--x--!>z line', [[3, planted]]), hit);
+  assert.deepEqual(forbiddenDigestsInText('fake zz<!--z line', [[3, planted]]), hit);
 });
 test('substring sha256 cache stays bounded and recomputes after clear', () => {
   let first;
