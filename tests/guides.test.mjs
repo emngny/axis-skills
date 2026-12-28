@@ -445,6 +445,30 @@ test('guides unit-test wording carries Test Waiver clause in EN and TR', () => {
   assert.ok(enStrings.t49_l423.endsWith('and unit test step without reading any other document'), 'EN t49_l423: wording drift');
   assert.ok(trStrings.t49_l423.endsWith('ve unit test adımlarını görür'), 'TR t49_l423: wording drift');
 });
+
+test('guides localize Bug Fix scenario headings in EN and TR', () => {
+  const enStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8'));
+  const trStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8'));
+  const enHtml = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const trHtml = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  const enLines = enHtml.split(/\r?\n/);
+  const trLines = trHtml.split(/\r?\n/);
+
+  assert.equal(enStrings.t28_l355, 'Small & Clear Bug Fix');
+  assert.equal(enStrings.t39_l386, 'Small, Clearly Scoped Bug Fix');
+  assert.equal(trStrings.t28_l355, 'Küçük & Net Hata Düzeltme');
+  assert.equal(trStrings.t39_l386, 'Kapsamı Tamamen Net Küçük Hata Düzeltme');
+  assert.ok(!trStrings.t28_l355.includes('Bug Fix') && !trStrings.t39_l386.includes('Bug Fix'), 'TR strings: Bug Fix remains');
+
+  assert.ok(enLines[354].includes('>Small & Clear Bug Fix</button>'), 'EN guide line 355: localized heading missing');
+  assert.ok(enLines[385].includes('<div class="scenario-title">Small, Clearly Scoped Bug Fix</div>'), 'EN guide line 386: localized heading missing');
+  assert.ok(trLines[354].includes('>Küçük & Net Hata Düzeltme</button>'), 'TR guide line 355: localized heading missing');
+  assert.ok(trLines[385].includes('<div class="scenario-title">Kapsamı Tamamen Net Küçük Hata Düzeltme</div>'), 'TR guide line 386: localized heading missing');
+  assert.ok(!trLines[354].includes('Bug Fix') && !trLines[385].includes('Bug Fix'), 'TR guide lines 355/386: Bug Fix remains');
+
+  assert.ok(enHtml.includes('<div class="role">Diff Audit</div>'), 'EN guide: Diff Audit role missing');
+  assert.ok(trHtml.includes('<div class="role">Diff Denetimi</div>'), 'TR guide: Diff Denetimi role missing');
+});
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {
     template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
