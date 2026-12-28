@@ -176,7 +176,7 @@ test('ax-code resumes only a READY-origin implementation', () => {
   assert.ok(skill.match(/set-status "<selected brief path>" IN_PROGRESS/), 'ax-code: S fix-first IN_PROGRESS missing');
   assert.ok(review.match(/set-status "<linked brief path>" IN_PROGRESS/), 'ax-review: S fix-loop IN_PROGRESS missing');
   assert.ok(review.match(/set-status "<linked brief path>" READY_FOR_REVIEW/), 'ax-review: S re-review READY_FOR_REVIEW missing');
-  assertTokens(review, ['fix-loop re-reviews', 'L-plan round 2', 'Review round:', 'round 2 + Size L', 'every completed review round', '- Review round: <n> (subagent)', '- Review round: <n> (inline)'], 'ax-review: fix-loop inline exception missing');
+  assertTokens(review, ['fix-loop re-reviews', 'Plan L round 2', 'Review round:', 'round 2 + Size L', 'every completed review round', '- Review round: <n> (subagent)', '- Review round: <n> (inline)'], 'ax-review: fix-loop inline exception missing');
   assertTokens(review, ['set-status READY_FOR_REVIEW', 're-run review from step 2'], 'ax-review: Plan row inline re-review missing');
   assert.ok(resolve.match(/Audit again.*step 2 inline/), 'ax-resolve: Audit again inline exception missing');
   assert.ok(resolve.match(/subagent.*devil's\-advocate.*mandatory/), 'ax-resolve: Audit again inline return missing');
@@ -366,10 +366,18 @@ test('lifecycle recovery rules are documented', () => {
   assertTokens(resolve, ['sole exception: step 5', 'brief-link repair'], 'ax-resolve: patch-only exception missing');
   assertTokens(resolve, ['never inline when', 'subagent tool exists'], 'ax-resolve: never-inline-when-tool-exists rule missing');
   assertTokens(review, ['subagent (when a subagent tool exists)'], 'ax-review: follow-up subagent delegation rule missing');
-  assertTokens(review, [
-    'READY_FOR_REVIEW_S_BRIEF MAY be inspected inline by main agent (subagent optional), devil\'s-advocate record mandatory (below)',
-    'Plans: ALWAYS DELEGATE, never inline or waive.',
-  ], 'ax-review: S-brief inline exception or unconditional plan delegation pin missing');
+  const reviewSkill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const gateRows = reviewSkill.split(/\r?\n/).filter((line) => line.trim().startsWith('|'));
+  const gateRow = (condition) => gateRows.find((line) => condition.test(line)) || '';
+  const round1Plan = gateRow(/round\s*1.*plan/i);
+  assert.ok(round1Plan && /delegate/i.test(round1Plan), 'ax-review: round-1 plan gate row must delegate step 3');
+  const sBrief = gateRow(/round\s*1.*s[\s-]*brief/i);
+  assertTokens(sBrief, ['inline', "devil's-advocate", 'mandatory'], 'ax-review: round-1 S-brief gate row missing inline/devil\'s-advocate record');
+  const planLRound2 = gateRow(/plan\s*l.*round\s*2/i);
+  assert.ok(planLRound2 && /delegate/i.test(planLRound2), 'ax-review: Plan L round-2 gate row must delegate step 3');
+  const otherReReviews = gateRows.find((line) => /re-review/i.test(line) && /inline/i.test(line) && !/delegate/i.test(line));
+  assert.ok(otherReReviews && /devil's-advocate.*mandatory/i.test(otherReReviews), 'ax-review: other re-review gate row missing inline + mandatory devil\'s-advocate record');
+  assert.ok(!reviewSkill.includes('Plans: ALWAYS DELEGATE, never inline or waive'), 'ax-review: unqualified ALWAYS DELEGATE sentence remains');
   assert.ok(review.match(/absent -> REVIEW INCOMPLETE/), 'ax-review: bare INCOMPLETE shorthand remains');
   assert.ok(review.match(/complete --dry-run "<selected plan or S-brief path>"/));
   assertTokens(review, ['`Do nothing`', 'End without commit/push'], 'ax-review: Do nothing row missing');
