@@ -19,10 +19,12 @@ ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
 | Situation | Command |
 | :--- | :--- |
 | New task or ambiguous requirements | `/ax-grill` |
-| Brief is `LOCKED` and needs a technical spec | `/ax-plan` |
+| Brief is `LOCKED`, or `PLANNED` and missing sub-plans | `/ax-plan` |
 | `DRAFT` plan needs pre-code audit | `/ax-resolve` |
 | Plan is `READY`, S brief is `LOCKED`, or resume `IN_PROGRESS` | `/ax-code` |
 | Implementation is `READY_FOR_REVIEW` | `/ax-review` |
+
+`PLANNED` briefs may gain missing sub-plans via `/ax-plan`; `PLANNED` -> `LOCKED` happens only on `/ax-code` reset/full-flow paths, never as an `/ax-grill` resume downgrade. A `READY_FOR_REVIEW` S brief missing `## Implementation Steps` routes to `/ax-grill` without a status change, and `IN_PROGRESS` S briefs only offer recovery prompts (resume, reset to `LOCKED`, or stop).
 
 Sample outputs: [example-brief.md](docs/examples/example-brief.md) · [example-plan.md](docs/examples/example-plan.md)
 
@@ -44,6 +46,8 @@ Full guide: [EN](https://emngny.github.io/axis-skills/axis-howto.en.html) · [TR
 node .axis/axis.mjs next .axis/work
 ```
 
+The same `axis.mjs` CLI also exposes `discover`, `select`, `set-status`, `complete`, and `archive`.
+
 ## Update
 
 ```sh
@@ -55,8 +59,8 @@ npx skills update --source emngny/axis-skills -g
 
 ## Supported environments
 
-- Hosts with subagent tools run the full delegation path in `/ax-resolve` and `/ax-review`.
-- Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories) before READY or PASSED.
+- Hosts with subagent tools delegate token-heavy reading/search/verification and plan reviews to a subagent; inline exceptions include `READY_FOR_REVIEW` S-brief inspection, `/ax-resolve` Audit again re-audits, `/ax-review` fix-loop re-reviews, and fallback to inline adversarial audit after a subagent error. No `PASSED` or `DONE` without an inspection record, subagent or inline.
+- Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories, including skipped step and half-specified contract) before `READY`, `PASSED`, or `DONE`.
 - Hosts without a native question tool fall back to plain-text questions.
 - Skill loading is host-adaptive: the host `skill` tool when available, then the host's equivalent skill-loading mechanism, then reading the installed `SKILL.md` under project `.agents/skills/` or global `~/.agents/skills/`, then a printed handoff block fallback. Lazy `references/detail.md` reading was verified only on OpenCode 2.6.7 (spike); other hosts may preload or copy skill files differently.
 - Sync resolves the canonical `axis.mjs` and `shared.md` in order: sibling-relative `../ax-init/`, project `<axis_root>/.agents/skills/ax-init/`, then global `~/.agents/skills/ax-init/`; a non-sibling winner is announced (`Canonical <file> resolved via <path>`), and total failure warns once per chat with `sync check skipped: canonical axis.mjs not found` plus tried paths.
@@ -75,9 +79,10 @@ npx skills update --source emngny/axis-skills -g
 
 ## What we did well
 
-- **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan or an eligible `LOCKED` S brief; explicitly selected `IN_PROGRESS` work can resume with READY provenance (`.agents/skills/ax-code/SKILL.md`).
+- **Implementation waits for READY** — `/ax-code` starts only from a `Status: READY` plan or an eligible `LOCKED` S brief; explicitly selected `IN_PROGRESS` work can resume with READY provenance, while recovery-only records prompt to resume or reset `IN_PROGRESS` S briefs and empty records route through dated brief candidates to `/ax-grill` or `/ax-plan` (`.agents/skills/ax-code/SKILL.md`).
 - **Size-based fresh-chat handoffs** — `S` briefs continue in the same chat through `/ax-review`. `M` work (<=5 files, <=8 steps) keeps `ax-plan`, `ax-resolve`, and `ax-code` in one chat and recommends a fresh chat before `/ax-review`. `L` plans recommend a fresh chat after `/ax-resolve` and after `/ax-code`, printing a copy-pasteable handoff block (`.agents/skills/ax-resolve/SKILL.md`, `.agents/skills/ax-code/SKILL.md`).
-- **Safe, atomic archiving** — after review marks every plan and brief `DONE`, `axis.mjs archive` verifies the full chain is `DONE` and checks for `archive/` collisions before moving a single file.
+- **Safe, atomic archiving** — `/ax-review` runs `axis.mjs complete` to mark `DONE` and archive on rollup (or for an S brief); `axis.mjs archive` moves an already-`DONE` chain after verifying the full chain is `DONE` and checking for `archive/` collisions before moving a single file.
+- **Commit and push guards** — at a `DONE` finish, when committable in-scope changes exist, review offers commit/push options; pushing to the default branch always asks, and a stored `working-tree` scope falls back to the scope question when the committed in-scope diff is non-empty (`.agents/skills/ax-review/references/detail.md`).
 - **Adversarial inline fallback** — when a host lacks subagent tools, inline audits require a devil's-advocate section with at least 2 `file:line`-referenced challenges from different categories before `READY` or `PASSED`.
 - **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
 - **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief's `## Test Waiver` section waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
@@ -89,7 +94,7 @@ There are great agent skill packs out there. Here is where AXIS intentionally dr
 | Aspect | `axis-skills` | `obra/superpowers` | `mattpocock/skills` |
 | :--- | :--- | :--- | :--- |
 | **Core promise** | Tight, artifact-backed pipeline from discovery to reviewed diff | Broad TDD-centered development methodology | Fast, minimal-ceremony developer skills |
-| **State & transition guard** | **`axis.mjs` state machine** (`set-status` + `archive`) rejects illegal transitions & unsafe archives | Prompt-based workflow discipline | Prompt/markdown-based skills |
+| **State & transition guard** | **`axis.mjs` state machine** (`set-status` + `complete` + `archive`) rejects illegal transitions & unsafe archives | Prompt-based workflow discipline | Prompt/markdown-based skills |
 | **Pre-code plan audit** | Dedicated **`/ax-resolve`** zero-context audit gate before coding | Plan & subagent review steps inside the flow | Spec & ticket breakdown (`/to-spec`, `/to-tickets`) |
 | **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
 | **Footprint & setup** | **6 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |

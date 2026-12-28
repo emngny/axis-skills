@@ -334,16 +334,16 @@
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). <code>/ax-resolve</code> ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir.</p>
+        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). L planlar için <code>/ax-resolve</code> sonrasında ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir. S brief'ler /ax-review'a kadar aynı sohbette kalır.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
-        <p>Çok dosya okuma, sembol tarama, uzun test logları ve büyük <code>git diff</code> incelemeleri destekleyen ortamlarda subagent'a devredilir; ana sohbete sadece kısa özet döner. Oturumlar yalnızca aynı brief içinde yeniden kullanılır; farklı brief her zaman yeni subagent oturumu alır.</p>
-        <p>Subagent aracı olmayan hostlar aynı denetimleri satır içi (inline) çalıştırır. Inspection kaydı yine zorunludur ve inline denetimler şeytanın avukatı bölümü içermelidir: plan READY olmadan veya review geçmeden önce, farklı kategorilerden (sınır değer, hata yolu, test boşluğu, varsayım kırma, kapsam kaçağı, sahte-yeşil test, kaçırılan değişim kaynağı) dosya:satır referanslı en az iki meydan okuma kaydedilmelidir.</p>
+        <p>Çok dosya okuma, sembol tarama, uzun test logları ve büyük <code>git diff</code> incelemeleri destekleyen ortamlarda subagent'a devredilir; ana sohbete sadece kısa özet döner. Oturumlar yalnızca aynı brief içinde yeniden kullanılır; farklı brief her zaman yeni subagent oturumu alır. Satır içi istisnalar READY_FOR_REVIEW S brief incelemesi, Audit again yeniden denetimleri, fix-loop yeniden incelemeleri ve subagent hatası sonrası satır içi çekişmeli denetime geri dönüşü içerir; inceleme kaydı (subagent veya satır içi) olmadan PASSED veya DONE yoktur. DONE bitişinde commit ve push seçenekleri sunulur; varsayılan dala push her zaman sorar ve kayıtlı working-tree kapsamı, kapsam içi commit'li diff boş değilse kapsam sorusuna geri düşer..</p>
+        <p>Subagent aracı olmayan hostlar aynı denetimleri satır içi (inline) çalıştırır. Inspection kaydı yine zorunludur ve inline denetimler şeytanın avukatı bölümü içermelidir: READY, PASSED veya DONE öncesinde, farklı kategorilerden (sınır değer, hata yolu, test boşluğu, varsayım kırma, kapsam kaçağı, atlanan adım, yarım belirtilmiş sözleşme, sahte-yeşil test, kaçırılan değişim kaynağı) dosya:satır referanslı en az iki meydan okuma kaydedilmelidir.</p>
       </div>
       <div class="rule-card">
         <h3>Hızlı Çoktan Seçmeli Akış</h3>
-        <p>Tüm sorular ve sonraki adım önerileri aracın yerel soru arayüzüyle, çoktan seçmeli ve bir tanesi <code>(Recommended)</code> (önerilen) işaretli olarak sunulur; böyle bir araç yoksa aynı sorular düz metinle sorulur. Hatırlama seçenekleri işaretsiz eklenir.</p>
+        <p>Tüm sorular ve sonraki adım önerileri aracın yerel soru arayüzüyle, çoktan seçmeli ve bir tanesi <code>(Recommended)</code> (önerilen) işaretli olarak sunulur; böyle bir araç yoksa aynı sorular düz metinle sorulur. Hatırlama seçenekleri işaretsiz eklenir; bir soruda 4'ten az seçenek varsa hatırlama varyantları düşürülür; ancak yazılı always-wording yine tercihi kaydeder ve tek seferlik seçimler hiçbir şey yazmaz.</p>
       </div>
     </div>
 
@@ -384,7 +384,7 @@
 
       <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Kapsamı Tamamen Net Küçük Bug Fix</div>
-        <div class="scenario-desc">ax-grill boyuta göre sınıflandırır (<code>**Size:**</code> S/M/L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır.</div>
+        <div class="scenario-desc">ax-grill <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır.</div>
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
@@ -409,7 +409,7 @@
           <span class="reset-badge">↻ Yeni Sohbet (önerilen)</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-code</code> bir <code>Status: READY</code> planla (veya açıkça seçilen <code>LOCKED</code> S brief ile) başlar; açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeni doğrulanarak devam edilebilir. Hızlı işlerde bile <code>/ax-resolve</code> çalıştırmak unutulan edge-case ve unit testleri yakalar. Review geçtikten sonra <code>axis.mjs archive</code>, biten brief ve planları <code>archive/</code> altına taşır.</p>
+        <p class="scenario-note"><strong>İpucu:</strong> <code>/ax-code</code> bir <code>Status: READY</code> planla (veya açıkça seçilen <code>LOCKED</code> S brief ile) başlar; açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeni doğrulanarak devam edilebilir. Onaylı S istisnası /ax-plan ve <code>/ax-resolve</code> adımlarını atlar. Hiç kayıt yoksa /ax-code tarihli brief adaylarını sunar, sonra /ax-grill veya /ax-plan yönlendirir; IN_PROGRESS brief'ler yalnızca kurtarma (recovery) seçenekleri alır. Review geçtikten sonra axis.mjs complete planı veya S brief'i DONE yapar ve tamamlanan zincirleri arşivler; <code>axis.mjs archive</code> zaten DONE olan zinciri <code>archive/</code> altına taşır.</p>
       </div>
 
       <div id="sc-handoff" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-handoff" tabindex="0">
@@ -425,7 +425,7 @@
 
       <div id="sc-review" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-review" tabindex="0">
         <div class="scenario-title">Mevcut Değişiklikleri veya PR'ı Denetleme</div>
-        <div class="scenario-desc">Mevcut değişiklikleri veya PR'ı incelemek için AXIS kurulumu ve ilgili plan gereklidir. Kurulum yoksa <code>/ax-init</code> çalıştır. Plan yoksa brief'i kontrol et: brief de yoksa önce <code>/ax-grill</code> çalıştır; ardından <code>/ax-plan</code> ile planı oluştur. Durum değiştiren bir review için plan <code>READY_FOR_REVIEW</code> olmalıdır; durumu değiştirmeden <code>READY</code> planı incelemek için o planın tam yolunu <code>/ax-review</code> ile açıkça seçin.</div>
+        <div class="scenario-desc">Mevcut değişiklikleri veya PR'ı incelemek için AXIS kurulumu gereklidir. Kurulum yoksa <code>/ax-init</code> çalıştır. İncelenebilir iş READY_FOR_REVIEW plan veya READY_FOR_REVIEW S brief'tir; ikisi de yoksa brief'i kontrol et: adımları eksik S brief /ax-grill'e yönlendirilir (durum değişmez); brief de yoksa önce <code>/ax-grill</code> çalıştır; aksi halde planı <code>/ax-plan</code> ile oluştur. Durum değiştiren bir review için plan <code>READY_FOR_REVIEW</code> olmalıdır; durumu değiştirmeden <code>READY</code> planı incelemek için o planın tam yolunu <code>/ax-review</code> ile açıkça seçin.</div>
         <div class="scenario-flow">
           <span class="flow-chip">/ax-review</span>
         </div>
@@ -453,7 +453,7 @@
           <span class="skill-cmd">/ax-grill</span>
           <span class="badge gate">Kod & Plan Yazmaz</span>
         </div>
-        <p class="skill-summary">İlgili kod tabanını araştırır, çelişkileri ve eksik edge-case'leri bulur; bağımsız soruları aynı turda, bağımlı soruları sonraki turlarda sorarak kapsamı kilitler.</p>
+        <p class="skill-summary">İlgili kod tabanını araştırır, çelişkileri ve eksik edge-case'leri bulur; sıfır açık nokta kalana kadar her turda tam olarak bir frontier sorusu sorarak kapsamı kilitler.</p>
         <ul class="meta-list">
           <li><strong>Üretir:</strong> <code>.axis/work/01-YYYY-MM-DD-&lt;topic&gt;-brief.md</code>; <code>GLOSSARY.md</code> ve ADR dosyaları yalnızca onayınızla güncellenir.</li>
           <li><strong>ADR:</strong> 3 şartı sağlayan kararlar için "ADR'yi şimdi kaydet / yalnızca brief'e not düş / atla" sorulur; kaydedilenler <code>ADR Needed</code> altında <code>Recorded: &lt;yol&gt;</code> olarak görünür.</li>
@@ -480,7 +480,7 @@
         <p class="skill-summary">Planı sıfır bağlamlı geliştirici gözüyle denetler. Nesnel açıkları doğrudan <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> içine yamar, sadece karar gereken ödünleşmeleri sorar.</p>
         <ul class="meta-list">
           <li><strong>Üretir:</strong> Güncellenmiş <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> (<code>Status: READY</code>) + 3-5 maddelik özet.</li>
-          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar (host-adaptive yükleme, handoff bloğu yedeği); <code>/ax-code</code> için.</li>
+          <li><strong>Sonrası:</strong> M planlar için bu sohbette <code>/ax-code</code> ile devam etmeyi önerir; diğerlerinde /ax-code için yeni sohbet önerilir; veya aynı sohbette devam edilebilir (host-adaptive yükleme, handoff bloğu yedeği).</li>
         </ul>
       </div>
 
@@ -489,10 +489,10 @@
           <span class="skill-cmd">/ax-code</span>
           <span class="badge code">Uygulama & Test</span>
         </div>
-        <p class="skill-summary"><code>Status: READY</code> planıyla başlar veya açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
+        <p class="skill-summary"><code>Status: READY</code> planıyla veya açıkça seçilen LOCKED S brief ile başlar (tek uygun aday READY plan gibi otomatik seçilir), açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
         <ul class="meta-list">
           <li><strong>Kısıt:</strong> Plan dışı refactor veya mimari değişiklik yasak; çelişki çıkarsa durup sorar.</li>
-          <li><strong>Sonrası:</strong> Yeni sohbet (önerilen) veya aynı sohbette devam etmeyi sunar (host-adaptive yükleme, handoff bloğu yedeği); <code>/ax-review</code> için.</li>
+          <li><strong>Sonrası:</strong> S brief'ler için bu sohbette <code>/ax-review</code> ile devam etmeyi önerir; planlar için /ax-review adımına yeni sohbet önerilir; veya aynı sohbette devam edilebilir (host-adaptive yükleme, handoff bloğu yedeği).</li>
         </ul>
       </div>
 
@@ -501,7 +501,7 @@
           <span class="skill-cmd">/ax-review</span>
           <span class="badge gate">Denetim + Onaylı Düzeltmeler</span>
         </div>
-        <p class="skill-summary"><code>git diff</code> çıktısını (multi-repo'da her etkilenen repoda) <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code>, güvenlik, performans, test ve sözlük açısından denetler.</p>
+        <p class="skill-summary">Her değişim kaynağını (<code>commit'li, staged, unstaged, untracked</code>) pathspec başına, multi-repo'da her etkilenen repoda denetler; <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code>, güvenlik, performans, test ve sözlük açısından inceler.</p>
         <ul class="meta-list">
           <li><strong>Çıktı:</strong> <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> (boş katmanlar yazılmaz).</li>
           <li><strong>Kısıt:</strong> Stil/format eleştirisi yapmaz; onay almadan kodu değiştirmez.</li>
@@ -517,6 +517,7 @@
         <pre>~/.agents/skills/
 ├── ax-init/SKILL.md
 ├── ax-init/axis.mjs
+├── ax-init/shared.md
 ├── ax-init/references/detail.md
 ├── ax-grill/SKILL.md
 ├── ax-grill/references/detail.md
