@@ -433,7 +433,7 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
 test('Skill loading chain canonical contract lives in shared.md', () => {
   const shared = sharedText();
   const loading = sharedSection('Skill loading').join('\n');
-  for (const token of [/## Skill loading/, /host equivalent/, /read installed/, /handoff block/, /Skill loading fallback: <name> via <step>/, /\.agents\/skills\//, /~\/\.agents\/skills\//, /SKILL\.md.*pointers.*missing/]) {
+  for (const token of [/## Skill loading/, /host equivalent/, /read installed/, /handoff block/, /Skill loading fallback: <name> via <step>/, /\.agents\/skills\//, /~\/\.agents\/skills\//, /SKILL\.md.*pointers.*[Mm]issing/]) {
     assert.match(loading, token, `shared Skill loading: missing ${token}`);
   }
   for (const token of [/native question tool/, /\(Recommended\)/, /plain text/]) {
