@@ -1382,6 +1382,11 @@ test('skills honor persistent preferences from context.md', () => {
   assert.ok(codePlanQ > -1 && texts['ax-code'].split('For a plan: native question tool').length === 2, 'ax-code: plan question missing or not unique');
   assert.ok(codePlanQ > codeNotice, 'ax-code: plan question must follow fresh-chat notice bullet');
   assert.ok(texts['ax-code'].indexOf('- For a plan: read `**Size:**`') > -1 && texts['ax-code'].indexOf('- For a plan: read `**Size:**`') < codeNotice, 'ax-code: plan Size reading must be first step-5 bullet');
+  const codeHost = texts['ax-code'].indexOf('Linked brief `Host subagents:` supported');
+  const codeSAuto = texts['ax-code'].indexOf('`auto-continue=on` + S brief');
+  assert.ok(codeHost > -1 && codeHost < codeSAuto && codeHost < codeNotice, 'ax-code: host-supported branch must precede auto-continue bullets');
+  const hostPlan = texts['ax-plan'].indexOf('Linked brief `Host subagents:` supported');
+  assert.ok(hostPlan > -1 && hostPlan < texts['ax-plan'].indexOf('- If the plan `**Size:** M'), 'ax-plan: host-supported branch must precede M auto-load');
   for (const key of ['review-scope', 'commit', 'push-default-branch']) {
     assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
   }

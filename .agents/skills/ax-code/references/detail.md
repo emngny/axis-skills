@@ -87,6 +87,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - `Continue despite contradiction` -> plan records `- Deviation: <contradiction + touched files>` in Verification; `S` reports the deviation in chat only (brief body unchanged); continue.
 5. **Report & Handoff:** Print concise summary of modified/created files + verification results.
    - For a plan: read `**Size:**` from the selected plan header; missing/unrecognized -> L.
+   - Linked brief `Host subagents:` supported -> load `ax-review` per ../ax-init/shared.md §Skill loading same chat without asking (before auto-continue branches; no ignored-notice on this branch; applies to S briefs too).
    - `auto-continue=on` + S brief -> load `ax-review` per ../ax-init/shared.md §Skill loading unasked (`Preference applied: auto-continue=on`).
    - `auto-continue=on` + plan (any Size, or missing/unrecognized) -> print `auto-continue ignored for fresh-chat handoff` only when stored on, then ask the plan question below.
    - At `ask`, add `Continue and remember auto-continue` (not Recommended) if cap allows (4->5), else always-wording saves `auto-continue=on`.

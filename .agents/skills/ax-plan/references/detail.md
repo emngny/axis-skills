@@ -80,6 +80,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.
 5. **Handoff:**
+   - Linked brief `Host subagents:` supported -> load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat without asking (before M/auto-continue/ask/split-listing branches).
    - If the plan `**Size:** M`, load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat without asking; never print handoff question for M work.
    - `auto-continue=on` -> load `ax-resolve` unasked per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not Recommended) if host cap allows (3->4), else always-wording (`Preference saved: <key>=<value>`).
