@@ -2595,7 +2595,8 @@ test('axis.mjs select --json derives skill pools and non-explicit decisions', ()
     assert.equal(resolve.action, 'auto-select');
     assert.deepEqual(resolve.pool, [rec('02-2026-01-01-draft-plan.md', 'DRAFT_PLAN', true, 'DRAFT plan', '/ax-resolve 02-2026-01-01-draft-plan.md')]);
     const code = read(['code', dir]);
-    assert.equal(code.action, 'ask');
+    assert.equal(code.action, 'route');
+    assert.equal(code.route, 'recovery-only');
     assert.deepEqual(code.pool, [
       rec('01-2026-01-01-s-brief.md', 'LOCKED_S_BRIEF', true, 'LOCKED S brief with Implementation Steps', '/ax-code 01-2026-01-01-s-brief.md'),
       rec('02-2026-01-01-ready-plan.md', 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', '/ax-code 02-2026-01-01-ready-plan.md'),
@@ -2841,6 +2842,34 @@ test('axis.mjs select --json routes code recovery-only when pool empty and recov
   });
 });
 
+test('axis.mjs select --json arg-less keeps pool priority when only IN_PROGRESS_PLAN recovery exists', () => {
+  const base = {
+    '01-2026-01-01-planned-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-ready-plan.md\n',
+    '02-2026-01-01-ready-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-planned-brief.md\n',
+    '02-2026-01-01-wip-plan.md': '# Plan\n**Status:** IN_PROGRESS\n**Implementation started from:** READY\n',
+  };
+  withAxisDir(base, (dir, axis) => {
+    const r = axis(['select', '--json', 'code', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.pool.length, 1);
+    assert.equal(out.recovery.length, 1);
+    assert.equal(out.recovery[0].kind, 'IN_PROGRESS_PLAN');
+    assert.equal(out.action, 'auto-select');
+  });
+  withAxisDir({
+    ...base,
+    '01-2026-01-01-planned-second-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-ready-second-plan.md\n',
+    '02-2026-01-01-ready-second-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-planned-second-brief.md\n',
+  }, (dir, axis) => {
+    const r = axis(['select', '--json', 'code', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.pool.length, 2);
+    assert.equal(out.action, 'ask');
+  });
+});
+
 test('axis.mjs select --json handles explicit matches, special routes, and explicit errors', () => {
   withAxisDir({ ...selectFixture(), 'notes.md': '# Notes\n' }, (dir, axis) => {
     const read = (args) => {
@@ -2871,11 +2900,18 @@ test('axis.mjs select --json handles explicit matches, special routes, and expli
     const reviewReady = read(['review', dir, '02-2026-01-01-ready-plan.md']);
     assert.equal(reviewReady.action, 'proceed');
     assert.equal(reviewReady.reason, 'inspection-mode');
-    const codeStop = read(['code', dir, '02-2026-01-01-markerless-plan.md']);
-    assert.equal(codeStop.action, 'stop');
-    assert.equal(codeStop.reason, 'IN_PROGRESS without READY provenance marker');
-    assert.equal(codeStop.route, '/ax-code 02-2026-01-01-markerless-plan.md');
-    assert.equal(codeStop.explicit.name, '02-2026-01-01-markerless-plan.md');
+    const codeMarkerless = read(['code', dir, '02-2026-01-01-markerless-plan.md']);
+    assert.equal(codeMarkerless.action, 'route');
+    assert.equal(codeMarkerless.route, 'recovery-only');
+    assert.equal(codeMarkerless.explicit.kind, 'MARKERLESS_IN_PROGRESS');
+    assert.equal(codeMarkerless.explicitError, null);
+    for (const [name, kind] of [['01-2026-01-01-wip-s-brief.md', 'IN_PROGRESS_S_BRIEF'], ['01-2026-01-01-wip-brief.md', 'IN_PROGRESS_BRIEF']]) {
+      const routed = read(['code', dir, name]);
+      assert.equal(routed.action, 'route', name);
+      assert.equal(routed.route, 'recovery-only', name);
+      assert.equal(routed.explicit.kind, kind, name);
+      assert.equal(routed.explicitError, null, name);
+    }
     const crossKind = [
       ['resolve', '01-2026-01-01-s-brief.md', '/ax-code 01-2026-01-01-s-brief.md'],
       ['resolve', '02-2026-01-01-rfr-plan.md', '/ax-review 02-2026-01-01-rfr-plan.md'],

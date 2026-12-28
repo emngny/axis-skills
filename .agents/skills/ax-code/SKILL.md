@@ -29,9 +29,9 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
   `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
 - `action:route`: BLOCKED -> `next` verbatim; `route:empty-records`/`route:recovery-only` -> branches below.
 - Explicit path missing/outside -> stop, report; never candidate-listing fallback (ADR-0006). Filename unmatched -> stop, report name + `no matching entry`.
-  `eligible:false` explicit -> stop, report `reason` verbatim, never offer.
-- `recovery[]` feeds only `MARKERLESS_IN_PROGRESS`/`IN_PROGRESS_*_BRIEF` branches below (`needsGitCheck:true` -> branches below); `IN_PROGRESS_PLAN` own branch.
-- `route:recovery-only` -> detail Artifact Identity recovery branches in order (listing/recovery prompts and BLOCKED_READY_PLAN first, then IN_PROGRESS_PLAN resume prompt).
+  `eligible:false` explicit -> stop, report `reason` verbatim, never offer; except code recovery kinds routed with `route:recovery-only` (explicit record feeds its detail branch).
+- `recovery[]` feeds only `MARKERLESS_IN_PROGRESS`/`IN_PROGRESS_*_BRIEF` branches below (`needsGitCheck:true` -> branches below); `IN_PROGRESS_PLAN` own branch; explicit recovery record -> enter that kind's detail branch directly (path already selected).
+- `route:recovery-only` -> detail Artifact Identity recovery branches in order (listing/recovery prompts and BLOCKED_READY_PLAN first, then IN_PROGRESS_PLAN resume prompt); explicit record present -> skip listing/which-path steps for that kind; action prompts unchanged.
 - No records at all (select `route:empty-records`) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
 
 ## Hard Gates

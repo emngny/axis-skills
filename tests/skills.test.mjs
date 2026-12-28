@@ -429,6 +429,8 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
   assert.ok(code.includes('+ `route` verbatim (follow `route`)'));
   assert.ok(code.includes('`action:route`') && code.includes('BLOCKED -> `next` verbatim') && code.includes('`route:empty-records`') && code.includes('`route:recovery-only`') && code.includes('detail Artifact Identity recovery branches') && code.includes('No records at all (select `route:empty-records`)'), 'ax-code: route mapping missing');
   assert.ok(code.indexOf('- `route:recovery-only` -> detail') < code.indexOf('- No records at all (select `route:empty-records`)'), 'ax-code: recovery-only bullet must precede empty-records bullet');
+  assert.ok(code.includes('explicit recovery record -> enter that kind') && code.includes('skip listing/which-path steps for that kind'), 'ax-code: routed explicit recovery consumption missing');
+  assertTokens(fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'references', 'detail.md'), 'utf8'), ['Explicit routed recovery record', "skip that branch's list-all/which-path steps"], 'ax-code detail: routed explicit recovery missing');
 });
 test('Skill loading chain canonical contract lives in shared.md', () => {
   const shared = sharedText();

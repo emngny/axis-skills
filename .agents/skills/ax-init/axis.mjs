@@ -785,6 +785,11 @@ function selectDecision(skill, workDir, explicit) {
       result.route = record.next;
       return result;
     }
+    if (skill === 'code' && (record.kind === 'MARKERLESS_IN_PROGRESS' || record.kind === 'IN_PROGRESS_S_BRIEF' || record.kind === 'IN_PROGRESS_BRIEF')) {
+      result.action = 'route';
+      result.route = 'recovery-only';
+      return result;
+    }
     if (skill === 'review') {
       if (record.kind === 'LOCKED_S_BRIEF') {
         result.action = 'route';
@@ -814,7 +819,10 @@ function selectDecision(skill, workDir, explicit) {
     }
     return result;
   }
-  if (pool.length === 1) {
+  if (skill === 'code' && result.recovery.some((r) => r.kind !== 'IN_PROGRESS_PLAN')) {
+    result.action = 'route';
+    result.route = 'recovery-only';
+  } else if (pool.length === 1) {
     result.action = 'auto-select';
   } else if (pool.length > 1) {
     result.action = 'ask';

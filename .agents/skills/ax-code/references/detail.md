@@ -3,6 +3,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
 
 ## Artifact Identity
 - Selected `LOCKED_S_BRIEF` with Implementation Steps -> proceed without a plan; cancel -> stop.
+- Explicit routed recovery record (`route:'recovery-only'` + `explicit`): enter branch by `explicit.kind` directly; skip that branch's list-all/which-path steps (path already selected); its action prompts still run.
 - `MARKERLESS_IN_PROGRESS` (`eligible:false`) -> never resume, recovery prompt only.
   - Before any selection, list every markerless `IN_PROGRESS` plan by exact resolved path (plain text, one per line).
   - Ask: `Stop here (Recommended)`, `Reset to READY (no code written)`, `Return plan to DRAFT and run ax-resolve`.
