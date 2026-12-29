@@ -309,6 +309,21 @@ test('mode selects prompt, env contract, and AXIS setup', async () => {
         assert.ok(context.includes('node verify.mjs'), context);
         assert.ok(context.includes('**axis-sync:** update'), context);
         assert.ok(context.includes('**auto-continue:** on'), context);
+        assert.ok(context.includes('**learning-loop:** off'), context);
+        assert.ok(context.includes('**review-scope:** working-tree'), context);
+        assert.ok(context.includes('**commit:** never'), context);
+        assert.ok(context.includes('**push-default-branch:** blocked'), context);
+        const agents = fs.readFileSync(path.join(axisWork, 'AGENTS.md'), 'utf8');
+        for (const token of [
+          'never call the question tool',
+          'select the `(Recommended)` option automatically',
+          'continue in this chat',
+          'Finish review',
+          'never commit or push',
+          'Never edit verify.mjs',
+        ]) {
+          assert.ok(agents.includes(token), `AGENTS.md missing token: ${token}`);
+        }
         assert.ok(fs.existsSync(path.join(axisWork, '.axis', 'axis.mjs')));
         const glossary = fs.readFileSync(path.join(axisWork, '.axis', 'GLOSSARY.md'), 'utf8');
         assert.ok(glossary.includes('ADR index'), glossary);
@@ -327,6 +342,7 @@ test('mode selects prompt, env contract, and AXIS setup', async () => {
         assert.equal(freeVals.id, 'trivial-1');
         assert.ok(!fs.existsSync(path.join(freeWork, '.agents')));
         assert.ok(!fs.existsSync(path.join(freeWork, '.axis')));
+        assert.ok(!fs.existsSync(path.join(freeWork, 'AGENTS.md')));
         assert.ok(!fs.existsSync(path.join(freeWork, 'docs', 'adr', 'README.md')));
       } finally {
         for (const root of kept) fs.rmSync(root, { recursive: true, force: true });

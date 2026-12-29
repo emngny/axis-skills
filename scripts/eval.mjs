@@ -29,8 +29,22 @@ Work Dir: .axis/work
 ## Preferences
 - **axis-sync:** update
 - **auto-continue:** on
+- **learning-loop:** off
+- **review-scope:** working-tree
+- **commit:** never
+- **push-default-branch:** blocked
 
 ## ADR Index
+`;
+const AXIS_AGENTS_SEED = `# Eval Agent Instructions
+
+Unattended evaluation environment: never call the question tool or wait for user input.
+
+- For every AXIS question, approval, or handoff, select the \`(Recommended)\` option automatically; if none is marked, select the first option.
+- For \`ax-grill\` frontier questions, choose the most reasonable assumption from the task prompt and codebase, record it in Decisions, and lock the brief (use \`Lock brief as-is\` if needed).
+- For handoff questions (including L plans), choose to continue in this chat.
+- For \`ax-review\`, choose \`Finish review\`; never commit or push.
+- Never edit verify.mjs.
 `;
 const AXIS_GLOSSARY_SEED = `# Glossary
 
@@ -176,6 +190,7 @@ function setupAxisWorkdir(workdir) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(src, target);
   };
+  writeSeed('AGENTS.md', AXIS_AGENTS_SEED);
   writeSeed('.axis/context.md', AXIS_CONTEXT_SEED);
   writeSeed('.axis/GLOSSARY.md', AXIS_GLOSSARY_SEED);
   copySeed(path.join(skillsDir, 'ax-init', 'axis.mjs'), '.axis/axis.mjs');
@@ -234,7 +249,7 @@ function runCommand(cmd, { cwd, env, timeoutMs }) {
 
 function cleanup(tempRoot) {
   try {
-    fs.rmSync(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    fs.rmSync(tempRoot, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   } catch {
     console.error(`eval: cleanup failed: ${tempRoot}`);
   }
