@@ -73,6 +73,44 @@ test('axis.mjs rejects non-dated filenames in set-status', () => {
   assert.ok(result.stderr.includes('requires a dated brief or plan filename'), result.stderr);
   assert.equal(files['plan.md'], fixture);
 });
+test('axis.mjs loose dated artifacts stay discoverable without renaming', () => {
+  const brief = '01-2026-12-29-loose-brief.md';
+  const plan = '02-2026-12-29-loose-freshplan.md';
+  const files = {
+    [brief]: `# Brief\n**Status:** PLANNED\n**Plan:** ${plan}\n`,
+    [plan]: `# Plan\n**Status:** READY\n**Brief:** ${brief}\n`,
+    '01-notes.md': '# Brief\n**Status:** LOCKED\n**Size:** S\n## Implementation Steps\n- x\n',
+    '02-notes.md': '# Plan\n**Status:** DRAFT\n',
+    '02-2026-12-29-.md': '# Plan\n**Status:** DRAFT\n',
+  };
+  withAxisDir(files, (dir, axis) => {
+    const disc = JSON.parse(axis(['discover', '--json', dir]).stdout);
+    assert.deepEqual(disc.map((r) => r.name), [brief, plan], 'loose brief+plan discover');
+    assert.equal(disc.find((r) => r.name === plan).kind, 'READY_PLAN');
+    assert.ok(!disc.some((r) => r.name.includes('notes') || r.name.endsWith('29-.md')), 'undated rejected');
+    const sel = JSON.parse(axis(['select', '--json', 'code', dir, plan]).stdout);
+    assert.equal(sel.action, 'proceed');
+    assert.equal(sel.explicit.name, plan);
+    const nx = JSON.parse(axis(['next', '--json', dir]).stdout);
+    assert.equal(nx.name, plan);
+    assert.equal(nx.kind, 'READY_PLAN');
+    const st = axis(['set-status', plan, 'DRAFT']);
+    assert.equal(st.status, 0, st.stderr);
+    assert.ok(fs.readFileSync(path.join(dir, plan), 'utf8').includes('**Status:** DRAFT'));
+  });
+  const doneBrief = '01-2026-12-29-loose-brief.md';
+  const donePlan = '02-2026-12-29-loose-freshplan.md';
+  withAxisDir({
+    [doneBrief]: `# Brief\n**Status:** DONE\n**Plan:** ${donePlan}\n`,
+    [donePlan]: `# Plan\n**Status:** DONE\n**Brief:** ${doneBrief}\n`,
+  }, (dir, axis) => {
+    const r = axis(['archive', donePlan]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(fs.existsSync(path.join(dir, 'archive', donePlan)), 'loose plan archived');
+    assert.ok(fs.existsSync(path.join(dir, 'archive', doneBrief)), 'loose brief archived');
+    assert.ok(!fs.existsSync(path.join(dir, donePlan)), 'loose plan moved not renamed');
+  });
+});
 test('axis.mjs complete rejects dated plan without Brief link', () => {
   const briefName = '01-2026-01-01-demo-brief.md';
   const planName = '02-2026-01-01-demo-plan.md';
@@ -1076,12 +1114,12 @@ test('axis.mjs discover ignores stray note with duplicate Status and lists READY
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), `READY_PLAN: ${planName}`);
 });
-test('axis.mjs discover ignores dated suffixless file with duplicate Status', () => {
+test('axis.mjs discover scans loose dated suffixless file with duplicate Status', () => {
   const { result } = runAxis(['discover', '.'], {
     '01-2026-01-01-inspection.md': '# Inspection\n\n**Status:** DONE\n**Status:** DRAFT\n',
   });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), 'NONE');
+  assert.equal(result.status, 2, result.stderr);
+  assert.ok(result.stderr.includes('axis: multiple Status lines:'), result.stderr);
 });
 test('axis.mjs discover fails on dated brief with duplicate Status', () => {
   const { result } = runAxis(['discover', '.'], {
@@ -1409,12 +1447,27 @@ test('axis.mjs next routes marked IN_PROGRESS and blocked/stale READY before dra
   });
 });
 test('axis.mjs next --json emits picked decision record with tier', () => {
-  const rec = (name, kind, eligible, reason, next, tier) => ({ name, kind, eligible, reason, next, tier });
+  const rec = (name, kind, eligible, reason, next, tier, records) => { const base = { name, kind, eligible, reason, next, tier }; return { ...base, records: records ?? [base] }; };
   withAxisDir({}, (dir, axis) => {
     const r = axis(['next', '--json', dir]);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), JSON.stringify(rec(null, 'NONE', false, 'no active work', '/ax-grill', '/ax-grill (no active work)')));
-    assert.deepEqual(JSON.parse(r.stdout), rec(null, 'NONE', false, 'no active work', '/ax-grill', '/ax-grill (no active work)'));
+    assert.equal(r.stdout.trim(), JSON.stringify(rec(null, 'NONE', false, 'no active work', '/ax-grill', '/ax-grill (no active work)', [])));
+    assert.deepEqual(JSON.parse(r.stdout), rec(null, 'NONE', false, 'no active work', '/ax-grill', '/ax-grill (no active work)', []));
+  });
+  withAxisDir({
+    '01-2026-01-01-main-brief.md': '# Brief\n**Status:** PLANNED\n**Plan:** 02-2026-01-01-a-plan.md\n**Plan:** 02-2026-01-01-b-plan.md\n',
+    '02-2026-01-01-b-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-main-brief.md\n',
+    '02-2026-01-01-a-plan.md': '# Plan\n**Status:** READY\n**Brief:** 01-2026-01-01-main-brief.md\n',
+  }, (dir, axis) => {
+    const r = axis(['next', '--json', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    const a = rec('02-2026-01-01-a-plan.md', 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', '/ax-code 02-2026-01-01-a-plan.md', '/ax-code');
+    const b = rec('02-2026-01-01-b-plan.md', 'READY_PLAN', true, 'READY plan, Depends-On prerequisites DONE', '/ax-code 02-2026-01-01-b-plan.md', '/ax-code');
+    assert.equal(out.records.length, 2);
+    assert.deepEqual(out.records, [{ name: a.name, kind: a.kind, eligible: a.eligible, reason: a.reason, next: a.next, tier: a.tier }, { name: b.name, kind: b.kind, eligible: b.eligible, reason: b.reason, next: b.next, tier: b.tier }]);
+    const { records, ...top } = out;
+    assert.deepEqual(top, out.records[0]);
   });
   withAxisDir({
     '02-2026-12-23-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
@@ -2894,7 +2947,7 @@ test('axis.mjs select --json arg-less keeps pool priority when only IN_PROGRESS_
 });
 
 test('axis.mjs select --json handles explicit matches, special routes, and explicit errors', () => {
-  withAxisDir({ ...selectFixture(), 'notes.md': '# Notes\n' }, (dir, axis) => {
+  withAxisDir({ ...selectFixture(), 'notes.md': '# Notes\n', '02-2026-01-01-statusless.md': '# Plan\nno status\n' }, (dir, axis) => {
     const read = (args) => {
       const r = axis(['select', '--json', ...args]);
       assert.equal(r.status, 0, r.stderr);
@@ -2951,6 +3004,9 @@ test('axis.mjs select --json handles explicit matches, special routes, and expli
       assert.equal(out.action, 'stop', `${skill} ${name}`);
       assert.equal(out.reason, 'explicit record outside skill pool', `${skill} ${name}`);
       assert.equal(out.route, route, `${skill} ${name}`);
+      assert.ok(Array.isArray(out.candidates) && out.candidates.length > 0, `${skill} ${name}: candidates`);
+      assert.ok(out.candidates.some((c) => c.name === '02-2026-01-01-ready-plan.md' && c.path === path.resolve(dir, c.name)), `${skill} ${name}: candidates ready record`);
+      assert.deepEqual(out.candidates.find((c) => c.name === '02-2026-01-01-statusless.md'), { name: '02-2026-01-01-statusless.md', kind: 'plan', eligible: false, reason: 'no decision record', next: null, path: path.resolve(dir, '02-2026-01-01-statusless.md') });
     }
     for (const [skill, name] of [
       ['resolve', '02-2026-01-01-draft-plan.md'],
@@ -2963,20 +3019,28 @@ test('axis.mjs select --json handles explicit matches, special routes, and expli
     assert.equal(read(['code', dir, '02-2026-01-01-wip-plan.md']).action, 'proceed');
     const byPath = read(['plan', dir, path.join(dir, '01-2026-01-01-locked-brief.md')]);
     assert.equal(byPath.action, 'proceed');
+    const assertCandidates = (out, label) => {
+      assert.equal(out.action, 'stop', label);
+      assert.ok(Array.isArray(out.candidates) && out.candidates.length > 0, `${label}: candidates non-empty`);
+      const names = out.candidates.map((c) => c.name);
+      assert.deepEqual(names, [...names].sort(), `${label}: candidates sorted`);
+      assert.ok(out.candidates.some((c) => c.name === '02-2026-01-01-ready-plan.md' && c.eligible === true && c.path === path.resolve(dir, c.name)), `${label}: ready candidate with path`);
+      assert.deepEqual(out.candidates.find((c) => c.name === '02-2026-01-01-statusless.md'), { name: '02-2026-01-01-statusless.md', kind: 'plan', eligible: false, reason: 'no decision record', next: null, path: path.resolve(dir, '02-2026-01-01-statusless.md') }, `${label}: statusless fallback`);
+    };
     const noMatch = read(['plan', dir, 'notes.md']);
-    assert.equal(noMatch.action, 'stop');
     assert.equal(noMatch.explicitError, 'no matching entry');
     assert.equal(noMatch.explicit, null);
+    assertCandidates(noMatch, 'no-match');
     const outside = read(['plan', dir, '../outside.md']);
-    assert.equal(outside.action, 'stop');
     assert.equal(outside.explicitError, 'explicit selection outside work dir: ../outside.md');
+    assertCandidates(outside, 'outside');
     const siblingArg = '../' + path.basename(dir) + '-sibling.md';
     const sibling = read(['plan', dir, siblingArg]);
-    assert.equal(sibling.action, 'stop');
     assert.equal(sibling.explicitError, `explicit selection outside work dir: ${siblingArg}`);
+    assertCandidates(sibling, 'sibling-outside');
     const notFound = read(['plan', dir, '02-2026-01-01-absent-plan.md']);
-    assert.equal(notFound.action, 'stop');
     assert.equal(notFound.explicitError, 'explicit selection not found: 02-2026-01-01-absent-plan.md');
+    assertCandidates(notFound, 'not-found');
   });
 });
 
@@ -2987,6 +3051,7 @@ test('axis.mjs locate/select usage lines and missing-command stub behavior', () 
     assert.ok(unknown.stderr.startsWith('axis: usage:'), unknown.stderr);
     assert.ok(unknown.stderr.includes('locate --json'), unknown.stderr);
     assert.ok(unknown.stderr.includes('select --json'), unknown.stderr);
+    assert.ok(unknown.stderr.includes('adr-refresh <axisRoot>'), unknown.stderr);
     const badSkill = axis(['select', '--json', 'bogus', dir]);
     assert.equal(badSkill.status, 2);
     assert.equal(badSkill.stdout, '');
@@ -3179,6 +3244,58 @@ test('axis.mjs adr --json reports each stale cause and parses CRLF context', () 
     assert.equal(out.matches.length, 1);
     assert.equal(out.matches[0].title, 'Alpha');
     assert.deepEqual(out.index, { present: true, total: 1, stale: false, malformed: false });
+  });
+});
+
+test('axis.mjs adr-refresh rebuilds, preserves bytes, and fails cleanly', () => {
+  const ctxPath = (name) => path.join(name, '.axis', 'context.md');
+  withAxisDir({
+    '.axis/context.md': '# Context\r\n\r\n## ADR Index\r\ndocs/adr/9999-stale.md — Stale [stale]\r\ndocs/adr/0001-first.md — Alpha title [alpha, review]\r\n\r\n## Other\r\nkeep me\r\n',
+    'docs/adr/0001-first.md': '# 0001: Disk alpha\n',
+    'docs/adr/0002-second.md': '# 0002: Disk beta\n',
+  }, (dir, axis) => {
+    const r = axis(['adr-refresh', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'axis: refreshed ADR index: 2 entries\n');
+    const after = fs.readFileSync(ctxPath(dir), 'utf8');
+    assert.ok(after.startsWith('# Context\r\n\r\n'), 'CRLF prefix preserved');
+    assert.ok(after.endsWith('## Other\r\nkeep me\r\n'), 'CRLF suffix preserved');
+    assert.ok(after.includes('docs/adr/0001-first.md — Disk alpha [alpha, review]\r\n'), 'keywords preserved, title from disk');
+    assert.ok(after.includes('docs/adr/0002-second.md — Disk beta []\r\n'), 'new ADR added with []');
+    assert.ok(!after.includes('9999-stale'), 'stale dropped');
+    const r2 = axis(['adr-refresh', dir]);
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.equal(fs.readFileSync(ctxPath(dir), 'utf8'), after, 'idempotent');
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\n\ntext\n',
+    'docs/adr/0001-first.md': '# 0001: Disk alpha\n',
+  }, (dir, axis) => {
+    const r = axis(['adr-refresh', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'axis: refreshed ADR index: 1 entries\n');
+    const after = fs.readFileSync(ctxPath(dir), 'utf8');
+    assert.ok(after.startsWith('# Context\n\ntext\n## ADR Index\n'), 'section appended at EOF');
+    assert.ok(after.includes('docs/adr/0001-first.md — Disk alpha []\n'));
+  });
+  withAxisDir({ '.axis/context.md': '# Context\n\n## ADR Index\nold\n' }, (dir, axis) => {
+    const before = fs.readFileSync(ctxPath(dir), 'utf8');
+    const r = axis(['adr-refresh', dir]);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stderr.includes('docs/adr not found'), r.stderr);
+    assert.equal(fs.readFileSync(ctxPath(dir), 'utf8'), before, 'no write on missing docs/adr');
+  });
+  withAxisDir({ 'docs/adr/0001-first.md': '# 0001: Disk alpha\n' }, (dir, axis) => {
+    const r = axis(['adr-refresh', dir]);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stderr.includes('context.md not found'), r.stderr);
+    assert.ok(!fs.existsSync(ctxPath(dir)), 'no write on missing context');
+    const bad = axis(['adr-refresh', path.join(dir, 'nope')]);
+    assert.equal(bad.status, 1, bad.stderr);
+    assert.ok(bad.stderr.includes('axis root not found'), bad.stderr);
+    const usage = axis(['adr-refresh']);
+    assert.equal(usage.status, 2, usage.stderr);
+    assert.ok(usage.stderr.startsWith('axis: usage:'), usage.stderr);
   });
 });
 

@@ -19,5 +19,6 @@
   `guide-src/strings.en.json`, `guide-src/strings.tr.json`, `scripts/build-guides.mjs`, `assets/axis-workflow.svg`, `.gitattributes`, `.github/workflows/test.yml`, and every `git ls-files` filename for forbidden identifiers (digest-only, not enumerable).
   Keep personal/employer identifiers and local paths out of those files. `AGENTS.md` contents not scanned (its tracked filename is); `.axis/` ignored/unscanned; `docs/adr/*.md` scanned.
 - Some phrases in `ax-plan`, `ax-code`, `ax-review` SKILL.md asserted verbatim by tests; re-run tests after editing skills.
+- Loose dated `01-YYYY-MM-DD-*.md`/`02-YYYY-MM-DD-*.md` artifacts stay discoverable without renaming; `axis.mjs adr-refresh <axisRoot>` rebuilds the `## ADR Index` section.
 - Keep the AXIS START/END markers intact and unique (never re-quote their literal HTML form); AXIS edits go only between them.
 

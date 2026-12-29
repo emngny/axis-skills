@@ -10,11 +10,11 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | glossary --json <axisRoot> <term...>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...>';
 
-const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+-plan\.md$/;
+const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+\.md$/;
 
-const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+-brief\.md$/;
+const DATED_BRIEF_RE = /^01-\d{4}-\d{2}-\d{2}-.+\.md$/;
 
 const S_SIZE_RE = /^\*\*Size:\*\*[ \t]+S(?: \(approved exception\))?[ \t]*$/m;
 
@@ -678,6 +678,51 @@ function adrSearch(axisRoot, keywords) {
   return result;
 }
 
+function adrRefresh(axisRoot) {
+  let rootIsDir = false;
+  try { rootIsDir = fs.existsSync(axisRoot) && fs.statSync(axisRoot).isDirectory(); } catch { rootIsDir = false; }
+  if (!rootIsDir) fail(`axis: axis root not found: ${axisRoot}`, 1);
+  const contextPath = path.join(axisRoot, '.axis', 'context.md');
+  let contextIsFile = false;
+  try { contextIsFile = fs.existsSync(contextPath) && fs.statSync(contextPath).isFile(); } catch { contextIsFile = false; }
+  if (!contextIsFile) fail(`axis: context.md not found: ${contextPath}`, 1);
+  const adrDir = path.join(axisRoot, 'docs', 'adr');
+  let adrIsDir = false;
+  try { adrIsDir = fs.existsSync(adrDir) && fs.statSync(adrDir).isDirectory(); } catch { adrIsDir = false; }
+  if (!adrIsDir) fail(`axis: docs/adr not found: ${adrDir}`, 1);
+  const text = fs.readFileSync(contextPath, 'utf8');
+  const preserved = new Map();
+  for (const entry of parseAdrIndex(text, axisRoot).entries) if (!preserved.has(entry.relPath)) preserved.set(entry.relPath, entry.keywords);
+  const lines = listAdrFiles(axisRoot).map((file) => {
+    const relPath = `docs/adr/${file}`;
+    const title = adrTitleFromFile(path.join(adrDir, file), file, adrDir);
+    const keywords = preserved.get(relPath) ?? [];
+    return `${relPath} — ${title} [${keywords.join(', ')}]`;
+  });
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const rawLines = text.split('\n');
+  const offsets = [];
+  let off = 0;
+  for (const line of rawLines) { offsets.push(off); off += line.length + 1; }
+  const headingIdx = rawLines.findIndex((line) => line.trim() === '## ADR Index');
+  let output;
+  if (headingIdx >= 0) {
+    const start = offsets[headingIdx];
+    let end = text.length;
+    for (let i = headingIdx + 1; i < rawLines.length; i++) {
+      if (rawLines[i].trimStart().startsWith('## ')) { end = offsets[i]; break; }
+    }
+    const prefix = text.slice(0, start);
+    const suffix = text.slice(end);
+    const replacement = `## ADR Index${eol}` + lines.map((line) => line + eol).join('') + (suffix ? eol : '');
+    output = prefix + replacement + suffix;
+  } else {
+    output = text + (text && !text.endsWith(eol) ? eol : '') + `## ADR Index${eol}` + lines.map((line) => line + eol).join('');
+  }
+  writeFileAtomic(contextPath, output);
+  return `axis: refreshed ADR index: ${lines.length} entries`;
+}
+
 function parseGlossary(text) {
   const records = [];
   const avoidMarker = '*Avoid' + ':';
@@ -735,12 +780,17 @@ function selectDecision(skill, workDir, explicit) {
   const withPath = (record) => ({ ...record, path: path.resolve(workDir, record.name) });
   const recoveryCopy = (record) => ({ ...withPath(record), needsGitCheck: true });
   const pool = decisionRecords.filter(SELECT_POOLS[skill]).map(withPath);
+  const buildCandidates = () => scanDatedEntries(workDir).map(({ name, full }) => {
+    const record = decisionRecords.find((r) => r.name === name);
+    return record ? { ...record, path: full } : { name, kind: name.startsWith('01-') ? 'brief' : 'plan', eligible: false, reason: 'no decision record', next: null, path: full };
+  });
   const result = {
     skill,
     action: null,
     pool,
     planned: [],
     recovery: [],
+    candidates: [],
     explicit: null,
     explicitError: null,
     reason: null,
@@ -755,6 +805,7 @@ function selectDecision(skill, workDir, explicit) {
     if (!inside) {
       result.action = 'stop';
       result.explicitError = `explicit selection outside work dir: ${explicit}`;
+      result.candidates = buildCandidates();
       return result;
     }
     let isFile = false;
@@ -762,6 +813,7 @@ function selectDecision(skill, workDir, explicit) {
     if (!isFile) {
       result.action = 'stop';
       result.explicitError = `explicit selection not found: ${explicit}`;
+      result.candidates = buildCandidates();
       return result;
     }
     const realKey = (p) => { try { return dedupeKey(fs.realpathSync(p)); } catch { return dedupeKey(path.resolve(p)); } };
@@ -769,6 +821,7 @@ function selectDecision(skill, workDir, explicit) {
     if (!record) {
       result.action = 'stop';
       result.explicitError = 'no matching entry';
+      result.candidates = buildCandidates();
       return result;
     }
     result.explicit = withPath(record);
@@ -820,6 +873,7 @@ function selectDecision(skill, workDir, explicit) {
       return result;
     }
     result.action = 'stop';
+    result.candidates = buildCandidates();
     if (record.eligible === true) {
       result.reason = 'explicit record outside skill pool';
       result.route = record.next ?? null;
@@ -1092,6 +1146,9 @@ if (cmd === 'status') {
   if (args.slice(1).some((arg) => arg.startsWith('-'))) fail(USAGE, 2);
   const axisRoot = path.resolve(args[1]);
   console.log(JSON.stringify(adrSearch(axisRoot, args.slice(2))));
+} else if (cmd === 'adr-refresh') {
+  if (args.length !== 1 || args[0].startsWith('-')) fail(USAGE, 2);
+  console.log(adrRefresh(path.resolve(args[0])));
 } else if (cmd === 'glossary') {
   if (args[0] !== '--json' || args.length < 3) fail(USAGE, 2);
   if (args.slice(1).some((arg) => arg.startsWith('-'))) fail(USAGE, 2);
@@ -1132,16 +1189,14 @@ if (cmd === 'status') {
   const hit = tiers.find(([, items]) => items.length > 0);
   if (hit) {
     if (json) {
-      const hitName = hit[1][0];
-      const record = decisionRecords.find((r) => r.name === hitName);
-      if (!record) fail(`axis: decision record missing: ${hitName}`, 1);
-      console.log(JSON.stringify({ ...record, tier: hit[0] }));
+      const records = hit[1].map((name) => { const record = decisionRecords.find(r => r.name === name); if (!record) fail(`axis: decision record missing: ${name}`, 1); return { ...record, tier: hit[0] }; });
+      console.log(JSON.stringify({ ...records[0], records }));
     } else {
       console.log(`Next: ${hit[0]}`);
       for (const name of hit[1]) console.log(name);
     }
   } else if (json) {
-    console.log(JSON.stringify({ name: null, kind: 'NONE', eligible: false, reason: 'no active work', next: '/ax-grill', tier: '/ax-grill (no active work)' }));
+    console.log(JSON.stringify({ name: null, kind: 'NONE', eligible: false, reason: 'no active work', next: '/ax-grill', tier: '/ax-grill (no active work)', records: [] }));
   } else {
     console.log('Next: /ax-grill (no active work)');
   }

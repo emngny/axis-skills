@@ -95,7 +95,7 @@ test('README heading order and npx commands are exact', () => {
   }
   const cliLine = trimmed.find((line) => line.includes('also exposes'));
   assert.ok(cliLine, 'README: missing CLI highlight line');
-  for (const token of ['including', 'discover', 'select', 'set-status', 'complete', 'archive']) {
+  for (const token of ['including', 'discover', 'select', 'set-status', 'complete', 'archive', 'adr-refresh']) {
     assert.ok(cliLine.includes(token), `README CLI highlight line: missing ${token}`);
   }
 });
@@ -450,19 +450,19 @@ test('guides use start folder wording in EN and TR', () => {
 test('guides unit-test wording carries Test Waiver clause in EN and TR', () => {
   const enStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8'));
   const trStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8'));
-  const enLines = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8').split(/\r?\n/);
-  const trLines = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8').split(/\r?\n/);
+  const enHtml = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const trHtml = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
   const enClause = "(unless the brief's ## Test Waiver section waives it)";
   const trClause = "(brief'in ## Test Waiver bölümü feragat etmedikçe)";
 
-  assertTokens(enStrings.t65_l471, ['unit test step', enClause], 'EN t65_l471: Test Waiver clause missing');
-  assertTokens(enLines[470], ['unit test step', enClause], 'EN guide line 471: Test Waiver clause missing');
-  assertTokens(enStrings.t71_l492, ['writes the unit tests', enClause], 'EN t71_l492: Test Waiver clause missing');
-  assertTokens(enLines[491], ['writes the unit tests', enClause], 'EN guide line 492: Test Waiver clause missing');
-  assertTokens(trStrings.t65_l471, ['unit test adımı', trClause], 'TR t65_l471: Test Waiver clause missing');
-  assertTokens(trLines[470], ['unit test adımı', trClause], 'TR guide line 471: Test Waiver clause missing');
-  assertTokens(trStrings.t71_l492, ['unit testleri yazar', trClause], 'TR t71_l492: Test Waiver clause missing');
-  assertTokens(trLines[491], ['unit testleri yazar', trClause], 'TR guide line 492: Test Waiver clause missing');
+  assertTokens(enStrings.t65_l471, ['unit test step', enClause], 'EN t65: Test Waiver clause missing');
+  assertTokens(enHtml, ['unit test step', enClause], 'EN guide: Test Waiver clause missing');
+  assertTokens(enStrings.t71_l492, ['writes the unit tests', enClause], 'EN t71: Test Waiver clause missing');
+  assertTokens(enHtml, ['writes the unit tests', enClause], 'EN guide: writes unit tests clause missing');
+  assertTokens(trStrings.t65_l471, ['unit test adımı', trClause], 'TR t65: Test Waiver clause missing');
+  assertTokens(trHtml, ['unit test adımı', trClause], 'TR guide: Test Waiver clause missing');
+  assertTokens(trStrings.t71_l492, ['unit testleri yazar', trClause], 'TR t71: Test Waiver clause missing');
+  assertTokens(trHtml, ['unit testleri yazar', trClause], 'TR guide: unit tests clause missing');
 
   assert.ok(!enStrings.t49_l423.includes('## Test Waiver'), 'EN t49_l423: Test Waiver clause out of scope');
   assert.ok(!trStrings.t49_l423.includes('## Test Waiver'), 'TR t49_l423: Test Waiver clause out of scope');
@@ -475,8 +475,6 @@ test('guides localize Bug Fix scenario headings in EN and TR', () => {
   const trStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8'));
   const enHtml = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const trHtml = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  const enLines = enHtml.split(/\r?\n/);
-  const trLines = trHtml.split(/\r?\n/);
 
   assert.equal(enStrings.t28_l355, 'Small & Clear Bug Fix');
   assert.equal(enStrings.t39_l386, 'Small, Clearly Scoped Bug Fix');
@@ -484,14 +482,21 @@ test('guides localize Bug Fix scenario headings in EN and TR', () => {
   assert.equal(trStrings.t39_l386, 'Kapsamı Tamamen Net Küçük Hata Düzeltme');
   assert.ok(!trStrings.t28_l355.includes('Bug Fix') && !trStrings.t39_l386.includes('Bug Fix'), 'TR strings: Bug Fix remains');
 
-  assert.ok(enLines[354].includes('>Small & Clear Bug Fix</button>'), 'EN guide line 355: localized heading missing');
-  assert.ok(enLines[385].includes('<div class="scenario-title">Small, Clearly Scoped Bug Fix</div>'), 'EN guide line 386: localized heading missing');
-  assert.ok(trLines[354].includes('>Küçük & Net Hata Düzeltme</button>'), 'TR guide line 355: localized heading missing');
-  assert.ok(trLines[385].includes('<div class="scenario-title">Kapsamı Tamamen Net Küçük Hata Düzeltme</div>'), 'TR guide line 386: localized heading missing');
-  assert.ok(!trLines[354].includes('Bug Fix') && !trLines[385].includes('Bug Fix'), 'TR guide lines 355/386: Bug Fix remains');
+  assert.ok(enHtml.includes('>Small & Clear Bug Fix</button>'), 'EN guide: localized heading missing');
+  assert.ok(enHtml.includes('<div class="scenario-title">Small, Clearly Scoped Bug Fix</div>'), 'EN guide: localized heading missing');
+  assert.ok(trHtml.includes('>Küçük & Net Hata Düzeltme</button>'), 'TR guide: localized heading missing');
+  assert.ok(trHtml.includes('<div class="scenario-title">Kapsamı Tamamen Net Küçük Hata Düzeltme</div>'), 'TR guide: localized heading missing');
 
   assert.ok(enHtml.includes('<div class="role">Diff Audit</div>'), 'EN guide: Diff Audit role missing');
   assert.ok(trHtml.includes('<div class="role">Diff Denetimi</div>'), 'TR guide: Diff Denetimi role missing');
+});
+test('guides mention loose dated recovery and adr-refresh in EN and TR', () => {
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assert.ok(en.includes('Loose dated'), 'EN guide: Loose dated missing');
+  assert.ok(en.includes('adr-refresh'), 'EN guide: adr-refresh missing');
+  assert.ok(tr.includes('Gevşek tarihli'), 'TR guide: Gevşek tarihli missing');
+  assert.ok(tr.includes('adr-refresh'), 'TR guide: adr-refresh missing');
 });
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {

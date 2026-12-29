@@ -48,7 +48,7 @@ Full guide: [EN](https://emngny.github.io/axis-skills/axis-howto.en.html) · [TR
 node .axis/axis.mjs next .axis/work
 ```
 
-The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, and `archive`.
+The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, `archive`, and `adr-refresh`.
 For a one-file, at most two-step fix, run `/ax-fix`; it needs no init or artifacts.
 
 ## Update
@@ -68,6 +68,7 @@ npx skills update --source emngny/axis-skills -g
 - Skill loading is host-adaptive: the host `skill` tool when available, then the host's equivalent skill-loading mechanism, then reading the installed `SKILL.md` under project `.agents/skills/` or global `~/.agents/skills/`, then a printed handoff block fallback. Each `SKILL.md` carries compact rules and a compact shared fallback; `references/detail.md` is optional depth, so hosts that preload only `SKILL.md` still complete the flow.
 - Sync resolves the canonical `axis.mjs` and `shared.md` in order: sibling-relative `../ax-init/`, project `<axis_root>/.agents/skills/ax-init/`, then global `~/.agents/skills/ax-init/`; a non-sibling winner is announced (`Canonical <file> resolved via <path>`), and total failure warns once per chat with `sync check skipped: canonical axis.mjs not found` plus tried paths.
 - Node.js is required for `axis.mjs` status transitions and archiving, and for the test suite; git is required for review bases and diff collection.
+- Loose dated 01-/02- files stay discoverable without renaming; stale ADR indexes refresh with adr-refresh.
 
 ## Skills
 

@@ -5,10 +5,10 @@
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via §Skill loading and initialize.
 - Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md`; terms via `node "<canonical>" glossary --json "<axis_root>" <term...>` (found:false -> term unknown; curation ax-grill live-glossary flow only, other stages proceed without definition).
-- ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> refresh (line 9) first; read matches in full; uncertain -> read all ADRs.
-- Missing index lines -> generate them on this call from `docs/adr/NNNN-*.md` (1 line/ADR: path — title [keywords]) when the section exists.
-- Index stale (count differs or path mismatch) -> refresh (add missing, drop stale) before selecting; any stage may refresh an existing section. Malformed/missing file -> fall back to reading all ADRs. Unindexed disk files returned as `unindexed` are also read in full.
-- In memory only here: ax-init creates the section at init; ax-grill (when recording an ADR) and ax-code (when creating a planned ADR) may create the section at end of file if absent and append to it (keep existing lines); if absent in other stages, fall back to reading all ADRs.
+- ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> run `node "<canonical>" adr-refresh "<axis_root>"` first; read matches in full; uncertain -> read all ADRs.
+- adr-refresh rebuilds ## ADR Index from docs/adr/NNNN-*.md (1 line/ADR: path — title [keywords]) when the section exists or creates it at EOF; preserves other bytes.
+- Index stale (count differs or path mismatch) -> any stage runs adr-refresh before selecting; malformed/missing file -> fall back to reading all ADRs. Unindexed disk files returned as unindexed are also read in full.
+- In memory only here: ax-init creates the section at init; ax-grill (when recording an ADR) and ax-code (when creating a planned ADR) may create the section at end of file if absent and append to it (keep existing lines); if absent in other stages, fall back to reading all ADRs. adr-refresh may create or refresh the section at any stage.
 - `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
@@ -27,7 +27,7 @@
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
 - Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); typed always-wording still saves it (`Preference saved: axis-sync=<value>`); one-off picks write nothing.
 - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
-- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further; locate/select/adr/glossary command absent (first arg locate/select/adr/glossary AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init.
+- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further; locate/select/adr/glossary/adr-refresh command absent (first arg locate/select/adr/glossary/adr-refresh AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init.
 
 ## Adversarial audit
 - Inline audit is adversarial: before READY/PASSED/DONE, the record must contain a devil's-advocate section.
