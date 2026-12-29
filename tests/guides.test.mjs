@@ -61,9 +61,10 @@ test('gitignore re-ignores stray files in opened folders', () => {
     '.agents/skills/ax-plan/x.md',
     '.agents/skills/ax-resolve/x.md',
     '.agents/skills/ax-review/x.md',
+    '.agents/skills/ax-fix/extra.md',
     '.agents/skills/ax-code/nested/foo.md',
   ];
-  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`), ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/references/detail.md`)];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`), ...EXPECTED_SKILLS.flatMap((name) => fs.existsSync(path.join(SKILLS_DIR, name, 'references', 'detail.md')) ? [`.agents/skills/${name}/references/detail.md`] : [])];
   const result = spawnSync('git', ['-C', ROOT, 'check-ignore', '-z', '--no-index', '--stdin'], { encoding: 'utf8', input: [...strayPaths, ...wantedPaths].join('\0') + '\0' });
   assert.notEqual(result.status, null, 'git not found in PATH: cannot run git check-ignore');
   assert.ok(result.status === 0 || result.status === 1, 'git check-ignore batch failed with exit ' + result.status + ' ' + result.stderr);
@@ -141,8 +142,8 @@ test('EN/TR guides have identical tag sequences', () => {
   assert.ok(tr.includes('>Subagent Delegasyonu</h3>'), 'TR guide: Subagent Delegasyonu heading missing');
   assert.ok(en.includes('>Fast Multiple-Choice Flow</h3>'), 'EN guide: Fast Multiple-Choice Flow heading missing');
   assert.ok(tr.includes('>Hızlı Çoktan Seçmeli Akış</h3>'), 'TR guide: Hızlı Çoktan Seçmeli Akış heading missing');
-  assertTokens(en, ['disable-model-invocation: true', 'None of the six skills'], 'EN guide: six-skills claim missing');
-  assertTokens(tr, ['disable-model-invocation: true', 'hiçbirinde'], 'TR guide: six-skills claim missing');
+  assertTokens(en, ['disable-model-invocation: true', 'None of the seven skills'], 'EN guide: seven-skills claim missing');
+  assertTokens(tr, ['disable-model-invocation: true', 'hiçbirinde'], 'TR guide: seven-skills claim missing');
   assert.ok(en.includes('<div class="role">Audit & READY</div>'), 'EN guide: Audit & READY role missing');
   assert.ok(en.includes('>Zero-Context Plan</div>'), 'EN guide: Zero-Context Plan role missing');
   assert.ok(tr.includes('<div class="role">Denetim & READY</div>'), 'TR guide: Denetim & READY role missing');
@@ -392,7 +393,10 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assertTokens(readme, ['`Status: READY`', 'eligible `LOCKED` S brief'], 'README: ax-code LOCKED S brief entry pin missing');
   assertTokens(readme, ['Implement a READY plan', 'locked S brief'], 'README: ax-code table LOCKED S brief entry pin missing');
 
-  for (const name of ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-review']) {
+  assert.ok(readme.includes('/ax-fix'), 'README: /ax-fix missing');
+  assert.ok(readme.includes('skills-7'), 'README: skills-7 badge missing');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'assets', 'axis-workflow.svg'), 'utf8').includes('/ax-fix'), 'SVG: /ax-fix missing');
+  for (const name of ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-review', 'ax-fix']) {
     const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     const descriptionLine = skill.split(/\r?\n/).find((line) => line.startsWith('description: '));
     assert.ok(descriptionLine, `${name}: SKILL.md description line missing`);

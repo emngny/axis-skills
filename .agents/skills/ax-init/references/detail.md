@@ -69,9 +69,10 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
 
 4. **Create Context:** At selected `<axis_root>`, create `.axis/context.md` if missing.
    - Keep the template body (everything except the `## ADR Index` section) strictly under 250 tokens; include Stack & Versions, Directory Map, Test/Lint Commands, Hard Constraints,
-   - `Work Dir:`, empty `## Preferences` after it, an empty `## ADR Index` section. ADR Index growth is exempt from this budget.
+   - `Work Dir:`, `## Preferences` with `- **axis-sync:** update` and `- **auto-continue:** on`, and an empty `## ADR Index` section. ADR Index growth is exempt from this budget.
    - New setup (root or child): record `Work Dir: .axis/work` (relative to `<axis_root>`).
    - Leave existing context unchanged, incl. existing `Work Dir:` value.
+   - Defaults apply only when creating a new context.md; leave existing context files and keys unchanged.
 5. **Create Glossary:** Create `<axis_root>/.axis/GLOSSARY.md` only if missing.
    - Seed 5-10 core domain terms visible in selected repo (omit generic terms).
    - Format: `- **Term:** 1-sentence definition. *Avoid: synonyms*`.

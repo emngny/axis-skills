@@ -330,7 +330,7 @@
     <div class="rules-grid">
       <div class="rule-card">
         <h3>Auto &amp; Manual Invocation</h3>
-        <p>None of the six skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing. Skill loads are host-adaptive: the host skill tool when available, then its equivalent skill mechanism, then reading the installed <code>SKILL.md</code>, then a printed handoff block. Lazy <code>references/detail.md</code> reading was verified only on OpenCode 2.6.7 (spike); other hosts may preload or copy skill files differently.</p>
+        <p>None of the seven skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing. Skill loads are host-adaptive: the host skill tool when available, then its equivalent skill mechanism, then reading the installed <code>SKILL.md</code>, then a printed handoff block. Lazy <code>references/detail.md</code> reading was verified only on OpenCode 2.6.7 (spike); other hosts may preload or copy skill files differently.</p>
       </div>
       <div class="rule-card">
         <h3>Context Reset</h3>
@@ -384,7 +384,7 @@
 
       <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Small, Clearly Scoped Bug Fix</div>
-        <div class="scenario-desc">ax-grill derives <code>**Size:**</code> S/M/L at lock from settled scope (&lt;=2 files and &lt;=4 steps = S; &lt;=5 files and &lt;=8 steps = M; else L). Pick the row that matches the job; unclear work always takes the full flow.</div>
+        <div class="scenario-desc">ax-grill also notes that one-file, &lt;=2-step fixes can use <code>/ax-fix</code> without init or artifacts; otherwise it derives <code>**Size:**</code> S/M/L at lock from settled scope (&lt;=2 files and &lt;=4 steps = S; &lt;=5 files and &lt;=8 steps = M; else L). Pick the row that matches the job; unclear work always takes the full flow.</div>
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
@@ -507,6 +507,18 @@
           <li><strong>Constraint:</strong> Does not critique style/format; does not change code without approval.</li>
         </ul>
       </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-fix</span>
+          <span class="badge code">Fast Path</span>
+        </div>
+        <p class="skill-summary">Applies a one-file, at most two-step fix without brief, plan, review artifact, or init.</p>
+        <ul class="meta-list">
+          <li><strong>Constraint:</strong> Routes risky, ambiguous, or out-of-scope work to /ax-grill before editing; verification up to 3 attempts, no auto-revert.</li>
+          <li><strong>Completion:</strong> Reports changed file + verification; stored commit preference applies when present.</li>
+        </ul>
+      </div>
     </div>
 
     <!-- 5. FOLDER STRUCTURE -->
@@ -527,6 +539,7 @@
 ├── ax-resolve/references/detail.md
 ├── ax-code/SKILL.md
 ├── ax-code/references/detail.md
+├── ax-fix/SKILL.md
 ├── ax-review/SKILL.md
 └── ax-review/references/detail.md</pre>
       </div>

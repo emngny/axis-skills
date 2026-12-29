@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const EXPECTED_SKILLS = ['ax-code', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
+export const EXPECTED_SKILLS = ['ax-code', 'ax-fix', 'ax-grill', 'ax-init', 'ax-plan', 'ax-resolve', 'ax-review'];
 export const SKILLS_DIR = path.join(ROOT, '.agents', 'skills');
 const { run: runAxisInProcess } = await import(pathToFileURL(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs')).href);
 // Normalization doc home: tests/privacy-scan.test.mjs (top comment).
@@ -24,7 +24,9 @@ export function locateSection(skillName) {
   return lines.slice(start, next < 0 ? lines.length : next);
 }
 export function skillFullText(name) {
-  return fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8') + '\n' + fs.readFileSync(path.join(SKILLS_DIR, name, 'references', 'detail.md'), 'utf8');
+  const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+  const detailPath = path.join(SKILLS_DIR, name, 'references', 'detail.md');
+  return fs.existsSync(detailPath) ? skill + '\n' + fs.readFileSync(detailPath, 'utf8') : skill;
 }
 export function sharedText() {
   return fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'shared.md'), 'utf8');

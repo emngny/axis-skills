@@ -15,7 +15,7 @@
   "t14_l324": "Denetimi",
   "t15_l329": "Sistemin 4 Altın Kuralı",
   "t16_l332": "Otomatik &amp; Manuel Çağrı",
-  "t17_l333": "Altı skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği. Tembel <code>references/detail.md</code> okuması yalnızca OpenCode 2.6.7 (spike) üzerinde doğrulandı; diğer hostlar skill dosyalarını farklı biçimde önceden yükleyebilir veya kopyalayabilir",
+  "t17_l333": "Yedi skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği. Tembel <code>references/detail.md</code> okuması yalnızca OpenCode 2.6.7 (spike) üzerinde doğrulandı; diğer hostlar skill dosyalarını farklı biçimde önceden yükleyebilir veya kopyalayabilir",
   "t18_l336": "Bağlam Sıfırlama (Context Reset)",
   "t19_l337": "Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). L planlar için <code>/ax-resolve</code> sonrasında ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir. S brief'ler /ax-review'a kadar aynı sohbette kalır",
   "t20_l340": "syonu",
@@ -38,7 +38,7 @@
   "t37_l378": "Bir projede veya Git repolarını barındıran üst başlangıç klasöründe ilk kez çalışırken sadece 1 kez çalıştır",
   "t38_l382": "İpucu:</strong> Mevcut <code>AGENTS.md</code>, <code>context.md</code> veya <code>GLOSSARY.md</code> dosyalarını ezmez. Üst klasörde <code>.git</code> olmasa bile alt repoları otomatik tanır",
   "t39_l386": "Kapsamı Tamamen Net Küçük Hata Düzeltme",
-  "t40_l387": "<code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır",
+  "t40_l387": "ayrıca tek dosya, &lt;=2 adımlık düzeltmelerin <code>/ax-fix</code> ile init ve artefakt olmadan yapılabileceğini not eder; aksi halde <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır",
   "t41_l397": "aynı sohbe",
   "t42_l399": "Yeni Sohbet (önerilen",
   "t43_l404": "brief yoksa",
@@ -84,5 +84,9 @@
   "t83_l532": "Ortak domain terimleri",
   "t84_l534": "Geçici",
   "t85_l536": "3 şartlı mimari karar kayıtları",
-  "t86_l543": "Az token, yüksek disiplin, sıfır belirsizlik"
+  "t86_l543": "Az token, yüksek disiplin, sıfır belirsizlik",
+  "t87_l511": "Hızlı Yol",
+  "t88_l513": "Tek dosya, en fazla iki adımlık düzeltmeyi brief, plan, review artefaktı veya init olmadan uygular",
+  "t89_l515": "Kısıt:</strong> Riskli, belirsiz veya kapsam dışı işi düzenlemeden önce /ax-grill'e yönlendirir; en fazla 3 doğrulama denemesi, otomatik geri alma yok",
+  "t90_l516": "Tamamlama:</strong> Değişen dosya + doğrulamayı raporlar; kayıtlı commit tercihi varsa uygulanır"
 }

@@ -330,7 +330,7 @@
     <div class="rules-grid">
       <div class="rule-card">
         <h3>Otomatik &amp; Manuel Çağrı</h3>
-        <p>Altı skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği. Tembel <code>references/detail.md</code> okuması yalnızca OpenCode 2.6.7 (spike) üzerinde doğrulandı; diğer hostlar skill dosyalarını farklı biçimde önceden yükleyebilir veya kopyalayabilir.</p>
+        <p>Yedi skill'in hiçbirinde <code>disable-model-invocation: true</code> bayrağı yoktur. <code>.axis/context.md</code> veya <code>.axis/axis.mjs</code> eksikse ajanlar <code>/ax-init</code> skill'ini otomatik yükleyebilir. Skill yüklemeleri host-adaptive: önce host skill aracı, sonra eşdeğer skill mekanizması, sonra kurulu <code>SKILL.md</code> okuma, en son yazdırılan handoff bloğu yedeği. Tembel <code>references/detail.md</code> okuması yalnızca OpenCode 2.6.7 (spike) üzerinde doğrulandı; diğer hostlar skill dosyalarını farklı biçimde önceden yükleyebilir veya kopyalayabilir.</p>
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
@@ -384,7 +384,7 @@
 
       <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Kapsamı Tamamen Net Küçük Hata Düzeltme</div>
-        <div class="scenario-desc">ax-grill <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır.</div>
+        <div class="scenario-desc">ax-grill ayrıca tek dosya, &lt;=2 adımlık düzeltmelerin <code>/ax-fix</code> ile init ve artefakt olmadan yapılabileceğini not eder; aksi halde <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır.</div>
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
@@ -507,6 +507,18 @@
           <li><strong>Kısıt:</strong> Stil/format eleştirisi yapmaz; onay almadan kodu değiştirmez.</li>
         </ul>
       </div>
+
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-cmd">/ax-fix</span>
+          <span class="badge code">Hızlı Yol</span>
+        </div>
+        <p class="skill-summary">Tek dosya, en fazla iki adımlık düzeltmeyi brief, plan, review artefaktı veya init olmadan uygular.</p>
+        <ul class="meta-list">
+          <li><strong>Kısıt:</strong> Riskli, belirsiz veya kapsam dışı işi düzenlemeden önce /ax-grill'e yönlendirir; en fazla 3 doğrulama denemesi, otomatik geri alma yok.</li>
+          <li><strong>Tamamlama:</strong> Değişen dosya + doğrulamayı raporlar; kayıtlı commit tercihi varsa uygulanır.</li>
+        </ul>
+      </div>
     </div>
 
     <!-- 5. FOLDER STRUCTURE -->
@@ -527,6 +539,7 @@
 ├── ax-resolve/references/detail.md
 ├── ax-code/SKILL.md
 ├── ax-code/references/detail.md
+├── ax-fix/SKILL.md
 ├── ax-review/SKILL.md
 └── ax-review/references/detail.md</pre>
       </div>

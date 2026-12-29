@@ -36,6 +36,9 @@
 /.agents/*
 !/.agents/skills/
 /.agents/skills/*
+!/.agents/skills/ax-fix/
+/.agents/skills/ax-fix/*
+!/.agents/skills/ax-fix/SKILL.md
 !/.agents/skills/ax-code/
 /.agents/skills/ax-code/*
 !/.agents/skills/ax-code/SKILL.md

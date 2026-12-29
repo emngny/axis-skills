@@ -2,11 +2,11 @@
 
 <p align="center"><img src="assets/axis-logo.png" alt="AXIS logo" width="180"></p>
 
-![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Skills](https://img.shields.io/badge/skills-6-brightgreen.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg) ![Skills](https://img.shields.io/badge/skills-7-brightgreen.svg)
 
 ![OpenCode](https://img.shields.io/badge/OpenCode-tested-0DB3A3?style=flat-square) ![Claude Code](https://img.shields.io/badge/Claude_Code-compatible-1E1D42?style=flat-square) ![Cursor](https://img.shields.io/badge/Cursor-compatible-1E1D42?style=flat-square) ![Codex](https://img.shields.io/badge/Codex-compatible-1E1D42?style=flat-square) ![Gemini CLI](https://img.shields.io/badge/Gemini_CLI-compatible-1E1D42?style=flat-square) ![Antigravity](https://img.shields.io/badge/Antigravity-compatible-1E1D42?style=flat-square)
 
-AXIS is a focused workflow of six agent skills that take a task from ambiguity to reviewed code — without dragging chat history along. Each full-flow step writes an explicit file the next step reads, enforces legal status transitions via `axis.mjs`, and recommends fresh chats by task size between heavy phases so agents stay sharp, predictable, and easy to audit.
+AXIS is a focused workflow of seven agent skills that take a task from ambiguity to reviewed code — without dragging chat history along. Each full-flow step writes an explicit file the next step reads, enforces legal status transitions via `axis.mjs`, and recommends fresh chats by task size between heavy phases so agents stay sharp, predictable, and easy to audit.
 
 <p align="center"><img src="assets/axis-demo.gif" alt="AXIS workflow demo" width="840"></p>
 
@@ -15,9 +15,11 @@ AXIS is a focused workflow of six agent skills that take a task from ambiguity t
 <p align="center"><img src="assets/axis-workflow.svg" alt="AXIS workflow diagram" width="100%"></p>
 
 ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
+Trivial fix: /ax-fix (<=1 file, <=2 steps, no artifacts).
 
 | Situation | Command |
 | :--- | :--- |
+| One-file trivial fix (<=1 file, <=2 steps) | `/ax-fix` |
 | New task or ambiguous requirements | `/ax-grill` |
 | Brief is `LOCKED`, or `PLANNED` and missing sub-plans | `/ax-plan` |
 | `DRAFT` plan needs pre-code audit | `/ax-resolve` |
@@ -47,6 +49,7 @@ node .axis/axis.mjs next .axis/work
 ```
 
 The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, and `archive`.
+For a one-file, at most two-step fix, run `/ax-fix`; it needs no init or artifacts.
 
 ## Update
 
@@ -76,6 +79,7 @@ npx skills update --source emngny/axis-skills -g
 | `ax-resolve` | Audit a draft plan, resolve gaps, mark READY. |
 | `ax-code` | Implement a READY plan or locked S brief with its required tests and verification. |
 | `ax-review` | Review changes against plan and brief. |
+| `ax-fix` | Apply a one-file, two-step trivial fix with verification and no brief or plan. |
 
 ## What we did well
 
@@ -97,9 +101,9 @@ There are great agent skill packs out there. Here is where AXIS intentionally dr
 | **State & transition guard** | **`axis.mjs` state machine** (`set-status` + `complete` + `archive`) rejects illegal transitions & unsafe archives | Prompt-based workflow discipline | Prompt/markdown-based skills |
 | **Pre-code plan audit** | Dedicated **`/ax-resolve`** zero-context audit gate before coding | Plan & subagent review steps inside the flow | Spec & ticket breakdown (`/to-spec`, `/to-tickets`) |
 | **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
-| **Footprint & setup** | **6 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
+| **Footprint & setup** | **7 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
 | **Token & chat hygiene** | Size-based fresh-chat handoffs (S same-chat; M before review; L before code & review) + lazy `ADR Index` + inline self-contained skills | Thorough multi-stage flow (heavier on tokens for small tasks) | Lightweight by design |
-| **Small-task escape hatch** | `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
+| **Small-task escape hatch** | `/ax-fix` (<=1 file, <=2 steps, no brief/plan/review) + `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
 | **Best fit** | Teams & builders who want strict gates, clean artifacts, and serious Git review | Developers who want a full opinionated TDD ecosystem | Developers who want speed with minimal structure |
 
 *Projects evolve fast — this compares each repo's primary design focus as of December 2026.*

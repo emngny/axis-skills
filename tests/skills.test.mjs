@@ -33,8 +33,10 @@ test('lint-lines scanSkills flags planted long lines', () => {
 });
 test('skillFullText joins SKILL.md and references/detail.md', () => {
   for (const name of EXPECTED_SKILLS) {
-    const expected = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8') + '\n' + fs.readFileSync(path.join(SKILLS_DIR, name, 'references', 'detail.md'), 'utf8');
-    assert.equal(skillFullText(name), expected, `${name}: skillFullText must join SKILL.md and detail.md`);
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    const detailPath = path.join(SKILLS_DIR, name, 'references', 'detail.md');
+    const expected = fs.existsSync(detailPath) ? skill + '\n' + fs.readFileSync(detailPath, 'utf8') : skill;
+    assert.equal(skillFullText(name), expected, `${name}: skillFullText mismatch`);
   }
 });
 const DETAIL_HEADINGS = {
@@ -59,6 +61,7 @@ function detailSectionBody(detail, headings, heading) {
 }
 test('each skill keeps detail pointers and a references/detail.md file', () => {
   for (const name of EXPECTED_SKILLS) {
+    if (name === 'ax-fix') continue;
     const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     const skillLines = skill.split(/\r?\n/);
     const detailPath = path.join(SKILLS_DIR, name, 'references', 'detail.md');
@@ -73,10 +76,17 @@ test('each skill keeps detail pointers and a references/detail.md file', () => {
     assert.equal(pointerCount, headings.length, `${name}: pointer count differs from headings map`);
   }
 });
+test('ax-fix is self-contained without references/detail.md', () => {
+  const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-fix', 'SKILL.md'), 'utf8');
+  assert.ok(!fs.existsSync(path.join(SKILLS_DIR, 'ax-fix', 'references', 'detail.md')), 'ax-fix: detail.md must not exist');
+  assert.ok(!skill.includes('- Detail:'), 'ax-fix: Detail pointer must be absent');
+  assert.ok(!skill.includes('references/detail.md'), 'ax-fix: references/detail.md string must be absent');
+});
 test('missing detail keeps stop pointer and no embedded fallback', () => {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-missing-detail-'));
   try {
     for (const name of EXPECTED_SKILLS) {
+      if (name === 'ax-fix') continue;
       const dir = path.join(fixtureRoot, 'skills', name);
       fs.cpSync(path.join(SKILLS_DIR, name), dir, { recursive: true });
       const detailPath = path.join(dir, 'references', 'detail.md');
@@ -132,6 +142,7 @@ test('each skill has valid frontmatter', () => {
     'ax-resolve': ['no DRAFT', 'READY_FOR_REVIEW', 'IN_PROGRESS or DONE', 'repair-only'],
     'ax-code': ['plan is DRAFT', 'LOCKED S briefs', 'READY_FOR_REVIEW or DONE'],
     'ax-review': ['plan is DRAFT', 'READY_FOR_REVIEW', 'inspection-only', 'zero-pool'],
+    'ax-fix': ['one-file', 'two-step', 'security', 'auth', 'data', 'schema', 'public API'],
   };
   for (const name of EXPECTED_SKILLS) {
     const directory = path.join(SKILLS_DIR, name);
@@ -255,7 +266,7 @@ test('ax-init resolves Work Dir relative to axis_root for root and child setups'
   assert.ok(!init.match(/Approve AGENTS\.md writes \(Recommended\)/), 'ax-init: stale per-target AGENTS approval remains');
   assert.ok(!init.match(/Initialize these files \(Recommended\)/), 'ax-init: stale initialize write gate remains');
   assertTokens(init, ['everything except the `## ADR Index` section', 'strictly under 250 tokens'], 'ax-init: body-only budget scope missing');
-  assertTokens(init, ['empty `## Preferences`', 'empty `## ADR Index`'], 'ax-init: context section order missing');
+  assertTokens(init, ['- **axis-sync:** update', '- **auto-continue:** on', 'empty `## ADR Index`'], 'ax-init: context section order missing');
   assertTokens(init, ['ADR Index growth is exempt', 'from this budget'], 'ax-init: index growth exemption missing');
   assert.ok(!init.match(/Keep it strictly under 250 tokens;/), 'ax-init: stale unscoped budget rule remains');
   assertTokens(init, ['Explicit selection:**', 'User-named resolved path'], 'ax-init: explicit selection definition missing');
@@ -639,7 +650,7 @@ test('installed skills carry pointer and mini-Locate fallback without shared fil
   }
 });
 test('skill guard coverage matches skillDirectories', () => {
-  const guardedSkills = ['ax-init', 'ax-resolve', 'ax-grill', 'ax-plan', 'ax-code', 'ax-review'];
+  const guardedSkills = ['ax-init', 'ax-resolve', 'ax-grill', 'ax-plan', 'ax-code', 'ax-review', 'ax-fix'];
   assert.deepEqual(guardedSkills.sort(), skillDirectories().sort());
   const guardedFiles = guardedSkills.map((name) => path.join(SKILLS_DIR, name, 'SKILL.md'));
   assert.equal(guardedFiles.length, skillDirectories().length);
@@ -1401,11 +1412,16 @@ test('ax-review inspection mode is explicit-READY-only', () => {
   assert.ok(reviewFull.match(/skip this handoff entirely/), 'ax-review: inspection mode commit handoff guard missing');
   assert.ok(review.match(/READY_FOR_REVIEW/), 'ax-review: READY_FOR_REVIEW filter missing');
 });
+test('ax-fix defines the trivial fast path and escalation', () => {
+  const fix = skillFullText('ax-fix');
+  assertTokens(fix, ['<=1 file', '<=2 edit steps', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', '`commit-push` -> commit and push', 'push-default-branch=ask', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
+});
 test('skills honor persistent preferences from context.md', () => {
   const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, skillFullText(name)]));
   assert.ok(sharedText().match(/Preferences.*applies.*unasked/), 'shared Locate: Preferences from locate output missing');
   assert.ok(texts['ax-init'].match(/Preferences.*unavailable.*<axis_root>/), 'ax-init: Preferences from locate output missing');
   for (const name of EXPECTED_SKILLS) {
+    if (name === 'ax-fix') { assert.ok(!texts[name].match(/chat-only/)); continue; }
     assert.ok(texts[name].match(/Preference saved: <key>=<value>/), `${name}: Preference saved announcement missing`);
     assert.ok(!texts[name].match(/chat-only/), `${name}: stale chat-only preference wording`);
   }

@@ -15,7 +15,7 @@
   "t14_l324": "Audit",
   "t15_l329": "The 4 Golden Rules",
   "t16_l332": "Auto &amp; Manual Invocation",
-  "t17_l333": "None of the six skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing. Skill loads are host-adaptive: the host skill tool when available, then its equivalent skill mechanism, then reading the installed <code>SKILL.md</code>, then a printed handoff block. Lazy <code>references/detail.md</code> reading was verified only on OpenCode 2.6.7 (spike); other hosts may preload or copy skill files differently",
+  "t17_l333": "None of the seven skills carry <code>disable-model-invocation: true</code>. Agents may invoke <code>/ax-init</code> automatically when <code>.axis/context.md</code> or <code>.axis/axis.mjs</code> is missing. Skill loads are host-adaptive: the host skill tool when available, then its equivalent skill mechanism, then reading the installed <code>SKILL.md</code>, then a printed handoff block. Lazy <code>references/detail.md</code> reading was verified only on OpenCode 2.6.7 (spike); other hosts may preload or copy skill files differently",
   "t18_l336": "Context Reset",
   "t19_l337": "Continuing in the same chat loads the next skill host-adaptively (host skill tool, host equivalent mechanism, installed <code>SKILL.md</code>, or a handoff block fallback). For L plans, opening a new chat after <code>/ax-resolve</code> and after <code>/ax-code</code> is recommended, not required. In a new chat the coding agent reads only the clean <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> file, not the discussion history. You can also continue in the same chat: the skill then loads the next skill there. For M work, stay in the same chat from /ax-resolve through /ax-code; a new chat is recommended only between /ax-code and /ax-review. S briefs stay in the same chat through /ax-review",
   "t20_l340": "tion",
@@ -38,7 +38,7 @@
   "t37_l378": "Run this only once, the first time you work in a project or in a parent start folder that holds Git repos",
   "t38_l382": "Tip:</strong> It does not overwrite existing <code>AGENTS.md</code>, <code>context.md</code>, or <code>GLOSSARY.md</code> files. It detects child repos automatically, even when the parent folder has no <code>.git</code>",
   "t39_l386": "Small, Clearly Scoped Bug Fix",
-  "t40_l387": "derives <code>**Size:**</code> S/M/L at lock from settled scope (&lt;=2 files and &lt;=4 steps = S; &lt;=5 files and &lt;=8 steps = M; else L). Pick the row that matches the job; unclear work always takes the full flow",
+  "t40_l387": "also notes that one-file, &lt;=2-step fixes can use <code>/ax-fix</code> without init or artifacts; otherwise it derives <code>**Size:**</code> S/M/L at lock from settled scope (&lt;=2 files and &lt;=4 steps = S; &lt;=5 files and &lt;=8 steps = M; else L). Pick the row that matches the job; unclear work always takes the full flow",
   "t41_l397": "one cha",
   "t42_l399": "New Chat (recommended",
   "t43_l404": "if no brief",
@@ -84,5 +84,9 @@
   "t83_l532": "Shared domain terms",
   "t84_l534": "Temporary",
   "t85_l536": "Architecture decision records meeting the 3 criteria",
-  "t86_l543": "Few tokens, high discipline, zero ambiguity"
+  "t86_l543": "Few tokens, high discipline, zero ambiguity",
+  "t87_l511": "Fast Path",
+  "t88_l513": "Applies a one-file, at most two-step fix without brief, plan, review artifact, or init",
+  "t89_l515": "Constraint:</strong> Routes risky, ambiguous, or out-of-scope work to /ax-grill before editing; verification up to 3 attempts, no auto-revert",
+  "t90_l516": "Completion:</strong> Reports changed file + verification; stored commit preference applies when present"
 }
