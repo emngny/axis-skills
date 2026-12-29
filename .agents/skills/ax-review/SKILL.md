@@ -44,6 +44,7 @@ description: Review changes against plan and brief. Use when asked to review, au
 | Round 1 S brief (`READY_FOR_REVIEW_S_BRIEF`) | Main agent may inspect inline (subagent optional); devil's-advocate record mandatory (below) |
 | Fix-loop re-review, Plan L round 2 | DELEGATE step 3 to a subagent |
 | Other fix-loop re-reviews (Plan M/S any round, Plan L round >=3) | Main agent inspects inline; devil's-advocate record mandatory |
+- Spawn every inspection subagent fresh per brief (round 1 and delegated fix-loop re-reviews); never reuse an inventory/execution session for inspection. Retry once may reuse that inspection session; fix-loop inline exceptions stay.
 - Review round = count of '- Review round:' lines in selected plan ## Verification + 1 (absolute per plan; fix-attempt resets do not reset it); missing/unrecognized plan Size treated as L.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
 - Subagent gets brief path; ## Test Waiver reason present -> missing-tests unreported

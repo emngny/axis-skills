@@ -48,6 +48,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
   update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
 - Script missing -> ../ax-init/shared.md §Sync gate.
 - ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
+  - Spawn the audit subagent fresh per brief; never reuse an inventory/execution session for audit. Retry once may reuse that audit session; Audit again inline exception stays.
   - Exception: Audit again re-audits run inline by the main agent; the devil's-advocate record rules below apply unchanged.
   - NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.
   - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).

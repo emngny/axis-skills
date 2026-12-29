@@ -1041,6 +1041,34 @@ test('shared Subagent sessions canonical rule with per-skill pointers', () => {
     }
   }
 });
+test('fresh audit and inspection subagent spawns are pinned', () => {
+  const shared = sharedSection('Subagent sessions').join('\n');
+  assertTokens(shared, [
+    'Audit and inspection spawns are always fresh per brief',
+    'never reuse an inventory/execution session for audit or inspection',
+    'retry once may reuse the audit/inspection session itself',
+  ], 'shared: fresh audit/inspection rule missing');
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assertTokens(resolve, [
+    'Spawn the audit subagent fresh per brief',
+    'never reuse an inventory/execution session for audit',
+    'Retry once may reuse that audit session',
+    'Audit again inline exception stays',
+    'Exception: Audit again re-audits run inline by the main agent',
+    'NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.',
+  ], 'ax-resolve: fresh audit rule or inline exception missing');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assertTokens(review, [
+    'Spawn every inspection subagent fresh per brief',
+    'round 1 and delegated fix-loop re-reviews',
+    'never reuse an inventory/execution session for inspection',
+    'fix-loop inline exceptions stay',
+    '| Round 1 plan | DELEGATE step 3 to a subagent; never inline or waive |',
+    '| Fix-loop re-review, Plan L round 2 | DELEGATE step 3 to a subagent |',
+    '| Other fix-loop re-reviews (Plan M/S any round, Plan L round >=3) | Main agent inspects inline; devil\'s-advocate record mandatory |',
+    'Host without a subagent tool -> inspect inline yourself',
+  ], 'ax-review: fresh inspection rule or inline exception missing');
+});
 test('brief records host subagents and shared uses it at transitions', () => {
   const grillLines = skillFullText('ax-grill').split(/\r?\n/);
   const sizeIdx = grillLines.findIndex((line) => line.startsWith('**Size:** <derived at lock:'));
