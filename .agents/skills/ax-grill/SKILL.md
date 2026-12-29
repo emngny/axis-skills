@@ -34,7 +34,7 @@ description: Clarify a brief from requirements. Use when asked to grill, clarify
 
 ## Compact Rules
 - Objective: eliminate ambiguity and write a dated brief; never write code or an execution plan.
-- Steps: locate AXIS; inspect relevant code; ask one frontier question per turn until zero open points; offer `Lock brief as-is`; clarify glossary/ADR with approval; lock brief, derive S/M/L, confirm size last; write brief.
+- Steps: locate AXIS; inspect relevant code; ask one frontier question per turn until zero open points; offer `Lock brief as-is`; clarify glossary/ADR with approval; lock brief, derive S/M/L, confirm size last, write **Host subagents:** supported/unsupported by tool presence; write brief.
 - Gates: no brief while ambiguity remains unless locked; one assertion per Acceptance Criteria item; no buried branch outcomes; preserve existing artifact metadata on resume; no architectural assumptions.
 - Budget: brief <=700 words (soft; status flags over brief target).
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.

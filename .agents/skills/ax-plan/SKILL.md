@@ -47,6 +47,6 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 ## Compact Rules
 - Objective: produce a self-contained dated plan a zero-context developer executes without the brief.
 - Steps: select brief; verify symbols/helpers; write contracts, error behavior, file map, repository bases, atomic steps (unit tests first); write DRAFT plan with `**Brief:**` and `**Size:**`; set brief PLANNED and add `**Plan:**` lines; handoff.
-- Gates: no implementation code; exact paths, symbols, and commands; no vague directives; unit-test step unless waived; split compound changes; `**Context:**` <=2 sentences; preserve existing artifacts on resume.
+- Gates: no implementation code; exact paths, symbols, and commands; no vague directives; unit-test step unless waived; split compound changes; `**Context:**` <=2 sentences; preserve existing artifacts on resume; planned ADR -> File Map create + Atomic Steps ADR Index append.
 - Budget: plan <=1800 words (soft; status flags over plan target).
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.

@@ -1249,11 +1249,19 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
     assert.ok(!skill.match(/3-5 files or <=8 steps/), `${name}: stale M inclusion form remains`);
   }
 });
-test('planned ADRs append one index line to context ADR Index via ax-code', () => {
+test('planned ADRs append one index line to context ADR Index via ax-plan', () => {
   const plan = skillFullText('ax-plan');
   assert.ok(plan.match(/path — title \[keywords\]/) && plan.match(/## ADR Index/) && plan.match(/context\.md/));
   const locate = sharedLocateSection().join('\n');
-  assertTokens(locate, ['ax-grill', 'ax-code', 'may create the section at end of file if absent'], 'shared Locate: ADR Index append ownership tokens missing');
+  assertTokens(locate, ['ax-grill', 'ax-plan', 'may create the section at end of file if absent'], 'shared Locate: ADR Index append ownership tokens missing');
+  assert.ok(!locate.match(/ax-code \(when creating a planned ADR\)/), 'shared Locate: ax-code planned-ADR ownership remains');
+});
+test('compact SKILL.md files carry HIGH consensus rules standalone', () => {
+  const skillOnly = (name) => fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+  assertTokens(skillOnly('ax-grill'), ['write **Host subagents:** supported/unsupported by tool presence'], 'ax-grill: compact standalone rule missing');
+  assertTokens(skillOnly('ax-code'), ['S brief Steps:', 'set-status "<selected brief path>" IN_PROGRESS before edits', 'READY_FOR_REVIEW stop/fail -> IN_PROGRESS recovery prompt'], 'ax-code: compact standalone rule missing');
+  assertTokens(skillOnly('ax-init'), ['always incl. **ADR index:** + **Explicit selection:**', 'except approved Step 3 malformed repair (applies immediately)'], 'ax-init: compact standalone rule missing');
+  assertTokens(skillOnly('ax-plan'), ['planned ADR -> File Map create + Atomic Steps ADR Index append'], 'ax-plan: compact standalone rule missing');
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
   const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);
