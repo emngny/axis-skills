@@ -800,7 +800,11 @@ function selectDecision(skill, workDir, explicit) {
     result.recovery = decisionRecords.filter((r) => CODE_RECOVERY_KINDS.has(r.kind)).map(recoveryCopy);
   }
   if (explicit !== undefined) {
-    const target = path.isAbsolute(explicit) ? path.resolve(explicit) : path.resolve(base, explicit);
+    let target = path.isAbsolute(explicit) ? path.resolve(explicit) : path.resolve(base, explicit);
+    if (!path.isAbsolute(explicit) && !fs.existsSync(target)) {
+      const cwdTarget = path.resolve(explicit);
+      if (fs.existsSync(cwdTarget) && isInsideDir(base, cwdTarget)) target = cwdTarget;
+    }
     const inside = isInsideDir(base, target);
     if (!inside) {
       result.action = 'stop';

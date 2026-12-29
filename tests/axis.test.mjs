@@ -3044,6 +3044,29 @@ test('axis.mjs select --json handles explicit matches, special routes, and expli
   });
 });
 
+test('axis.mjs select --json resolves relative explicit path against cwd when work dir differs', () => {
+  withAxisDir({ '.axis/work/01-2026-01-01-locked-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'ax-plan', '.axis/work', '.axis/work/01-2026-01-01-locked-brief.md']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'proceed');
+    assert.equal(out.explicit.name, '01-2026-01-01-locked-brief.md');
+    assert.equal(out.explicit.path, path.resolve(dir, '.axis/work/01-2026-01-01-locked-brief.md'));
+  });
+});
+
+test('axis.mjs select --json relative explicit outside work dir stops', () => {
+  withAxisDir({ 'outside.md': '# Outside\n', 'project/.axis/work/01-2026-01-01-locked-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'ax-plan', '.axis/work', '../outside.md']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'stop');
+    assert.equal(out.explicitError, 'explicit selection outside work dir: ../outside.md');
+  }, { cwdSubdir: 'project' });
+});
+
 test('axis.mjs locate/select usage lines and missing-command stub behavior', () => {
   withAxisDir({}, (dir, axis) => {
     const unknown = axis(['bogus']);

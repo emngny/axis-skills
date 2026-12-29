@@ -19,6 +19,7 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 ## Artifact Identity
 - Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 - Brief selection: run `node "<canonical>" select --json ax-plan "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- `[explicit]`: bare filename or relative path inside `<work_dir>`, absolute path, or cwd-relative path inside `<work_dir>`; prefer locate's absolute `<work_dir>`.
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths names-only, cancel -> stop; `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim.
 - Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
   record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans;
