@@ -1266,6 +1266,8 @@ test('compact SKILL.md files carry HIGH consensus rules standalone', () => {
   assertTokens(skillOnly('ax-plan'), ['planned ADR -> File Map create + Atomic Steps ADR Index append'], 'ax-plan: compact standalone rule missing');
   assertTokens(skillOnly('ax-grill'), ['Pre-check: one-file, <=2-step fix within ax-fix boundaries -> route to `/ax-fix`'], 'ax-grill: trivial pre-check missing');
   assertTokens(skillOnly('ax-review'), ['complete only when prior status READY_FOR_REVIEW; else PASSED without DONE, route by status'], 'ax-review: DONE gate condition missing');
+  assertTokens(skillOnly('ax-init'), ['existing user content untouched except approved diffs'], 'ax-init: Gates qualification missing');
+  assertTokens(skillOnly('ax-review'), ['no code edits during review except approved handoff/context/learning-loop writes'], 'ax-review: Gates code-edit qualification missing');
   for (const name of ['ax-grill', 'ax-plan', 'ax-code', 'ax-resolve', 'ax-review', 'ax-fix', 'ax-init']) assertTokens(skillOnly(name), ['Caveman-style per shared'], name + ': caveman return clause missing');
 });
 test('workflow handoffs recommend fresh chat by task size', () => {

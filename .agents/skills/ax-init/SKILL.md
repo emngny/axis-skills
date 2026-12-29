@@ -46,5 +46,5 @@ Use `<axis_path>` as the chosen AXIS location relative to the AGENTS.md being up
 - Objective: initialize AXIS at one `<axis_root>` with zero app-code changes.
 - Steps: scan depth-2; choose root; validate AGENTS markers; compute missing set; show one combined diff; ask bundled approval.
 - After approval write context.md (new: `axis-sync: update`, `auto-continue: on`), GLOSSARY.md (always incl. **ADR index:** + **Explicit selection:**), ADR README, axis.mjs, work dir, gitignore exceptions, AGENTS.md, host pointers.
-- Gates: no writes before bundle approval except approved Step 3 malformed repair (applies immediately); malformed markers stop; denial -> `CANCELLED`; existing files untouched; missing sibling axis.mjs -> stop.
+- Gates: no writes before bundle approval except approved Step 3 malformed repair (applies immediately); malformed markers stop; denial -> `CANCELLED`; existing user content untouched except approved diffs; missing sibling axis.mjs -> stop.
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
