@@ -1,0 +1,12 @@
+{
+  "id": "S-1",
+  "tier": "S",
+  "prompt": "Fix sum(a, b) in math.mjs so sum(2, 3) === 5 without changing its export.",
+  "files": {
+    "math.mjs": "export function sum(a, b) { return a - b; }\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { sum } from './math.mjs';\nassert.equal(sum(2, 3), 5);\nassert.equal(sum(-1, 1), 0);\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}

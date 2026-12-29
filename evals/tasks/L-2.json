@@ -1,0 +1,12 @@
+{
+  "id": "L-2",
+  "tier": "L",
+  "prompt": "Change formatPrice(amount) in price.mjs to return a USD string like '$12.50'; this is a public API change, so use the full workflow.",
+  "files": {
+    "price.mjs": "export const formatPrice = (amount) => String(amount);\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { formatPrice } from './price.mjs';\nassert.equal(formatPrice(12.5), '$12.50');\nassert.equal(formatPrice(0), '$0.00');\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}

@@ -201,6 +201,8 @@ test('no forbidden identifiers', async () => {
     ...filesRecursively(path.join(ROOT, 'docs', 'examples')),
     ...fs.readdirSync(path.join(ROOT, 'tests')).filter((n) => n.endsWith('.mjs')).sort().map((n) => path.join(ROOT, 'tests', n)),
     ...['guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs'].map((rel) => path.join(ROOT, rel)),
+    path.join(ROOT, 'scripts', 'eval.mjs'),
+    ...filesRecursively(path.join(ROOT, 'evals', 'tasks')),
     path.join(ROOT, 'assets', 'axis-workflow.svg'),
     path.join(ROOT, '.gitattributes'),
     path.join(ROOT, '.github', 'workflows', 'test.yml'),

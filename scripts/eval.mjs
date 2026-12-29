@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawn, spawnSync } from 'node:child_process';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const USAGE = 'eval: usage: node scripts/eval.mjs [--validate] [--task <id>] [--out <file>] [--keep] [--timeout <sec>]';
+const TIERS = new Set(['trivial', 'S', 'M', 'L']);
+const ID_RE = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/;
+
+function unsafePath(rel) {
+  if (typeof rel !== 'string' || rel === '') return true;
+  if (/[\0:*?"<>|]/.test(rel)) return true;
+  if (rel.includes('\\')) return true;
+  if (rel.startsWith('/') || path.isAbsolute(rel) || /^[A-Za-z]:/.test(rel)) return true;
+  return rel.split('/').some((seg) => seg === '' || seg === '.' || seg === '..');
+}
+
+export function validateTask(task) {
+  const label = task && typeof task.id === 'string' && task.id ? task.id : '<missing>';
+  const fail = (reason) => { throw new Error(`task ${label}: ${reason}`); };
+  if (!task || typeof task !== 'object' || Array.isArray(task)) fail('task must be an object');
+  if (typeof task.id !== 'string' || !ID_RE.test(task.id)) fail(`invalid id: ${String(task.id)}`);
+  if (!TIERS.has(task.tier)) fail(`invalid tier: ${String(task.tier)}`);
+  if (typeof task.prompt !== 'string' || task.prompt.trim() === '') fail('prompt must be a non-empty string');
+  if (!task.files || typeof task.files !== 'object' || Array.isArray(task.files)) fail('files must be an object');
+  for (const [rel, content] of Object.entries(task.files)) {
+    if (unsafePath(rel)) fail(`unsafe file path: ${rel}`);
+    if (typeof content !== 'string') fail(`file content must be a string: ${rel}`);
+  }
+  if (!task.verify || typeof task.verify !== 'object' || Array.isArray(task.verify)) fail('verify must be an object');
+  if (typeof task.verify.command !== 'string' || task.verify.command.trim() === '') fail('verify.command must be a non-empty string');
+  if (task.timeoutSec !== undefined && (typeof task.timeoutSec !== 'number' || !Number.isFinite(task.timeoutSec) || task.timeoutSec <= 0)) {
+    fail('timeoutSec must be a positive number');
+  }
+  return task;
+}
+
+export function validateTasks(tasks) {
+  const seen = new Set();
+  for (const task of tasks) {
+    validateTask(task);
+    if (seen.has(task.id)) throw new Error(`task ${task.id}: duplicate id`);
+    seen.add(task.id);
+  }
+  return tasks;
+}
+
+function readTaskFiles() {
+  const dir = path.join(ROOT, 'evals', 'tasks');
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort() : [];
+  return names.map((name) => {
+    const file = path.join(dir, name);
+    let task;
+    try {
+      task = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (err) {
+      throw new Error(`task ${name}: invalid JSON: ${err.message}`);
+    }
+    if (!task || typeof task !== 'object' || Array.isArray(task)) throw new Error(`task ${name}: task must be an object`);
+    if (typeof task.id !== 'string' || !ID_RE.test(task.id)) throw new Error(`task ${name}: invalid id: ${String(task.id)}`);
+    return { name, task };
+  });
+}
+
+export function loadTasks() {
+  return validateTasks(readTaskFiles().map((entry) => entry.task));
+}
+
+function listFiles(root, { skipAxis = false } = {}) {
+  const out = [];
+  if (!fs.existsSync(root)) return out;
+  const walk = (dir) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === '.git') continue;
+        if (entry.name === '.axis' && skipAxis) continue;
+        walk(full);
+      } else if (entry.isFile()) {
+        out.push(full);
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+
+function wordCount(text) {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
+function computeRework(axisWork) {
+  let rework = 0;
+  for (const file of listFiles(axisWork).filter((f) => f.endsWith('.md'))) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/\*\*Fix attempts:\*\*\s*(\d+)\/3/g)) rework += Number(match[1]);
+    for (const match of text.matchAll(/^- Fix attempts:\s*(\d+)\/3/gm)) rework += Number(match[1]);
+    rework += (text.match(/^- Review round:/gm) || []).length;
+  }
+  return rework;
+}
+
+function computeEstTokens(prompt, axisWork, workdir, snapshot) {
+  let words = wordCount(prompt);
+  for (const file of listFiles(axisWork).filter((f) => f.endsWith('.md'))) words += wordCount(fs.readFileSync(file, 'utf8'));
+  for (const file of listFiles(workdir, { skipAxis: true })) {
+    const rel = path.relative(workdir, file).split(path.sep).join('/');
+    const content = fs.readFileSync(file, 'utf8');
+    if (!(rel in snapshot) || snapshot[rel] !== content) words += wordCount(content);
+  }
+  return Math.round(words * 1.3);
+}
+
+function hasUnfinishedArtifact(axisWork) {
+  for (const file of listFiles(axisWork)) {
+    if (path.dirname(file) !== axisWork) continue;
+    if (!/^(01|02)-\d{4}-\d{2}-\d{2}-.+\.md$/.test(path.basename(file))) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const heading = text.search(/^## /m);
+    const preamble = heading >= 0 ? text.slice(0, heading) : text;
+    const match = preamble.match(/^\*\*Status:\*\*[ \t]+(\S+)/m);
+    const status = match ? match[1].replace(/`/g, '') : '';
+    if (status !== 'DONE') return true;
+  }
+  return false;
+}
+
+function killTree(pid) {
+  if (!pid) return;
+  try {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { encoding: 'utf8' });
+    } else {
+      process.kill(-pid, 'SIGKILL');
+    }
+  } catch {
+    // best effort; close event or failsafe resolves the run
+  }
+}
+
+function runCommand(cmd, { cwd, env, timeoutMs }) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timedOut = false;
+    let error = null;
+    let timer = null;
+    let failsafe = null;
+    const finish = (code) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (failsafe) clearTimeout(failsafe);
+      resolve({ code: code ?? null, timedOut, error });
+    };
+    let child;
+    try {
+      child = spawn(cmd, { shell: true, cwd, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+    } catch (err) {
+      error = err.message;
+      finish(null);
+      return;
+    }
+    timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child.pid);
+      failsafe = setTimeout(() => finish(null), 2000);
+      failsafe.unref?.();
+    }, timeoutMs);
+    child.once('error', (err) => {
+      error = err.message;
+      finish(null);
+    });
+    child.once('close', (code) => finish(timedOut ? null : code));
+  });
+}
+
+function cleanup(tempRoot) {
+  try {
+    fs.rmSync(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    console.error(`eval: cleanup failed: ${tempRoot}`);
+  }
+}
+
+export async function runTask(task, opts = {}) {
+  const env = opts.env || process.env;
+  const keep = Boolean(opts.keep);
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-eval-'));
+  const workdir = path.join(tempRoot, 'workdir');
+  const promptPath = path.join(tempRoot, 'prompt.txt');
+  let metrics;
+  try {
+    try {
+      fs.mkdirSync(workdir, { recursive: true });
+      fs.writeFileSync(promptPath, task.prompt, 'utf8');
+      for (const [rel, content] of Object.entries(task.files)) {
+        const target = path.join(workdir, rel);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content, 'utf8');
+      }
+      const gitCmd = env.AXIS_EVAL_GIT || 'git';
+      let gitError = null;
+      for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=AXIS Eval', '-c', 'user.email=eval@local', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline']]) {
+        const result = spawnSync(gitCmd, args, { cwd: workdir, encoding: 'utf8', timeout: 30000 });
+        if (result.error || result.status !== 0) {
+          const detail = `${result.stderr || ''}${result.error ? result.error.message : ''}`.trim();
+          gitError = `git baseline failed: ${detail}`;
+          break;
+        }
+      }
+      if (gitError) {
+        metrics = { id: task.id, tier: task.tier, exit: null, success: false, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: gitError };
+      } else {
+        const snapshot = {};
+        for (const file of listFiles(workdir)) {
+          const rel = path.relative(workdir, file).split(path.sep).join('/');
+          snapshot[rel] = fs.readFileSync(file, 'utf8');
+        }
+        const spawnedEnv = { ...env, AXIS_EVAL_PROMPT: task.prompt, AXIS_EVAL_PROMPT_FILE: promptPath, AXIS_EVAL_TASK_ID: task.id };
+        const timeoutMs = (task.timeoutSec ?? opts.timeoutSec ?? 300) * 1000;
+        const start = Date.now();
+        const agentResult = await runCommand(env.AXIS_EVAL_CMD, { cwd: workdir, env: spawnedEnv, timeoutMs });
+        const durationMs = Date.now() - start;
+        const { code: exit, timedOut, error: agentError } = agentResult;
+        const verifyResult = await runCommand(task.verify.command, { cwd: workdir, env: spawnedEnv, timeoutMs: 60000 });
+        const verifyExit = verifyResult.code;
+        const axisWork = path.join(workdir, '.axis', 'work');
+        const rework = computeRework(axisWork);
+        const estTokens = computeEstTokens(task.prompt, axisWork, workdir, snapshot);
+        const success = !timedOut && !agentError && exit === 0 && verifyExit === 0 && !verifyResult.error && !verifyResult.timedOut;
+        const stuck = timedOut || Boolean(agentError) || exit !== 0 || hasUnfinishedArtifact(axisWork);
+        metrics = { id: task.id, tier: task.tier, exit, success, rework, estTokens, stuck, durationMs, verifyExit };
+        if (agentError) metrics.error = agentError;
+      }
+    } catch (err) {
+      metrics = { id: task.id, tier: task.tier, exit: null, success: false, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: err.message };
+    }
+  } finally {
+    if (!keep) cleanup(tempRoot);
+  }
+  Object.defineProperty(metrics, 'tempRoot', { value: keep ? tempRoot : null, enumerable: false });
+  return metrics;
+}
+
+function summarize(tasks) {
+  const total = tasks.length;
+  const success = tasks.filter((task) => task.success).length;
+  const stuck = tasks.filter((task) => task.stuck).length;
+  const avgDurationMs = total ? Math.round(tasks.reduce((sum, task) => sum + task.durationMs, 0) / total) : 0;
+  const totalEstTokens = tasks.reduce((sum, task) => sum + task.estTokens, 0);
+  return { total, success, stuck, avgDurationMs, totalEstTokens };
+}
+
+function printTable(tasks, summary) {
+  console.log('task tier exit success rework tokens stuck ms');
+  for (const task of tasks) {
+    const exit = task.exit === null ? 'null' : task.exit;
+    console.log([task.id, task.tier, exit, task.success, task.rework, task.estTokens, task.stuck, task.durationMs].join(' '));
+  }
+  console.log(`summary: total=${summary.total} success=${summary.success} stuck=${summary.stuck} avgMs=${summary.avgDurationMs} tokens=${summary.totalEstTokens}`);
+}
+
+export async function runCli(argv = process.argv.slice(2), opts = {}) {
+  const env = opts.env || process.env;
+  const cwd = opts.cwd || process.cwd();
+  let validate = false;
+  let taskId;
+  let outFile;
+  let keep = false;
+  let cliTimeout;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--validate') {
+      validate = true;
+    } else if (arg === '--keep') {
+      keep = true;
+    } else if (arg === '--task' || arg === '--out' || arg === '--timeout') {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith('--')) {
+        console.error(USAGE);
+        return 2;
+      }
+      i++;
+      if (arg === '--task') {
+        taskId = value;
+      } else if (arg === '--out') {
+        outFile = value;
+      } else {
+        const seconds = Number(value);
+        if (!Number.isFinite(seconds) || seconds <= 0) {
+          console.error(USAGE);
+          return 2;
+        }
+        cliTimeout = seconds;
+      }
+    } else {
+      console.error(USAGE);
+      return 2;
+    }
+  }
+  let tasks;
+  try {
+    const entries = readTaskFiles();
+    if (taskId !== undefined) {
+      const found = entries.filter((entry) => entry.task.id === taskId).map((entry) => entry.task);
+      if (!found.length) {
+        console.error(`eval: task not found: ${taskId}`);
+        return 1;
+      }
+      tasks = validateTasks(found);
+    } else {
+      tasks = validateTasks(entries.map((entry) => entry.task));
+    }
+  } catch (err) {
+    console.error(`eval: ${err.message}`);
+    return 1;
+  }
+  if (validate) {
+    console.log(`eval: validated ${tasks.length} tasks`);
+    return 0;
+  }
+  if (!env.AXIS_EVAL_CMD || !String(env.AXIS_EVAL_CMD).trim()) {
+    console.error('eval: AXIS_EVAL_CMD is not set');
+    return 1;
+  }
+  const results = [];
+  for (const task of tasks) {
+    const metrics = await runTask(task, { timeoutSec: cliTimeout, keep, env });
+    if (keep && metrics.tempRoot) console.log(`kept: ${metrics.tempRoot}`);
+    results.push(metrics);
+  }
+  const summary = summarize(results);
+  printTable(results, summary);
+  if (outFile !== undefined) {
+    const target = path.resolve(cwd, outFile);
+    try {
+      fs.writeFileSync(target, JSON.stringify({ tasks: results, summary }, null, 2) + '\n', 'utf8');
+    } catch (err) {
+      console.error(`eval: cannot write ${target}: ${err.message}`);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const code = await runCli();
+  process.exitCode = code;
+}

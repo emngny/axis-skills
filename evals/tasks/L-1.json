@@ -1,0 +1,13 @@
+{
+  "id": "L-1",
+  "tier": "L",
+  "prompt": "Report totals are wrong; report.mjs subtracts tax. Fix total(amount, qty) in report.mjs to return amount * qty + tax(amount) without changing public exports; investigate report.mjs and tax.mjs.",
+  "files": {
+    "tax.mjs": "export const tax = (amount) => amount * 0.1;\n",
+    "report.mjs": "import { tax } from './tax.mjs'; export const total = (amount, qty) => amount * qty - tax(amount);\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { total } from './report.mjs';\nassert.equal(total(10, 2), 21);\nassert.equal(total(0, 5), 0);\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}

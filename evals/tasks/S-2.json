@@ -1,0 +1,12 @@
+{
+  "id": "S-2",
+  "tier": "S",
+  "prompt": "Fix slug(text) in text.mjs to trim and lowercase input.",
+  "files": {
+    "text.mjs": "export const slug = (text) => text.toLowerCase();\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { slug } from './text.mjs';\nassert.equal(slug('  AbC  '), 'abc');\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}

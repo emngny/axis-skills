@@ -1,0 +1,13 @@
+{
+  "id": "M-1",
+  "tier": "M",
+  "prompt": "Add subtract(a, b) in math.mjs and re-export it from index.mjs; verify subtract(5, 2) === 3.",
+  "files": {
+    "math.mjs": "export function sum(a, b) { return a + b; }\n",
+    "index.mjs": "export { sum } from './math.mjs';\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { subtract } from './index.mjs';\nassert.equal(subtract(5, 2), 3);\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}

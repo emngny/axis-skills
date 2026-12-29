@@ -1,0 +1,12 @@
+{
+  "id": "trivial-2",
+  "tier": "trivial",
+  "prompt": "Set isReady to true in config.mjs. Use /ax-fix.",
+  "files": {
+    "config.mjs": "export const isReady = false;\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { isReady } from './config.mjs';\nassert.equal(isReady, true);\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}

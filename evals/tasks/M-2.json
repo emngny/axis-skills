@@ -1,0 +1,13 @@
+{
+  "id": "M-2",
+  "tier": "M",
+  "prompt": "Fix formatUser(user) in user.mjs to trim and uppercase name; keep the { id, name } shape and index.mjs re-export.",
+  "files": {
+    "user.mjs": "export function formatUser(user) { return { id: user.id, name: user.name }; }\n",
+    "index.mjs": "export { formatUser } from './user.mjs';\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { formatUser } from './index.mjs';\nassert.deepEqual(formatUser({ id: 7, name: ' ada lovelace ' }), { id: 7, name: 'ADA LOVELACE' });\n"
+  },
+  "verify": {
+    "command": "node verify.mjs"
+  }
+}
