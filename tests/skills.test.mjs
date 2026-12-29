@@ -1091,6 +1091,7 @@ test('brief records host subagents and shared uses it at transitions', () => {
   assert.ok(lockLine.includes('else unsupported'), 'ax-grill: host subagent unsupported branch missing');
   assertTokens(grill, ['never add it to an old brief', 'one-time migration backfill'], 'ax-grill: host subagent resume rule missing');
   assertTokens(sharedSection('Subagent sessions').join('\n'), ['Host subagents:', 'sole truth', 'frozen at lock', 'Spawn failure', 'plan->resolve', 'code->review', 'pass without asking'], 'shared Subagent sessions: host subagents bullet missing or drifted');
+  assertTokens(sharedSection('Subagent sessions').join('\n'), ['Caveman returns:', 'no articles/filler/pleasantries/hedging', 'file:line, commands, exit statuses, error text, code verbatim', 'Main-agent reports are not governed'], 'shared Subagent sessions: caveman spec missing');
   assert.ok(!sharedSection('Subagent sessions').join('\n').includes('resolve->code'), 'shared Subagent sessions: resolve->code must stay out of the host-subagents bypass scope');
 });
 test('embedded sync gate fallback stays self-contained in every sync skill', () => {
@@ -1265,6 +1266,7 @@ test('compact SKILL.md files carry HIGH consensus rules standalone', () => {
   assertTokens(skillOnly('ax-plan'), ['planned ADR -> File Map create + Atomic Steps ADR Index append'], 'ax-plan: compact standalone rule missing');
   assertTokens(skillOnly('ax-grill'), ['Pre-check: one-file, <=2-step fix within ax-fix boundaries -> route to `/ax-fix`'], 'ax-grill: trivial pre-check missing');
   assertTokens(skillOnly('ax-review'), ['complete only when prior status READY_FOR_REVIEW; else PASSED without DONE, route by status'], 'ax-review: DONE gate condition missing');
+  for (const name of ['ax-grill', 'ax-plan', 'ax-code', 'ax-resolve', 'ax-review', 'ax-fix', 'ax-init']) assertTokens(skillOnly(name), ['Caveman-style per shared'], name + ': caveman return clause missing');
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
   const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);

@@ -30,5 +30,5 @@ description: Apply a one-file, at most two-step trivial fix with verification an
 
 ## Subagents
 - DELEGATE token-heavy read/search/verification tasks (broad exploration, verbose test/diff analysis) to a subagent if the host supports it.
-  - Instruct the subagent to return only a concise summary (file paths, symbols, findings).
+  - Instruct the subagent to return only a concise summary (file paths, symbols, findings). Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).

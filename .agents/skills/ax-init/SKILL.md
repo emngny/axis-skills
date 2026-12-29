@@ -13,7 +13,7 @@ description: Set up AXIS in a chosen root. Use when setting up. Do NOT use when 
 - Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy repository exploration to a subagent if supported.
-  - Request only a concise summary.
+  - Request only a concise summary. Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow

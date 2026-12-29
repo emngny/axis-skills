@@ -46,7 +46,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
   - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group (retry once may reuse its session); no parallel support -> run A then B sequentially.
   - Exception: Audit again re-audits run inline by the main agent; the devil's-advocate record rules below apply unchanged.
   - NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.
-  - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).
+  - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error). Caveman-style per shared §Subagent sessions.
   - Follow-up read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) likewise go to a subagent (when a subagent tool exists).
   - NEVER set `READY` without that inspection record (subagent or inline).
     - After retry/fallback is declined (`Stop here`) -> keep `**Status:** DRAFT` and report `RESOLVE INCOMPLETE`.

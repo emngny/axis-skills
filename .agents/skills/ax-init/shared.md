@@ -45,6 +45,7 @@
 - Different brief -> MUST spawn a new subagent session; NEVER message the old sessionID. Context carries via brief/plan files, not session memory.
 - No brief selected yet: sessions MAY be reused within this chat for the same topic work; MUST NOT reuse after a brief locks.
 - Brief **Host subagents:** record is sole truth at transitions (no re-detection; record frozen at lock — later host changes do not update it): supported -> plan->resolve and code->review handoffs pass without asking; absent or unsupported -> existing question flows. Spawn failure -> existing retry/fallback flow.
+- Caveman returns: subagent final responses use caveman prose — fragments, no articles/filler/pleasantries/hedging, short synonyms, technical terms exact — in the task prompt's language. Verbatim carve-outs: file:line, commands, exit statuses, error text, code verbatim; required record fields stay exact and complete. Main-agent reports are not governed by this rule.
 
 ## Host capabilities
 - Optional capabilities: subagent tools, parallel subagent calls, model override, native question tool, slash commands.

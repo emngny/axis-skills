@@ -42,7 +42,7 @@ description: Review changes against plan and brief. Use when asked to review, au
 - Round-1 plan fan-out: 3 fresh groups per brief — A plan fidelity + brief AC; B correctness + security/perf; C tests/naming + ADR/constraints.
 - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group; no parallel support -> run groups sequentially.
 - Review round = count of '- Review round:' lines in selected plan ## Verification + 1 (absolute per plan; fix-attempt resets do not reset it); missing/unrecognized plan Size treated as L.
-- Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
+- Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error). Caveman-style per shared §Subagent sessions.
 - Subagent gets brief path; ## Test Waiver reason other than exact `None` present -> missing-tests unreported; exact `None` -> missing tests stay reportable
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent (when a subagent tool exists).
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
