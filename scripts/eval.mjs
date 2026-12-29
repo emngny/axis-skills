@@ -38,7 +38,7 @@ Work Dir: .axis/work
 `;
 const AXIS_AGENTS_SEED = `# Eval Agent Instructions
 
-Unattended evaluation environment: never call the question tool or wait for user input.
+Unattended evaluation environment: never call the question tool or wait for user input. This overrides any skill rule that says to always ask the user or use the question tool.
 
 - For every AXIS question, approval, or handoff, select the \`(Recommended)\` option automatically; if none is marked, select the first option.
 - For \`ax-grill\` frontier questions, choose the most reasonable assumption from the task prompt and codebase, record it in Decisions, and lock the brief (use \`Lock brief as-is\` if needed).
@@ -51,6 +51,14 @@ const AXIS_GLOSSARY_SEED = `# Glossary
 - **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*
 - **Explicit selection:** User-named resolved path in this chat or a selection-question pick. *Avoid: mentioned path, implied selection*
 `;
+
+const EVAL_OPENCODE_CONFIG = JSON.stringify({
+  $schema: 'https://opencode.ai/config.json',
+  permissions: [
+    { action: '*', resource: '*', effect: 'allow' },
+    { action: 'read', resource: '*', effect: 'allow' },
+  ],
+}, null, 2) + '\n';
 
 function unsafePath(rel) {
   if (typeof rel !== 'string' || rel === '') return true;
@@ -276,6 +284,7 @@ export async function runTask(task, opts = {}) {
         fs.writeFileSync(target, content, 'utf8');
       }
       if (mode === 'axis') setupAxisWorkdir(workdir);
+      fs.writeFileSync(path.join(workdir, 'opencode.json'), EVAL_OPENCODE_CONFIG, 'utf8');
       const gitCmd = env.AXIS_EVAL_GIT || 'git';
       let gitError = null;
       for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=AXIS Eval', '-c', 'user.email=eval@local', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline']]) {
@@ -295,7 +304,7 @@ export async function runTask(task, opts = {}) {
           snapshot[rel] = fs.readFileSync(file, 'utf8');
         }
         const spawnedEnv = { ...env, AXIS_EVAL_PROMPT: prompt, AXIS_EVAL_PROMPT_FILE: promptPath, AXIS_EVAL_TASK_ID: task.id };
-        const timeoutMs = (task.timeoutSec ?? opts.timeoutSec ?? 300) * 1000;
+        const timeoutMs = (task.timeoutSec ?? opts.timeoutSec ?? 600) * 1000;
         const start = Date.now();
         const agentResult = await runCommand(env.AXIS_EVAL_CMD, { cwd: workdir, env: spawnedEnv, timeoutMs });
         const durationMs = Date.now() - start;

@@ -316,6 +316,7 @@ test('mode selects prompt, env contract, and AXIS setup', async () => {
         const agents = fs.readFileSync(path.join(axisWork, 'AGENTS.md'), 'utf8');
         for (const token of [
           'never call the question tool',
+          'overrides any skill rule that says to always ask the user or use the question tool',
           'select the `(Recommended)` option automatically',
           'continue in this chat',
           'Finish review',
@@ -330,6 +331,12 @@ test('mode selects prompt, env contract, and AXIS setup', async () => {
         assert.ok(glossary.includes('Explicit selection'), glossary);
         assert.ok(fs.existsSync(path.join(axisWork, 'docs', 'adr', 'README.md')));
         assert.ok(fs.statSync(path.join(axisWork, '.axis', 'work')).isDirectory());
+        const expectedPermissions = [
+          { action: '*', resource: '*', effect: 'allow' },
+          { action: 'read', resource: '*', effect: 'allow' },
+        ];
+        assert.ok(fs.existsSync(path.join(axisWork, 'opencode.json')));
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(axisWork, 'opencode.json'), 'utf8')).permissions, expectedPermissions);
 
         const freeResult = runEval(['--task', 'trivial-1', '--mode', 'free', '--keep'], { ...tempEnv, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'env' });
         assert.equal(freeResult.status, 0, freeResult.stderr);
@@ -344,6 +351,8 @@ test('mode selects prompt, env contract, and AXIS setup', async () => {
         assert.ok(!fs.existsSync(path.join(freeWork, '.axis')));
         assert.ok(!fs.existsSync(path.join(freeWork, 'AGENTS.md')));
         assert.ok(!fs.existsSync(path.join(freeWork, 'docs', 'adr', 'README.md')));
+        assert.ok(fs.existsSync(path.join(freeWork, 'opencode.json')));
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(freeWork, 'opencode.json'), 'utf8')).permissions, expectedPermissions);
       } finally {
         for (const root of kept) fs.rmSync(root, { recursive: true, force: true });
       }
