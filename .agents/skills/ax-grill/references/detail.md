@@ -26,9 +26,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - NEVER append to GLOSSARY.md or create an ADR file without explicit user approval via the native question tool.
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock" or picks `Lock brief as-is`).
 - One assertion per Acceptance Criteria item; split compound items.
-- NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`).
-  - Write each outcome on its own line: `condition -> outcome`.
-- NEVER delete a condition, exception, or negation to shorten an item; split instead; each rule appears exactly once.
+- Branch outcomes/negations per ../ax-init/shared.md §Artifact writing.
 
 ## Workflow
 0. **Trivial Pre-check:** Request is a one-file, <=2-step fix within ax-fix boundaries (`ax-fix` SKILL) -> route to `/ax-fix`, write no brief, stop. Boundary cases (security/auth/data/schema/public API, new tests) stay in grill.

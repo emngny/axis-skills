@@ -22,8 +22,8 @@
 - Candidate order (same for `axis.mjs` and `shared.md`, `<file>` substituted): (1) `../ax-init/<file>` relative to the active skill's installed directory; (2) `<axis_root>/.agents/skills/ax-init/<file>`; (3) `~/.agents/skills/ax-init/<file>`. First existing readable regular file wins; unreadable candidate -> try next; candidate (2)/(3) winner announced `Canonical <file> resolved via <path>`; `<axis_root>` unresolved -> candidates (1) and (3) only.
 - All candidates missing -> warn once per chat (in-memory `sync-warn-issued` flag; repeated gates in same chat do not re-warn) `sync check skipped: canonical axis.mjs not found (<comma-separated tried paths>)`, then embedded fallback gates proceed; never silent.
 - Skill pointer reads (`../ax-init/<file>`) try the same candidate order for `shared.md`; all missing -> existing warn + tried paths appended.
-- `axis-sync`: `update` -> write sibling verbatim unasked (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked.
-- Exit `3` at `ask` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`;
+- `axis-sync`: `update` -> write sibling verbatim unasked (`UPDATED`) (`Preference applied: axis-sync=update`; error -> stop, report path/error); `keep` -> local copy unasked (`SKIPPED`).
+- Exit `3` at `ask` -> short summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff` (`*` prefix match on typed picks);
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
 - Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); typed always-wording still saves it (`Preference saved: axis-sync=<value>`); one-off picks write nothing.
 - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
@@ -34,6 +34,10 @@
 - Count record lines with file:line + outcome (finding/clear); headings alone do not count.
 - At least 2 counted challenges, from at least 2 different categories: boundary value, error path, test gap, broken assumption, scope leak, skipped step, half-specified contract, fake-green test, missed change source.
 - Adversarial section missing/short -> incomplete (skill reports its status label: ax-resolve `RESOLVE INCOMPLETE, keep DRAFT`; ax-review `REVIEW INCOMPLETE`).
+
+## Artifact writing
+- NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
+- NEVER delete a condition, exception, or negation to shorten an item; split instead; each rule appears exactly once.
 
 ## Skill loading
 - Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/` and adopt it as the active skill, following SKILL.md detail pointers; missing detail.md -> warn detail.md missing; using compact rules and continue (ax-fix exempt: no detail.md, no warn). (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.

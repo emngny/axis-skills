@@ -7,7 +7,7 @@ description: Apply a one-file, at most two-step trivial fix with verification an
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Objective
-- Apply a one-file, at most two-step fix (`/ax-fix`) with verification and without brief, plan, review artifact, or `axis.mjs` writes.
+- Apply the trivial fix per Hard Gates scope (`/ax-fix`) with verification and without brief, plan, review artifact, or `axis.mjs` writes.
 - No AXIS init is required.
 
 ## Hard Gates
@@ -20,7 +20,7 @@ description: Apply a one-file, at most two-step trivial fix with verification an
 - Stored Preferences apply unasked (`Preference applied: <key>=<value>`); never write preferences.
 
 ## Workflow
-1. Scope gate: confirm trivial scope and no risk category; otherwise route to `ax-grill` before editing.
+1. Scope gate: confirm Hard Gates trivial scope and no risk category; otherwise route to `ax-grill` before editing.
 2. Edit the single file with at most two discrete edit steps.
 3. Verify with the targeted test/lint command; on failure retry with at most 3 fix attempts total, then stop and report error output + diff.
 4. No runnable check command -> inspect the diff and report `no verification command found`.

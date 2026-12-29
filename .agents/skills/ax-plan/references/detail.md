@@ -42,8 +42,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 - Every plan MUST include a dedicated unit test file in `File Map` and explicit step in `Atomic Steps` to write unit tests (unless the selected brief's `## Test Waiver` section gives a reason other than the exact `None` (case-sensitive)).
   - Exception: for new files/interfaces whose types do not yet exist, you may place `Write Unit Tests` immediately after the creation step.
 - Split `Change:` items into numbered sub-items (a)(b)(c) when compound.
-- NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
-- NEVER delete a condition, exception, or negation to shorten a step. Split instead; each rule appears exactly once.
+- Branch outcomes/negations per ../ax-init/shared.md §Artifact writing.
 - NEVER write `**Context:**` over 2 sentences.
 
 ## Workflow

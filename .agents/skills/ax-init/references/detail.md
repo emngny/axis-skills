@@ -83,20 +83,15 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - Sibling missing/unreadable -> stop, report exact expected path and earlier writes; never invent content.
    - Missing target -> copy sibling verbatim, report `CREATED`.
    - Existing target -> normalize compare `\r\n` -> `\n`; match -> no prompt, `SKIPPED`.
-   - `axis-sync=update` / `Update axis.mjs*` -> bundle sibling verbatim, `UPDATED` (error -> stop, report path/error); remember -> `axis-sync=update`.
-   - Differ at `ask` -> summary + `Update axis.mjs and remember (Recommended)`, `Update axis.mjs (once)`, `Keep existing and remember`, `Show diff`.
-   - `Show diff` -> print unified diff, re-ask same list with `Keep existing (once)` replacing `Show diff`.
-   - Host cap <4 -> drop remember variants first: `Update axis.mjs (Recommended)`, `Show diff`, `Keep existing` (after diff: minus `Show diff`); typed always-wording still saves it (`Preference saved: axis-sync=<value>`); one-off picks write nothing.
-   - `axis-sync=keep` / `Keep existing*` or unanswered -> local copy, `SKIPPED`; remember -> `axis-sync=keep`.
-7. **ADR Guide:** Sync `<axis_root>/docs/adr/README.md` with ADR template below.
-   - Missing target -> bundle create from template below, report `CREATED`.
+   - Drift handling (prompt options, cap, remember/keep outcomes) per ../ax-init/shared.md §Sync gate.
+7. **ADR Guide:** Sync `<axis_root>/docs/adr/README.md` with the embedded template in ../ax-init/SKILL.md §Templates (source: docs/adr/README.md).
+   - Missing target -> bundle create from that embedded template, report `CREATED`.
    - Existing target -> same normalize compare as step 6; match -> no prompt, `SKIPPED`.
    - Differ -> summary + `Update ADR README (Recommended)`, `Show diff`, `Keep existing`.
    - `Show diff` -> print unified diff, re-ask `Update ADR README (Recommended)` / `Keep existing`.
    - `Update ADR README` -> bundle template verbatim, `UPDATED` (write error -> stop, report path/error).
    - `Keep existing` or unanswered -> untouched, `SKIPPED`, continue setup.
-8. **Work Directory:** Preserve existing `Work Dir:` value; absolute as-is, relative paths from `<axis_root>`.
-   - Absent -> `<axis_root>/.axis/work`.
+8. **Work Directory:** Preserve existing `Work Dir:` value (resolution per ../ax-init/shared.md §Locate); absent -> `<axis_root>/.axis/work`.
    - Bundle directory creation (`CREATED DIR <path>`).
    - `<axis_root>` inside a Git repository:
    - Probe mismatch -> report exact check-ignore commands/exits, offer `.gitignore` revert, never claim tracked.

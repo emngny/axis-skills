@@ -24,7 +24,6 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
   record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans;
   record `eligible:false` -> report `reason` verbatim, never offer.
-- An explicit `PLANNED` brief may gain missing sub-plans.
 - Plannable briefs = `LOCKED_BRIEF` records in `pool`; `proceed`/`auto-select` picks one.
 - `action:route`: `route:list-planned` -> `planned[]` empty -> direct `/ax-grill`; non-empty -> list each linked `**Plan:**` path, direct to its next step (status read from linked Plan file); entry without `**Plan:**` -> list brief path, note unlinked, direct to explicit `/ax-plan`.
 

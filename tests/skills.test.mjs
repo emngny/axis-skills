@@ -270,7 +270,7 @@ test('no skill sets disable-model-invocation', () => {
 test('ax-init resolves Work Dir relative to axis_root for root and child setups', () => {
   const init = skillFullText('ax-init');
   assert.ok(init.match(/Work Dir: \.axis\/work/), 'ax-init: default Work Dir missing');
-  assert.ok(init.match(/relative paths from `<axis_root>`/), 'ax-init: axis_root relative resolution missing');
+  assert.ok(sharedLocateSection().join('\n').match(/relative to `<axis_root>`/), 'ax-init: axis_root relative resolution missing');
   assert.ok(init.match(/<axis_root>.*check\-ignore.*<work_dir>/), 'ax-init: ignored work-dir check missing');
   assert.ok(init.match(/Add gitignore exception for shared AXIS files \(Recommended\)/), 'ax-init: shared-files exception option missing');
   assert.ok(init.match(/!\.axis\/context\.md/), 'ax-init: context.md negation missing');
@@ -423,8 +423,9 @@ test('lifecycle recovery rules are documented', () => {
   assert.ok(plan.match(/over 2 sentences/));
   assertTokens(grill, ['One assertion per', 'Acceptance Criteria item'], 'ax-grill: one-assertion-per-criterion rule missing');
   assertTokens(grill, ['| Condition | Decision |', 'Decision | Exception'], 'ax-grill: Condition/Decision/Exception table header missing');
-  assertTokens(plan, ['Write each outcome', 'its own line'], 'ax-plan: one-outcome-per-line rule missing');
-  assertTokens(grill, ['Write each outcome', 'its own line'], 'ax-grill: one-outcome-per-line rule missing');
+  assertTokens(sharedSection('Artifact writing').join('\n'), ['Write each outcome', 'its own line'], 'shared Artifact writing: one-outcome-per-line rule missing');
+  assertTokens(plan, ['Branch outcomes/negations per'], 'ax-plan: branch rule pointer missing');
+  assertTokens(grill, ['Branch outcomes/negations per'], 'ax-grill: branch rule pointer missing');
 });
 test('shared Locate block and compact fallback stay consistent across skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
@@ -996,6 +997,7 @@ test('shared Adversarial audit core moves to shared.md with per-skill pointers',
     /half-specified contract/,
     /fake-green test/,
   ]) assert.match(shared, token, `shared Adversarial audit: missing ${token}`);
+  assertTokens(sharedSection('Artifact writing').join('\n'), ['NEVER bury a branch outcome', 'NEVER delete a condition, exception, or negation to shorten an item'], 'shared Artifact writing: branch rule missing');
   const expected = { 'ax-resolve': 'RESOLVE INCOMPLETE, keep DRAFT', 'ax-review': 'REVIEW INCOMPLETE' };
   for (const [name, status] of Object.entries(expected)) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
@@ -1152,7 +1154,7 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(init.match(/axis\.mjs` update/) && init.match(/Workflow step 6/), 'ax-init: Hard Gate exception missing');
   assert.ok(init.match(/copy sibling verbatim/), 'ax-init: verbatim copy rule missing');
   assert.ok(init.match(/`\\r\\n` -> `\\n`/), 'ax-init: normalized comparison rule missing');
-  assert.ok(init.includes('Update axis.mjs (Recommended)') && init.includes('Show diff') && init.includes('Keep existing'), 'ax-init: three-option prompt missing');
+  assert.ok(sharedSection('Sync gate').join('\n').includes('Update axis.mjs (Recommended)') && sharedSection('Sync gate').join('\n').includes('Show diff') && sharedSection('Sync gate').join('\n').includes('Keep existing'), 'ax-init: three-option prompt missing');
   assert.ok(init.includes('CREATED'), 'ax-init: CREATED status report missing');
 
   assert.ok(!sharedText().match(/\.\.\/ax-init\/axis\.mjs/), 'shared.md: sync invocation path must stay skill-side');
@@ -1462,7 +1464,7 @@ test('ax-review inspection mode is explicit-READY-only', () => {
 });
 test('ax-fix defines the trivial fast path and escalation', () => {
   const fix = skillFullText('ax-fix');
-  assertTokens(fix, ['<=1 file', '<=2 edit steps', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', '`commit-push` -> commit and push', 'push-default-branch=ask', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
+  assertTokens(fix, ['<=1 file', '<=2 edit steps', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', '`commit-push` -> commit and push', 'push-default-branch=ask', 'trivial fix per Hard Gates scope', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
 });
 test('skills honor persistent preferences from context.md', () => {
   const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, skillFullText(name)]));
@@ -1604,7 +1606,6 @@ test('fan-out inspections and host capabilities are pinned', () => {
     'Merge group findings + per-repo/source records into one mandatory inspection record',
     'retry only a failed group',
     'no parallel support -> run A then B sequentially',
-    'Fan-out: 2 fresh audit groups',
     'spawn fresh audit groups per brief',
   ], 'ax-resolve SKILL: fan-out tokens missing');
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
@@ -1616,7 +1617,6 @@ test('fan-out inspections and host capabilities are pinned', () => {
     'Merge group findings + per-repo/source records into one mandatory inspection record',
     'retry only a failed group',
     'no parallel support -> run groups sequentially',
-    'Fan-out: round-1 plan inspection uses 3 fresh groups',
     'delegate round-1 plan to 3 fresh groups',
   ], 'ax-review SKILL: fan-out tokens missing');
   const resolveDetail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'references', 'detail.md'), 'utf8');

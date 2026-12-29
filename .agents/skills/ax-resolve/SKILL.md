@@ -25,7 +25,6 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - `action:admitted-repair-only`:
   explicit `BLOCKED_READY_PLAN` -> admitted repair-only (Depends-On repair per Hard Gates);
   explicit `STALE_READY_PLAN` next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search);
-  all other `eligible:false` -> report `reason` verbatim, never offer.
 - Resolvable plans = `pool` paths (`DRAFT_PLAN` `eligible:true`).
 - `action:route`:
   explicit `STALE_READY_PLAN` next starts with `/ax-grill` -> stop, direct to `/ax-grill`;
@@ -62,6 +61,5 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 ## Compact Rules
 - Objective: audit the DRAFT plan as a zero-context implementer, patch gaps, and set READY.
 - Steps: select/pair plan and brief; spawn fresh audit groups per brief (2 groups, merged record); check zero-context, scope/AC, codebase reality, tests/ADR/review bases; patch objective gaps; escalate trade-offs; verify brief link; set READY; handoff.
-- Fan-out: 2 fresh audit groups (A zero-context/scope/AC; B codebase/tests/ADR); merged record; failed-group retry; no parallel -> sequential.
 - Gates: no implementation code; never READY with critical ambiguity; no inline audit when a subagent tool exists; mandatory inspection record; keep DRAFT on incomplete; Audit again stays inline.
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
