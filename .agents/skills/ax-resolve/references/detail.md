@@ -29,6 +29,8 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
 1. **Load Artifacts & Gates:** Apply `Locate AXIS` and `Artifact Identity`.
    - Read only the selected linked brief and plan paths, then selected AXIS context, glossary, and relevant ADR files.
 2. **Audit Against 4 Checks:** delegated to a subagent per Hard Gates (never inline when a subagent tool exists):
+    - Fan-out: 2 fresh audit groups — A Zero-Context Test + Scope & Criteria; B Codebase Reality + Tests, ADR & Review Scope; merge findings + per-repo/source records into one mandatory inspection record.
+    - Retry only a failed group; no parallel support -> run A then B sequentially; Audit again inline exception unchanged.
     - **Zero-Context Test:** Can a developer execute every step without reading the selected brief or guessing inputs, outputs, error codes, or reused helpers?
     - **Scope & Criteria:** Is every Acceptance Criterion in the selected brief covered? Remove any scope creep.
     - **Codebase Reality:** Spot-check referenced paths/symbols in the codebase. Flag hidden breaking changes, security, or performance risks.

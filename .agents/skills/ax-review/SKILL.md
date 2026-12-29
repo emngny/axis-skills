@@ -39,6 +39,8 @@ description: Review changes against plan and brief. Use when asked to review, au
 | Fix-loop re-review, Plan L round 2 | DELEGATE step 3 to a subagent |
 | Other fix-loop re-reviews (Plan M/S any round, Plan L round >=3) | Main agent inspects inline; devil's-advocate record mandatory |
 - Spawn every inspection subagent fresh per brief (round 1 and delegated fix-loop re-reviews); never reuse an inventory/execution session for inspection. Retry once may reuse that inspection session; fix-loop inline exceptions stay.
+- Round-1 plan fan-out: 3 fresh groups per brief — A plan fidelity + brief AC; B correctness + security/perf; C tests/naming + ADR/constraints.
+- Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group; no parallel support -> run groups sequentially.
 - Review round = count of '- Review round:' lines in selected plan ## Verification + 1 (absolute per plan; fix-attempt resets do not reset it); missing/unrecognized plan Size treated as L.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error).
 - Subagent gets brief path; ## Test Waiver reason present -> missing-tests unreported
@@ -60,7 +62,8 @@ description: Review changes against plan and brief. Use when asked to review, au
 
 ## Compact Rules
 - Objective: audit changes against plan and brief, report actionable findings, and complete DONE on pass.
-- Steps: select; compute round; verify base per repo; inspect committed/staged/unstaged/untracked separately; delegate round-1/L-round-2 to a fresh subagent; audit 6 dimensions; report by severity; append Review round; dry-run+complete on pass; handoff/fix loop.
+- Steps: select; compute round; verify base per repo; inspect committed/staged/unstaged/untracked separately; delegate round-1 to 3 fresh groups and L-round-2 to a fresh subagent; audit 6 dimensions; report by severity; append Review round; dry-run+complete on pass; handoff/fix loop.
+- Fan-out: round-1 plan inspection uses 3 fresh groups per brief (plan/AC; correctness/security; tests/naming/ADR); merged record; failed-group retry; no parallel -> sequential.
 - Gates: no style or formatting noise; no edits during review; no PASSED/DONE without inspection record; CRITICAL never DONE; waive rules; commit and push guards apply.
 - Learning loop: on PASSED/Finish review, scan current findings + last 10 archived Decisions rows; >=2 repeats -> max 2 approval-only glossary/ADR proposals (`learning-loop: ask|on|off`).
 - Budget: review report <=500 words (soft).

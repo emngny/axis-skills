@@ -507,6 +507,16 @@ test('guides mention loose dated recovery and adr-refresh in EN and TR', () => {
   assert.ok(tr.includes('Gevşek tarihli'), 'TR guide: Gevşek tarihli missing');
   assert.ok(tr.includes('adr-refresh'), 'TR guide: adr-refresh missing');
 });
+test('README and guides document fan-out inspection and host capability degradation', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  const enTokens = ['fan out', '3 review groups', 'parallel subagents', 'degrade via existing fallbacks'];
+  const trTokens = ['fan-out eder', 'sıralı çalıştırır', 'degrade olur'];
+  assertTokens(readme, enTokens, 'README: fan-out/capability tokens missing');
+  assertTokens(en, enTokens, 'EN guide: fan-out/capability tokens missing');
+  assertTokens(tr, trTokens, 'TR guide: fan-out/capability tokens missing');
+});
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {
     template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),

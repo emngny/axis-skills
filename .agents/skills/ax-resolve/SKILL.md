@@ -42,6 +42,8 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Script missing -> ../ax-init/shared.md §Sync gate.
 - ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
   - Spawn the audit subagent fresh per brief; never reuse an inventory/execution session for audit. Retry once may reuse that audit session; Audit again inline exception stays.
+  - Fan-out: split step 2 audit into 2 fresh groups per brief — A zero-context + scope/AC; B codebase reality + tests/ADR/review bases.
+  - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group (retry once may reuse its session); no parallel support -> run A then B sequentially.
   - Exception: Audit again re-audits run inline by the main agent; the devil's-advocate record rules below apply unchanged.
   - NEVER inspect inline as a substitute when a subagent tool exists, and NEVER waive step 2.
   - Instruct the subagent to return only concrete gaps with `file:line`/plan section plus an inspection record listing each check performed, its result, and any failed command (exact command, exit status, error).
@@ -59,6 +61,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 
 ## Compact Rules
 - Objective: audit the DRAFT plan as a zero-context implementer, patch gaps, and set READY.
-- Steps: select/pair plan and brief; spawn a fresh audit subagent per brief; check zero-context, scope/AC, codebase reality, tests/ADR/review bases; patch objective gaps; escalate trade-offs; verify brief link; set READY; handoff.
+- Steps: select/pair plan and brief; spawn fresh audit groups per brief (2 groups, merged record); check zero-context, scope/AC, codebase reality, tests/ADR/review bases; patch objective gaps; escalate trade-offs; verify brief link; set READY; handoff.
+- Fan-out: 2 fresh audit groups (A zero-context/scope/AC; B codebase/tests/ADR); merged record; failed-group retry; no parallel -> sequential.
 - Gates: no implementation code; never READY with critical ambiguity; no inline audit when a subagent tool exists; mandatory inspection record; keep DRAFT on incomplete; Audit again stays inline.
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.

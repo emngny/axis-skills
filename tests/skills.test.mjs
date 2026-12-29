@@ -1579,3 +1579,50 @@ test('single-candidate auto-select announces only candidate in plan resolve code
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
   assert.ok(grill.match(/1 -> `<axis_root>`/), 'ax-grill: single location auto-select wording missing');
 });
+test('fan-out inspections and host capabilities are pinned', () => {
+  const resolve = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'SKILL.md'), 'utf8');
+  assertTokens(resolve, [
+    'Fan-out: split step 2 audit into 2 fresh groups per brief',
+    'A zero-context + scope/AC',
+    'B codebase reality + tests/ADR/review bases',
+    'Merge group findings + per-repo/source records into one mandatory inspection record',
+    'retry only a failed group',
+    'no parallel support -> run A then B sequentially',
+    'Fan-out: 2 fresh audit groups',
+    'spawn fresh audit groups per brief',
+  ], 'ax-resolve SKILL: fan-out tokens missing');
+  const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  assertTokens(review, [
+    'Round-1 plan fan-out: 3 fresh groups per brief',
+    'A plan fidelity + brief AC',
+    'B correctness + security/perf',
+    'C tests/naming + ADR/constraints',
+    'Merge group findings + per-repo/source records into one mandatory inspection record',
+    'retry only a failed group',
+    'no parallel support -> run groups sequentially',
+    'Fan-out: round-1 plan inspection uses 3 fresh groups',
+    'delegate round-1 to 3 fresh groups',
+  ], 'ax-review SKILL: fan-out tokens missing');
+  const resolveDetail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'references', 'detail.md'), 'utf8');
+  assertTokens(resolveDetail, [
+    'A Zero-Context Test + Scope & Criteria',
+    'B Codebase Reality + Tests, ADR & Review Scope',
+  ], 'ax-resolve detail: fan-out group tokens missing');
+  const reviewDetail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'references', 'detail.md'), 'utf8');
+  assertTokens(reviewDetail, [
+    'A Plan Fidelity + Brief Acceptance Criteria',
+    'B Correctness + Security & Perf',
+    'C Tests & Naming + ADR & Constraints',
+  ], 'ax-review detail: fan-out group tokens missing');
+  const adrPath = path.join(ROOT, 'docs', 'adr', '0044-fan-out-inspection-and-capability-portability.md');
+  assert.ok(fs.existsSync(adrPath), 'ADR 0044: missing');
+  const adr = fs.readFileSync(adrPath, 'utf8');
+  assertTokens(adr, ['2 fresh subagents', '3 fresh subagents'], 'ADR 0044: fan-out group wording missing');
+  const hostCaps = sharedSection('Host capabilities').join('\n');
+  assertTokens(hostCaps, [
+    'Optional capabilities: subagent tools, parallel subagent calls, model override, native question tool, slash commands',
+    'sequential groups',
+    'never fail solely for a missing optional capability',
+    'Model routing stays out of scope',
+  ], 'shared Host capabilities: tokens missing');
+});

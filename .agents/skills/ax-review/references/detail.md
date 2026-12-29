@@ -46,6 +46,8 @@ Review current changes against the selected plan and project constraints.
    - Untracked (`git ls-files --others --exclude-standard -- "<pathspec>"`; read each file; directory/unreadable -> repo incomplete; never stage).
    - Every command required (except unborn-HEAD committed diff); nonzero = failed check. No inspectable changes -> `REVIEW INCOMPLETE`.
 4. **Audit 6 Dimensions:**
+   - Round-1 plan fan-out: 3 fresh inspection groups — A Plan Fidelity + Brief Acceptance Criteria; B Correctness + Security & Perf; C Tests & Naming + ADR & Constraints.
+   - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group; no parallel support -> run groups sequentially; inline exceptions unchanged.
    - **Plan Fidelity:** Missing steps, wrong error codes, scope creep.
    - **Brief Acceptance Criteria:** audit every Acceptance Criterion; uncovered/failed AC -> HIGH finding (evidence=command+result in record -> covered).
    - **Correctness:** Logic bugs, races, null/boundary failures.

@@ -45,3 +45,8 @@
 - Different brief -> MUST spawn a new subagent session; NEVER message the old sessionID. Context carries via brief/plan files, not session memory.
 - No brief selected yet: sessions MAY be reused within this chat for the same topic work; MUST NOT reuse after a brief locks.
 - Brief **Host subagents:** record is sole truth at transitions (no re-detection; record frozen at lock — later host changes do not update it): supported -> plan->resolve and code->review handoffs pass without asking; absent or unsupported -> existing question flows. Spawn failure -> existing retry/fallback flow.
+
+## Host capabilities
+- Optional capabilities: subagent tools, parallel subagent calls, model override, native question tool, slash commands.
+- Missing capability -> use the existing fallback (inline inspection, sequential groups, default model, plain-text questions, printed handoff); never fail solely for a missing optional capability.
+- Model routing stays out of scope; capability detection is prose-only, no new preference key or flag.
