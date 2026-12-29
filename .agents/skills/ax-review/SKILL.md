@@ -62,7 +62,7 @@ description: Review changes against plan and brief. Use when asked to review, au
 
 ## Compact Rules
 - Objective: audit changes against plan and brief, report actionable findings, and report PASSED and complete when eligible.
-- Steps: select; compute round; verify base per repo; inspect committed/staged/unstaged/untracked separately; delegate round-1 to 3 fresh groups and L-round-2 to a fresh subagent; audit 6 dimensions; report by severity; append Review round; dry-run+complete on pass; handoff/fix loop.
+- Steps: select; compute round; verify base per repo; inspect committed/staged/unstaged/untracked separately; delegate round-1 plan to 3 fresh groups and L-round-2 to a fresh subagent; audit 6 dimensions; report by severity; append Review round; dry-run+complete on pass; handoff/fix loop.
 - Complete gate: complete only when prior status READY_FOR_REVIEW; else PASSED without DONE, route by status.
 - Fan-out: round-1 plan inspection uses 3 fresh groups per brief (plan/AC; correctness/security; tests/naming/ADR); merged record; failed-group retry; no parallel -> sequential.
 - Gates: no style or formatting noise; no edits during review; no PASSED/DONE without inspection record; CRITICAL never DONE; waive rules; commit and push guards apply.

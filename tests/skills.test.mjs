@@ -1615,7 +1615,7 @@ test('fan-out inspections and host capabilities are pinned', () => {
     'retry only a failed group',
     'no parallel support -> run groups sequentially',
     'Fan-out: round-1 plan inspection uses 3 fresh groups',
-    'delegate round-1 to 3 fresh groups',
+    'delegate round-1 plan to 3 fresh groups',
   ], 'ax-review SKILL: fan-out tokens missing');
   const resolveDetail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'references', 'detail.md'), 'utf8');
   assertTokens(resolveDetail, [
