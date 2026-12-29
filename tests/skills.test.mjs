@@ -480,6 +480,7 @@ test('Skill loading chain canonical contract lives in shared.md', () => {
   for (const token of [/native question tool/, /\(Recommended\)/, /plain text/]) {
     assert.match(loading, token, `shared Skill loading: ask-user token missing ${token}`);
   }
+  assertTokens(loading, ['ax-fix exempt: no detail.md, no warn'], 'shared Skill loading: ax-fix exemption missing');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assertTokens(content, ['ALWAYS ask user questions per', '../ax-init/shared.md'], `${name}: ask-user shared pointer missing`);
@@ -1262,6 +1263,8 @@ test('compact SKILL.md files carry HIGH consensus rules standalone', () => {
   assertTokens(skillOnly('ax-code'), ['S brief Steps:', 'set-status "<selected brief path>" IN_PROGRESS before edits', 'READY_FOR_REVIEW stop/fail -> IN_PROGRESS recovery prompt'], 'ax-code: compact standalone rule missing');
   assertTokens(skillOnly('ax-init'), ['always incl. **ADR index:** + **Explicit selection:**', 'except approved Step 3 malformed repair (applies immediately)'], 'ax-init: compact standalone rule missing');
   assertTokens(skillOnly('ax-plan'), ['planned ADR -> File Map create + Atomic Steps ADR Index append'], 'ax-plan: compact standalone rule missing');
+  assertTokens(skillOnly('ax-grill'), ['Pre-check: one-file, <=2-step fix within ax-fix boundaries -> route to `/ax-fix`'], 'ax-grill: trivial pre-check missing');
+  assertTokens(skillOnly('ax-review'), ['complete only when prior status READY_FOR_REVIEW; else PASSED without DONE, route by status'], 'ax-review: DONE gate condition missing');
 });
 test('workflow handoffs recommend fresh chat by task size', () => {
   const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);

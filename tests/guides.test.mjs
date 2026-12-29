@@ -371,6 +371,7 @@ test('README and guides document host-adaptive skill loading and canonical resol
   assertTokens(readme, ['compact shared fallback', 'optional depth'], 'README: compact shared fallback claim missing');
   assertTokens(en, ['compact shared fallback', 'optional depth'], 'EN guide: compact shared fallback claim missing');
   assertTokens(tr, ['kompakt shared fallback', 'opsiyonel derinlik'], 'TR guide: kompakt shared fallback claim missing');
+  assertTokens(readme, ['no path downgrades `PLANNED` to `LOCKED`', 'Six `SKILL.md` files carry compact rules'], 'README: corrected status/compact claims missing');
   assert.ok(!readme.includes('OpenCode 2.6.7 (spike)'), 'README: stale OpenCode spike claim remains');
   assert.ok(!en.includes('OpenCode 2.6.7 (spike)'), 'EN guide: stale OpenCode spike claim remains');
   assert.ok(!tr.includes('OpenCode 2.6.7 (spike)'), 'TR guide: stale OpenCode spike claim remains');
@@ -489,6 +490,13 @@ test('guides unit-test wording carries Test Waiver clause in EN and TR', () => {
   assert.ok(!trStrings.t49_l423.includes('## Test Waiver'), 'TR t49_l423: Test Waiver clause out of scope');
   assert.ok(enStrings.t49_l423.endsWith('and unit test step without reading any other document'), 'EN t49_l423: wording drift');
   assert.ok(trStrings.t49_l423.endsWith('ve unit test adımlarını görür'), 'TR t49_l423: wording drift');
+});
+
+test('guides t17 carries qualified compact claim in EN and TR', () => {
+  const enStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.en.json'), 'utf8'));
+  const trStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', 'strings.tr.json'), 'utf8'));
+  assertTokens(enStrings.t17_l333, ['Six SKILL.md files carry compact rules and a compact shared fallback; ax-fix is self-contained with neither'], 'EN t17: qualified compact claim missing');
+  assertTokens(trStrings.t17_l333, ['Altı SKILL.md dosyası kompakt kurallar ve kompakt shared fallback taşır; ax-fix bunların hiçbiri olmadan kendi başına yeterlidir;'], 'TR t17: qualified compact claim missing');
 });
 
 test('guides localize Bug Fix scenario headings in EN and TR', () => {

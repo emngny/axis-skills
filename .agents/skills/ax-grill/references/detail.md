@@ -31,6 +31,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - NEVER delete a condition, exception, or negation to shorten an item; split instead; each rule appears exactly once.
 
 ## Workflow
+0. **Trivial Pre-check:** Request is a one-file, <=2-step fix within ax-fix boundaries (`ax-fix` SKILL) -> route to `/ax-fix`, write no brief, stop. Boundary cases (security/auth/data/schema/public API, new tests) stay in grill.
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
