@@ -1471,6 +1471,20 @@ test('skills honor persistent preferences from context.md', () => {
     assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
   }
 });
+test('host-subagent automatic handoffs stay gated on supported record', () => {
+  const plan = skillFullText('ax-plan');
+  const code = skillFullText('ax-code');
+  assertTokens(plan, [
+    'Linked brief `Host subagents:` supported -> load `ax-resolve`',
+    'Otherwise, native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"*',
+  ], 'ax-plan: supported/unsupported handoff tokens missing');
+  assertTokens(code, [
+    'Linked brief `Host subagents:` supported -> load `ax-review`',
+    'no ignored-notice on this branch; applies to S briefs too',
+    'For an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"*',
+    'For a plan: native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"*',
+  ], 'ax-code: supported/unsupported handoff tokens missing');
+});
 test('ax-init bundled init approval shows one combined diff and denies cleanly', () => {
   const init = skillFullText('ax-init');
   assert.ok(init.match(/Approve bundled init writes \(Recommended\)/), 'ax-init: bundled approval option missing');
