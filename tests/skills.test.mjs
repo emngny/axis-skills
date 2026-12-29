@@ -360,7 +360,8 @@ test('brief template has Test Waiver section and ax-plan reads it', () => {
   assert.ok(code.match(/unless the linked brief/) && code.match(/Waiver.*reason.*other/), 'ax-code: Test Waiver gate missing');
   assertTokens(resolve, ['skip if linked brief', 'Test Waiver has reason', 'other than exact `None`'], 'ax-resolve: Test Waiver gate missing');
   assert.ok(review.match(/missing\-unit\-tests.*HIGH.*suppressed/));
-  assertTokens(review, ['waived-Test-Waiver absence', 'is not a finding'], 'ax-review: Test Waiver suppression missing');
+  assertTokens(review, ['Test Waiver reason other than exact `None` present -> missing-tests unreported', 'exact `None` -> missing tests stay reportable'], 'ax-review: Test Waiver exact-None gate missing');
+  assertTokens(review, ['absence under a Test Waiver reason other than exact `None` is not a finding', 'exact `None` brief -> missing-unit-tests HIGH kept'], 'ax-review: Test Waiver exact-None gate missing');
   assert.ok(plan.match(/Selected.*carries.*\*\*Partial\ code:\*\*/), 'ax-plan: Partial code accounting missing');
   assert.ok(grill.match(/Partial.*comma\-separated.*suffixed/), 'ax-grill: Partial code template field missing');
 });

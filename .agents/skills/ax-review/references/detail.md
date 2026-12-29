@@ -52,10 +52,11 @@ Review current changes against the selected plan and project constraints.
    - **Brief Acceptance Criteria:** audit every Acceptance Criterion; uncovered/failed AC -> HIGH finding (evidence=command+result in record -> covered).
    - **Correctness:** Logic bugs, races, null/boundary failures.
    - **Security & Perf:** Injection, auth/data leaks, N+1, wasted allocations.
-   - **Tests & Naming:** Missing edge-case assertions (waived-Test-Waiver absence is not a finding); `GLOSSARY.md` violations.
+   - **Tests & Naming:** Missing edge-case assertions (absence under a Test Waiver reason other than exact `None` is not a finding); `GLOSSARY.md` violations.
    - **ADR & Constraints:** Violations of `context.md` or `docs/adr/`. Flag contradicted `context.md` facts as `LOW` `context.md drift`; never edit.
 5. **Report:**
-   - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests (waived brief: missing-unit-tests HIGH suppressed); `MEDIUM` perf/maintainability/glossary; `LOW` cleanup.
+   - Output only actionable findings by severity: `CRITICAL` bugs/security/data loss; `HIGH` plan deviation/broken edge cases/missing unit tests (brief with Test Waiver reason other than exact `None`: missing-unit-tests HIGH suppressed);
+     exact `None` brief -> missing-unit-tests HIGH kept; `MEDIUM` perf/maintainability/glossary; `LOW` cleanup.
    - Omit empty tiers; each finding: `- \`file:line\` — issue + 1-line fix`.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes, no findings.
    - On every completed review round, append '- Review round: <n> (subagent)' or '- Review round: <n> (inline)' (matching how this review inspected) to selected plan ## Verification (plan reviews only; S briefs write no round line).
