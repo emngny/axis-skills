@@ -74,7 +74,27 @@ test('each skill keeps detail pointers and a references/detail.md file', () => {
     }
     const pointerCount = skillLines.filter((line) => line.startsWith('- Detail:')).length;
     assert.equal(pointerCount, headings.length, `${name}: pointer count differs from headings map`);
+    for (const line of skillLines.filter((l) => l.startsWith('- Detail:'))) {
+      assert.ok(line.includes('missing -> warn detail.md missing; using compact rules'), `${name}: detail pointer warn suffix missing`);
+      assert.ok(line.trimEnd().replace(/\.$/, '').endsWith('missing -> warn detail.md missing; using compact rules'), `${name}: detail pointer must end warn suffix`);
+    }
+    assert.ok(!skill.includes('missing -> stop'), `${name}: missing-detail hard-stop clause must be absent`);
+    const compactIdx = skillLines.findIndex((l) => l.trim() === '## Compact Rules');
+    assert.ok(compactIdx >= 0, `${name}: ## Compact Rules missing`);
+    assert.ok(skillLines.slice(compactIdx + 1).join('\n').trim().length > 0, `${name}: ## Compact Rules must be non-empty`);
   }
+});
+test('compact rules and budgets are present', () => {
+  for (const name of ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(skill.includes('## Compact Rules'), `${name}: compact rules heading missing`);
+    assert.ok(skill.includes('detail.md missing; using compact rules'), `${name}: compact warn phrase missing`);
+    assert.ok(!skill.includes('missing -> stop'), `${name}: hard-stop clause remains`);
+  }
+  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8').includes('brief <=700 words'), 'ax-grill: 700-word brief budget missing');
+  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8').includes('plan <=1800 words'), 'ax-plan: 1800-word plan budget missing');
+  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8').includes('review report <=500 words'), 'ax-review: 500-word report budget missing');
+  assert.ok(fs.readFileSync(path.join(SKILLS_DIR, 'ax-fix', 'SKILL.md'), 'utf8').includes('Summary target: <=120 words'), 'ax-fix: 120-word summary budget missing');
 });
 test('ax-fix is self-contained without references/detail.md', () => {
   const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-fix', 'SKILL.md'), 'utf8');
@@ -82,7 +102,7 @@ test('ax-fix is self-contained without references/detail.md', () => {
   assert.ok(!skill.includes('- Detail:'), 'ax-fix: Detail pointer must be absent');
   assert.ok(!skill.includes('references/detail.md'), 'ax-fix: references/detail.md string must be absent');
 });
-test('missing detail keeps stop pointer and no embedded fallback', () => {
+test('missing detail warns and compact rules survive without detail body', () => {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-missing-detail-'));
   try {
     for (const name of EXPECTED_SKILLS) {
@@ -94,7 +114,10 @@ test('missing detail keeps stop pointer and no embedded fallback', () => {
       fs.rmSync(detailPath);
       assert.ok(!fs.existsSync(detailPath), `${name}: fixture detail.md must be removed`);
       const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
-      assertTokens(skill, ['missing -> stop', `/${name}/references/detail.md`], `${name}: missing-detail stop clause missing`);
+      assertTokens(skill, ['detail.md missing; using compact rules', '## Compact Rules', 'Steps:', '- Detail:'], `${name}: compact fallback tokens missing`);
+      assert.ok(!skill.includes('missing -> stop'), `${name}: missing-detail hard-stop clause remains`);
+      assert.ok(!skill.includes(`<skills_dir>/${name}/references/detail.md`), `${name}: absolute detail stop path remains`);
+      assert.ok(skill.includes('## Compact Rules') && skill.includes('Missing detail.md -> warn `detail.md missing; using compact rules` and continue.'), `${name}: compact rules section tokens missing`);
       for (const heading of DETAIL_HEADINGS[name]) {
         const body = detailSectionBody(detailText, DETAIL_HEADINGS[name], heading);
         assert.ok(body.length > 0, `${name}: fixture detail body empty for ${heading}`);
@@ -403,7 +426,7 @@ test('lifecycle recovery rules are documented', () => {
   assertTokens(plan, ['Write each outcome', 'its own line'], 'ax-plan: one-outcome-per-line rule missing');
   assertTokens(grill, ['Write each outcome', 'its own line'], 'ax-grill: one-outcome-per-line rule missing');
 });
-test('shared Locate block and mini-Locate stay consistent across skills', () => {
+test('shared Locate block and compact fallback stay consistent across skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const shared = sharedSection('Locate').join('\n');
   for (const token of [/## Locate/, /node "<canonical>" locate --json/, /axisRoot from locate output/, /Multiple -> ask exact path/, /`Work Dir:` from locate output/]) {
@@ -412,19 +435,18 @@ test('shared Locate block and mini-Locate stay consistent across skills', () => 
   const blocks = names.map((name) => locateSection(name));
   for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
   for (const name of names) {
-    assert.match(locateSection(name).join('\n'), /shared\.md`? §Locate/, `${name}: Shared Locate pointer token missing`);
-  }
-  const mini = blocks[0].join('\n');
-  for (const token of [/Collect `\.axis\/context\.md` matches/, /1 match -> `<axis_root>`/, /Multiple -> ask exact path/, /`Work Dir:`/]) {
-    assert.match(mini, token, `mini-Locate: missing shared rule ${token}`);
+    const section = locateSection(name).join('\n');
+    assert.match(section, /Locate per `\.?\.\/ax-init\/shared\.md` §Locate/, `${name}: Shared Locate pointer token missing`);
+    assertTokens(section, ['shared.md missing; using compact fallback', 'shared.md §Locate absent; using compact fallback', 'Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos', 'Compact fallback rules: stored Preferences apply unasked (announce)', 'ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all)', '1 -> `<axis_root>`', 'multiple -> ask exact path nearest `(Recommended)`', '0 -> load `ax-init` (§Skill loading)', 'read Preferences', 'cancel -> stop, modify no files', '`Work Dir:` preserve'], `${name}: compact fallback tokens missing`);
+    assert.ok(!section.includes('### Mini-Locate'), `${name}: Mini-Locate heading must be removed`);
   }
 });
 test('locate/select consumption: pointer, shared lines, sync-gate absent rule, selection actions', () => {
-  const ptrTokens = ['- Shared Locate: ../ax-init/shared.md', 'locate/select/adr/glossary absent', 'stop per §Sync gate.'];
+  const ptrTokens = ['Locate per `../ax-init/shared.md` §Locate', 'locate/select/adr/glossary command absent', 'stop per §Sync gate.'];
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assertTokens(content, ptrTokens, `${name}: shared Locate pointer tokens missing`);
-    assert.ok(content.includes('locate/select/adr/glossary absent') && content.includes('shared.md missing; using mini-Locate') && content.includes('shared.md §Locate absent; using mini-Locate'), `${name}: locate/select + warn tokens missing`);
+    assert.ok(content.includes('locate/select/adr/glossary command absent') && content.includes('shared.md missing; using compact fallback') && content.includes('shared.md §Locate absent; using compact fallback'), `${name}: locate/select + warn tokens missing`);
   }
   const sharedLines = sharedText().split(/\r?\n/);
   assertTokens(sharedText(), ['Locate: node "<canonical>" locate --json', 'candidate order §Sync gate'], 'shared Locate locate-command tokens missing');
@@ -489,16 +511,14 @@ test('host-adaptive loading pointers replace skill-tool mandates in skills', () 
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = skillFullText(name);
     for (const token of [
-      /Collect.*\.axis\/context\.md.*matches/,
-      /uniq/,
-      /0-> load `ax-init` \(§Skill loading\)/,
-      /host skill tool\/equivalent/,
-      /read installed `ax-init/,
-      /\.agents\/skills\//,
-      /~\/\.agents\/skills\//,
+      /Compact fallback: collect `\.axis\/context\.md` in cwd, ancestors, child repos/,
+      /0 -> load `ax-init` \(§Skill loading\)/,
+      /shared\.md missing; using compact fallback/,
+      /§Skill loading/,
     ]) {
-      assert.match(content, token, `${name}: mini-Locate zero line missing ${token}`);
+      assert.match(content, token, `${name}: compact fallback zero line missing ${token}`);
     }
+    assert.ok(!content.includes('host skill tool/equivalent'), `${name}: stale mini-Locate zero token remains`);
   }
 });
 test('shared Locate file carries the full Locate AXIS block moved from skills', () => {
@@ -525,49 +545,30 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
     assert.ok(!content.match(/Stored .*links are filenames only/), `${name}: old full Locate tail remains`);
   }
 });
-test('mini-Locate fallback and shared pointer are identical across the five Locate skills', () => {
+test('compact fallback and shared pointer are identical across the five Locate skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const blocks = names.map((name) => locateSection(name));
   for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
-  // Verbatim mini-Locate pin -> regex token (1:1):
-  // 'Collect `.axis/context.md` matches' -> /Collect `\.axis\/context\.md` matches/
-  // '1 match -> `<axis_root>`' -> /1 match -> `<axis_root>`/
-  // 'nearest `(Recommended)`' -> /nearest `\(Recommended\)`/
-  // '(self, ancestors upward, children)' -> /self, ancestors upward, children/
-  // 'In-chat reuse' -> /In-chat reuse/
-  // 'cancel -> stop, modify no files' -> /cancel -> stop, modify no files/
-  // 'load `ax-init`' -> /load `ax-init`/
-  // 'Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask' -> /Preferences: read `## Preferences` in `\.axis\/context\.md`; stored applies unasked \(announce\); absent\/unknown -> ask/
-  // 'In memory only here' -> /In memory only here/
-  // 'links are filenames only' -> /links are filenames only/
-  // 'ADR/glossary via CLI (adr/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all).' -> /ADR\/glossary via CLI \(adr\/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all\)\./
-  // '`Work Dir:` preserve' -> /`Work Dir:` preserve/
   const tokens = [
-    /Collect `\.axis\/context\.md` matches/,
-    /1 match -> `<axis_root>`/,
+    /Compact fallback: collect `\.axis\/context\.md` in cwd, ancestors, child repos/,
+    /Compact fallback rules: stored Preferences apply unasked \(announce\)/,
+    /ADR\/glossary via CLI \(uncertain -> all ADRs, stale -> rebuild, malformed -> all\)/,
+    /1 -> `<axis_root>`/,
     /nearest `\(Recommended\)`/,
-    /self, ancestors upward, children/,
-    /In-chat reuse/,
     /cancel -> stop, modify no files/,
-    /load `ax-init`/,
-    /Preferences.*\.axis\/context\.md.*applies/,
-    /In memory only here/,
+    /0 -> load `ax-init` \(§Skill loading\)/,
+    /read Preferences/,
     /links are filenames only/,
-    /ADR.*glossary.*CLI/,
     /`Work Dir:` preserve/,
   ];
   assert.ok(sharedSection('Locate').length > 0, 'shared.md: Locate section missing');
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const section = blocks[i].join('\n');
-    assertTokens(section, ['../ax-init/shared.md', 'never when locate/select/adr/glossary command absent'], `${name}: shared Locate pointer missing`);
-    assert.ok(section.includes('shared.md missing; using mini-Locate') && section.includes('shared.md §Locate absent; using mini-Locate'), `${name}: mini-Locate warn strings missing`);
-    const miniStart = section.indexOf('### Mini-Locate');
-    assert.ok(miniStart >= 0, `${name}: mini-Locate heading missing`);
-    const mini = section.slice(miniStart);
-    assert.ok(!mini.includes('../ax-init/shared.md'), `${name}: mini-Locate references shared.md`);
-    assert.ok(mini.length > 0, `${name}: mini-Locate must be non-empty`);
-    for (const token of tokens) assert.match(mini, token, `${name}: mini-Locate missing ${token}`);
+    assertTokens(section, ['../ax-init/shared.md', 'locate/select/adr/glossary command absent', 'stop per §Sync gate.'], `${name}: shared Locate pointer missing`);
+    assert.ok(section.includes('shared.md missing; using compact fallback') && section.includes('shared.md §Locate absent; using compact fallback'), `${name}: compact fallback warn strings missing`);
+    assert.ok(!section.includes('### Mini-Locate'), `${name}: Mini-Locate heading must be removed`);
+    for (const token of tokens) assert.match(section, token, `${name}: compact fallback missing ${token}`);
   }
 });
 test('stage precedence line sits directly under each skill title', () => {
@@ -613,7 +614,7 @@ test('ax-init restores HEAD wording and Locate guard pins', () => {
   }
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const section = locateSection(name).join('\n');
-    assertTokens(section, ['Preferences: read `## Preferences`', 'stored applies unasked'], `${name}: mini Preferences line missing`);
+    assertTokens(section, ['Compact fallback: collect', 'read Preferences', 'cancel -> stop, modify no files'], `${name}: compact Preferences line missing`);
   }
 });
 test('Locate AXIS blocks search ancestors and prioritize nearest match', () => {
@@ -627,7 +628,7 @@ test('Locate AXIS blocks search ancestors and prioritize nearest match', () => {
     assert.ok(!section.match(/_shared\/locate\.md/), `${name}: Locate AXIS shared-file reference remains`);
   }
 });
-test('installed skills carry pointer and mini-Locate fallback without shared file', () => {
+test('installed skills carry pointer and compact fallback without shared file', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-install-test-'));
   try {
@@ -638,8 +639,9 @@ test('installed skills carry pointer and mini-Locate fallback without shared fil
     for (const name of names) {
       const content = fs.readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8');
       assert.ok(content.includes('../ax-init/shared.md'), `${name}: installed skill shared pointer missing`);
-      assert.ok(content.includes('### Mini-Locate'), `${name}: installed skill mini-Locate fallback missing`);
-      assert.ok(content.includes('shared.md missing; using mini-Locate') && content.includes('shared.md §Locate absent; using mini-Locate'), `${name}: installed skill warn strings missing`);
+      assert.ok(!content.includes('### Mini-Locate'), `${name}: installed skill Mini-Locate heading must be removed`);
+      assert.ok(content.includes('shared.md missing; using compact fallback') && content.includes('shared.md §Locate absent; using compact fallback'), `${name}: installed skill warn strings missing`);
+      assert.ok(content.includes('Compact fallback: collect'), `${name}: installed skill compact fallback missing`);
       assert.ok(!content.includes('_shared/locate.md'), `${name}: installed skill references legacy shared file`);
     }
     const shared = sharedLocateSection().join('\n');
@@ -845,9 +847,11 @@ test('shared.md canonical resolution defines candidate order and sync check skip
 test('sync invocation lines use canonical resolution token', () => {
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    for (const token of [/<canonical>.*\-\-diff.*<axis_root>/, /`<canonical>` = first existing candidate/, /§Sync gate/]) {
+    for (const token of [/<canonical>.*\-\-diff.*<axis_root>/, /`<canonical>` = first existing candidate/, /§Sync gate/, /Compact sync fallback/, /using embedded sync gate/, /Script missing/, /Preference applied: axis-sync=update/, /Preference saved: <key>=<value>/, /keep\/unanswered -> local copy/, /update error -> stop, report path\/error/]) {
       assert.match(content, token, `${name}: missing ${token}`);
     }
+    assert.ok(content.indexOf('Update axis.mjs (Recommended), Show diff, Keep existing') >= 0, `${name}: joined sync options missing`);
+    assert.ok(content.indexOf('Update axis.mjs (Recommended)') < content.indexOf('Preference applied: axis-sync=update') && content.indexOf('Preference applied: axis-sync=update') < content.indexOf('Preference saved: <key>=<value>'), `${name}: sync option order missing`);
   }
 });
 test('ax-grill asks one frontier question at a time until zero open points', () => {
@@ -906,7 +910,7 @@ test('ax-review Step 2 and Step 6 use compact decision tables', () => {
 test('Locate AXIS block carries quoting rule token', () => {
   assert.ok(sharedLocateSection().join('\n').includes('Command templates: double-quote every path placeholder'), 'shared Locate: quoting rule token missing');
 });
-test('Locate AXIS reuse line is identical across skills and follows Multiple bullet', () => {
+test('Locate AXIS reuse line is identical across skills and compact fallback replaces Mini-Locate', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const reuse = '- `<axis_root>` already resolved earlier in this chat and still present -> reuse it; do not re-ask.';
   const block = sharedLocateSection();
@@ -915,7 +919,8 @@ test('Locate AXIS reuse line is identical across skills and follows Multiple bul
   assert.ok(block.join('\n').match(/already resolved earlier in this chat/), 'shared Locate: reuse phrase missing');
   for (const name of names) {
     const section = locateSection(name).join('\n');
-    assertTokens(section, ['### Mini-Locate (shared.md missing only', 'never when locate/select/adr/glossary command absent'], `${name}: mini-Locate gating heading missing`);
+    assert.ok(!section.includes('### Mini-Locate'), `${name}: Mini-Locate heading must be removed`);
+    assertTokens(section, ['shared.md missing; using compact fallback', 'shared.md §Locate absent; using compact fallback', 'Compact fallback: collect'], `${name}: compact fallback tokens missing`);
   }
 });
 test('axis.mjs sync checks ask once per chat and reuse unchanged earlier decisions', () => {
@@ -950,10 +955,11 @@ test('shared Sync gate canonical contract moves to shared.md', () => {
     /Preference saved: <key>=<value>/,
   ]) assert.match(shared, token, `shared Sync gate: missing ${token}`);
   assert.ok(shared.indexOf('Update axis.mjs and remember (Recommended)') < shared.indexOf('Show diff') && shared.indexOf('Show diff') < shared.indexOf('Preference saved: <key>=<value>'), 'shared Sync gate: option order missing');
-  const pointer = /contract.*\.\.\/ax\-init\/shared\.md.*re\-read/;
+  const initContent = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
+  assert.match(initContent, /\.\.\/ax\-init\/shared\.md.*re\-read/, 'ax-init: shared pointer re-read pin missing');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    for (const token of [/<canonical>.*\-\-diff.*<axis_root>/, pointer]) {
+    for (const token of [/<canonical>.*\-\-diff.*<axis_root>/, /Compact sync fallback/, /using embedded sync gate/]) {
       assert.match(content, token, `${name}: missing ${token}`);
     }
     assert.ok(!content.match(/<sibling-path>/), `${name}: stale sibling-path token remains`);
@@ -1087,7 +1093,7 @@ test('brief records host subagents and shared uses it at transitions', () => {
 test('embedded sync gate fallback stays self-contained in every sync skill', () => {
     for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assertTokens(content, ['shared.md missing; using embedded sync gate', 'Update axis.mjs (Recommended), Show diff, Keep existing', 'Preference applied: axis-sync=update', 'Preference saved: <key>=<value>'], `${name}: embedded sync gate warning/options missing`);
+    assertTokens(content, ['shared.md missing; using embedded sync gate', 'Update axis.mjs (Recommended), Show diff, Keep existing', 'Preference applied: axis-sync=update', 'Preference saved: <key>=<value>', 'keep/unanswered -> local copy', 'update error -> stop, report path/error'], `${name}: embedded sync gate warning/options missing`);
     assert.ok(content.indexOf('Update axis.mjs (Recommended)') < content.indexOf('Preference applied: axis-sync=update') && content.indexOf('Preference applied: axis-sync=update') < content.indexOf('Preference saved: <key>=<value>'), `${name}: fallback option order or announcements missing`);
   }
 });
@@ -1106,12 +1112,9 @@ test('sync gate block and Script missing pointer sit under Hard Gates in every s
     assert.ok(!workflow.includes('Script missing'), `${name}: Script missing must not sit under Workflow`);
   }
   assert.ok(!read('ax-grill').includes('sync --diff'), 'ax-grill: sync block must stay out');
-  const planLines = read('ax-plan').split(/\r?\n/);
-  const planSync = planLines.findIndex((line) => line.includes('sync --diff'));
   const codeLines = read('ax-code').split(/\r?\n/);
   const codeSync = codeLines.findIndex((line) => line.includes('sync --diff'));
   assert.ok(codeSync >= 0, 'ax-code: sync block start missing');
-  assert.deepEqual(planLines.slice(planSync, planSync + 5), codeLines.slice(codeSync, codeSync + 5), 'ax-plan: moved sync block must match ax-code sync block byte-for-byte');
   const resolveLines = read('ax-resolve').split(/\r?\n/);
   const resolveHg = resolveLines.findIndex((line) => line === '## Hard Gates');
   const resolveWf = resolveLines.findIndex((line) => line === '## Workflow');
@@ -1548,5 +1551,5 @@ test('single-candidate auto-select announces only candidate in plan resolve code
   assert.ok(code.match(/LOCKED_S_BRIEF.*auto\-selects.*READY_PLAN/), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
   assert.ok(!code.match(/even a single `LOCKED_S_BRIEF`/), 'ax-code: stale explicit LOCKED_S_BRIEF must-ask rule remains');
   const grill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'SKILL.md'), 'utf8');
-  assert.ok(grill.match(/1 match -> `<axis_root>`/), 'ax-grill: single location auto-select wording missing');
+  assert.ok(grill.match(/1 -> `<axis_root>`/), 'ax-grill: single location auto-select wording missing');
 });

@@ -359,7 +359,7 @@ test('axis.mjs status reports preamble Status over quoted body Status', () => {
   const planName = '02-2026-12-23-fixture-plan.md';
   const { result } = runAxis(['status', '.'], { [planName]: text });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, `${planName}: READY\n`);
+  assert.equal(result.stdout, `${planName}: READY [8 words, ~10 tok]\n`);
 });
 test('axis.mjs set-status changes only preamble Status and preserves quoted body', () => {
   const { body, text } = quotedStatusFixture('\r\n');
@@ -382,7 +382,7 @@ test('axis.mjs status prints fixtures sorted by name', () => {
     '02-2026-12-23-a-plan.md': statusFixture('READY'),
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, '02-2026-12-23-a-plan.md: READY\n02-2026-12-23-b-plan.md: DONE\n');
+  assert.equal(result.stdout, '02-2026-12-23-a-plan.md: READY [4 words, ~5 tok]\n02-2026-12-23-b-plan.md: DONE [4 words, ~5 tok]\n');
 });
 test('axis.mjs status skips files without Status line', () => {
   const { result } = runAxis(['status', '.'], {
@@ -391,7 +391,30 @@ test('axis.mjs status skips files without Status line', () => {
     '02-2026-12-23-c-plan.md': statusFixture('READY'),
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, '02-2026-12-23-a-plan.md: DONE\n02-2026-12-23-c-plan.md: READY\n');
+  assert.equal(result.stdout, '02-2026-12-23-a-plan.md: DONE [4 words, ~5 tok]\n02-2026-12-23-c-plan.md: READY [4 words, ~5 tok]\n');
+});
+test('axis.mjs status reports token-budget usage', () => {
+  const briefName = '01-2026-12-23-a-brief.md';
+  const planName = '02-2026-12-23-a-plan.md';
+  const atBrief = runAxis(['status', '.'], { [briefName]: statusFixture('READY') + ' w'.repeat(696) });
+  assert.equal(atBrief.result.status, 0, atBrief.result.stderr);
+  assert.equal(atBrief.result.stdout, `${briefName}: READY [700 words, ~910 tok]\n`);
+  const overBrief = runAxis(['status', '.'], { [briefName]: statusFixture('READY') + ' w'.repeat(697) });
+  assert.equal(overBrief.result.status, 0, overBrief.result.stderr);
+  assert.equal(overBrief.result.stdout, `${briefName}: READY [701 words, ~911 tok], over brief target\n`);
+  const atPlan = runAxis(['status', '.'], { [planName]: statusFixture('READY') + ' w'.repeat(1796) });
+  assert.equal(atPlan.result.status, 0, atPlan.result.stderr);
+  assert.equal(atPlan.result.stdout, `${planName}: READY [1800 words, ~2340 tok]\n`);
+  const overPlan = runAxis(['status', '.'], { [planName]: statusFixture('READY') + ' w'.repeat(1797) });
+  assert.equal(overPlan.result.status, 0, overPlan.result.stderr);
+  assert.equal(overPlan.result.stdout, `${planName}: READY [1801 words, ~2341 tok], over plan target\n`);
+  const archived = runAxis(['status', '.'], {
+    [briefName]: statusFixture('READY'),
+    'archive/01-2026-12-23-arch-brief.md': statusFixture('DONE') + ' w'.repeat(900),
+  });
+  assert.equal(archived.result.status, 0, archived.result.stderr);
+  assert.equal(archived.result.stdout, `${briefName}: READY [4 words, ~5 tok]\n`);
+  assert.ok(!archived.result.stdout.includes('arch-brief'), archived.result.stdout);
 });
 test('axis.mjs status skips directory named like a markdown file', () => {
   const a = '02-2026-12-23-a-plan.md';
@@ -1074,7 +1097,7 @@ test('axis.mjs status omits stray note with single Status line', () => {
     'notes-one-status.md': '# Notes\n\n**Status:** DONE\n',
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, `${planName}: READY\n`);
+  assert.equal(result.stdout, `${planName}: READY [4 words, ~5 tok]\n`);
 });
 test('axis.mjs status ignores stray note with duplicate Status', () => {
   const planName = '02-2026-12-23-a-plan.md';
@@ -1083,7 +1106,7 @@ test('axis.mjs status ignores stray note with duplicate Status', () => {
     'notes-two-status.md': '# Notes\n\n**Status:** DONE\n**Status:** DRAFT\n',
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, `${planName}: READY\n`);
+  assert.equal(result.stdout, `${planName}: READY [4 words, ~5 tok]\n`);
 });
 test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside readyToCode', () => {
   const brief = (plans, status = 'PLANNED') => `# Brief\n**Status:** ${status}\n` + plans.map((p) => `**Plan:** ${p}\n`).join('');
@@ -1964,7 +1987,7 @@ test('axis.mjs accepts flexible whitespace and single backticks on Status line',
     [c]: '**Status:** `READY`\n',
   });
   assert.equal(st.status, 0, st.stderr);
-  assert.equal(st.stdout.trim(), `${a}: READY\n${b}: DRAFT\n${c}: READY`);
+  assert.equal(st.stdout.trim(), `${a}: READY [2 words, ~3 tok]\n${b}: DRAFT [2 words, ~3 tok]\n${c}: READY [2 words, ~3 tok]`);
   assert.equal(stFiles[c], '**Status:** `READY`\n');
 
   for (const line of ['**Status:**  READY\n', '**Status:**\tREADY\n', '**Status:** `READY`\n']) {

@@ -982,8 +982,15 @@ if (cmd === 'status') {
     fail(`axis: work dir not found: ${dir}`, 1);
   }
   for (const { name, full } of scanDatedEntries(dir)) {
-    const { status } = readStatus(full, false);
-    if (status) console.log(`${name}: ${status}`);
+    const { status, text } = readStatus(full, false);
+    if (status) {
+      const kind = name.startsWith('01-') ? 'brief' : 'plan';
+      const target = kind === 'brief' ? 700 : 1800;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      const tok = Math.round(words * 1.3);
+      const over = words > target ? ', over ' + kind + ' target' : '';
+      console.log(`${name}: ${status} [${words} words, ~${tok} tok]${over}`);
+    }
   }
 } else if (cmd === 'set-status') {
   const [file, status, ...flags] = args;

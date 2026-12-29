@@ -7,23 +7,17 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select/adr/glossary absent -> stop per §Sync gate.
-
-### Mini-Locate (shared.md missing only; never when locate/select/adr/glossary command absent)
-- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
-- 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
-- In-chat reuse; cancel -> stop, modify no files
-- Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- ADR/glossary via CLI (adr/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all).
-- In memory only here; ax-init creates at init; grill/code may create if absent + append; no rewrite
-- Brief/Plan links are filenames only in `<work_dir>` root
-- `Work Dir:` preserve
+- Locate per `../ax-init/shared.md` §Locate; when shared.md is missing/unreadable or §Locate absent: warn and use compact fallback.
+- Fallback warn strings: `shared.md missing; using compact fallback`; `shared.md §Locate absent; using compact fallback`.
+- Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos; 1 -> `<axis_root>`; multiple -> ask exact path nearest `(Recommended)`; 0 -> load `ax-init` (§Skill loading); read Preferences; cancel -> stop, modify no files.
+- Compact fallback rules: stored Preferences apply unasked (announce); ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all).
+- Compact links: `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary command absent -> stop per §Sync gate.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
+- Detail: references/detail.md §Objective — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 - Plan selection: run `node "<canonical>" select --json ax-resolve "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`); `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
 - Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
@@ -40,12 +34,11 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Cancel/unresolved -> stop, modify no files.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
+- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked on same-chat-Recommended handoffs only).
-- Once per chat before `axis.mjs`: `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"` (`<canonical>` = first existing candidate per `../ax-init/shared.md` §Sync gate).
-  Sync gate contract: `../ax-init/shared.md` §Sync gate (read once per chat, reuse in chain, never re-read); missing/unreadable/§Sync gate absent -> fallback+warn `shared.md missing; using embedded sync gate`.
-- Fallback: ask -> Update axis.mjs (Recommended), Show diff, Keep existing (diff: Update axis.mjs (Recommended) / Keep existing);
-  update sibling verbatim (Preference applied: axis-sync=update; error -> stop, report path/error); keep/unanswered local copy; remember only via always-wording (Preference saved: <key>=<value>).
+- Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.
+- Compact sync fallback: `<canonical>` = first existing candidate per `<file>` (`../ax-init/<file>`, `<axis_root>/.agents/skills/ax-init/<file>`, `~/.agents/skills/ax-init/<file>`); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
+- Drift prompt: Update axis.mjs (Recommended), Show diff, Keep existing; update -> `Preference applied: axis-sync=update`; remember via always-wording -> `Preference saved: <key>=<value>`; keep/unanswered -> local copy; update error -> stop, report path/error.
 - Script missing -> ../ax-init/shared.md §Sync gate.
 - ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
   - Spawn the audit subagent fresh per brief; never reuse an inventory/execution session for audit. Retry once may reuse that audit session; Audit again inline exception stays.
@@ -62,4 +55,10 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-resolve/references/detail.md.
+- Detail: references/detail.md §Workflow — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+
+## Compact Rules
+- Objective: audit the DRAFT plan as a zero-context implementer, patch gaps, and set READY.
+- Steps: select/pair plan and brief; spawn a fresh audit subagent per brief; check zero-context, scope/AC, codebase reality, tests/ADR/review bases; patch objective gaps; escalate trade-offs; verify brief link; set READY; handoff.
+- Gates: no implementation code; never READY with critical ambiguity; no inline audit when a subagent tool exists; mandatory inspection record; keep DRAFT on incomplete; Audit again stays inline.
+- Missing detail.md -> warn `detail.md missing; using compact rules` and continue.

@@ -24,7 +24,7 @@ description: Apply a one-file, two-step trivial fix with verification and no bri
 2. Edit the single file with at most two discrete edit steps.
 3. Verify with the targeted test/lint command; on failure retry with at most 3 fix attempts total, then stop and report error output + diff.
 4. No runnable check command -> inspect the diff and report `no verification command found`.
-5. Completion: summarize changed file, verification command + exit status, and commit result.
+5. Completion: summarize changed file, verification command + exit status, and commit result. Summary target: <=120 words (soft).
 6. Stored `commit` preference applies only when present: `never` -> no commit; `commit` -> commit; `commit-push` -> commit and push; absent/ask -> leave working tree, no prompt.
 7. Honor `push-default-branch=ask`: ask before pushing the default branch.
 

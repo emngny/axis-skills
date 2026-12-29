@@ -7,33 +7,34 @@ description: Clarify a brief from requirements. Use when asked to grill, clarify
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
-- Shared Locate: ../ax-init/shared.md §Locate; missing/unreadable -> warn shared.md missing; using mini-Locate; §Locate absent -> warn shared.md §Locate absent; using mini-Locate; locate/select/adr/glossary absent -> stop per §Sync gate.
-
-### Mini-Locate (shared.md missing only; never when locate/select/adr/glossary command absent)
-- Collect `.axis/context.md` matches cwd, ancestors to root, child repos; uniq; 0-> load `ax-init` (§Skill loading): host skill tool/equivalent else read installed `ax-init/SKILL.md` in project `.agents/skills/` then `~/.agents/skills/`
-- 1 match -> `<axis_root>`. Multiple -> ask exact path, nearest `(Recommended)` (self, ancestors upward, children)
-- In-chat reuse; cancel -> stop, modify no files
-- Preferences: read `## Preferences` in `.axis/context.md`; stored applies unasked (announce); absent/unknown -> ask
-- ADR/glossary via CLI (adr/glossary --json; uncertain->all ADRs, stale->rebuild, malformed->all).
-- In memory only here; ax-init creates at init; grill/code may create if absent + append; no rewrite
-- Brief/Plan links are filenames only in `<work_dir>` root
-- `Work Dir:` preserve
+- Locate per `../ax-init/shared.md` §Locate; when shared.md is missing/unreadable or §Locate absent: warn and use compact fallback.
+- Fallback warn strings: `shared.md missing; using compact fallback`; `shared.md §Locate absent; using compact fallback`.
+- Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos; 1 -> `<axis_root>`; multiple -> ask exact path nearest `(Recommended)`; 0 -> load `ax-init` (§Skill loading); read Preferences; cancel -> stop, modify no files.
+- Compact fallback rules: stored Preferences apply unasked (announce); ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all).
+- Compact links: `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary command absent -> stop per §Sync gate.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-grill/references/detail.md.
+- Detail: references/detail.md §Objective — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-grill/references/detail.md.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-grill/references/detail.md.
+- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it.
   - Instruct the subagent to return only a concise summary (file paths, symbols, findings).
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-grill/references/detail.md.
+- Detail: references/detail.md §Workflow — read on first need this stage; missing -> warn detail.md missing; using compact rules.
 
 ## Output Template (`<selected_brief_path>`)
-- Detail: references/detail.md §Output Template (`<selected_brief_path>`) — read on first need this stage; missing -> stop, report absolute path <skills_dir>/ax-grill/references/detail.md.
+- Detail: references/detail.md §Output Template (`<selected_brief_path>`) — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+
+## Compact Rules
+- Objective: eliminate ambiguity and write a dated brief; never write code or an execution plan.
+- Steps: locate AXIS; inspect relevant code; ask one frontier question per turn until zero open points; offer `Lock brief as-is`; clarify glossary/ADR with approval; lock brief, derive S/M/L, confirm size last; write brief.
+- Gates: no brief while ambiguity remains unless locked; one assertion per Acceptance Criteria item; no buried branch outcomes; preserve existing artifact metadata on resume; no architectural assumptions.
+- Budget: brief <=700 words (soft; status flags over brief target).
+- Missing detail.md -> warn `detail.md missing; using compact rules` and continue.

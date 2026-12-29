@@ -365,9 +365,12 @@ test('README and guides document host-adaptive skill loading and canonical resol
   assert.ok(tr.includes('host-adaptive'), 'TR guide: host-adaptive loading phrase missing');
   assert.ok(en.includes('handoff block'), 'EN guide: handoff block fallback missing');
   assert.ok(tr.includes('handoff bloğu'), 'TR guide: handoff block fallback missing');
-  assertTokens(readme, ['OpenCode 2.6.7 (spike)'], 'README: lazy detail read host limitation missing');
-  assertTokens(en, ['OpenCode 2.6.7 (spike)'], 'EN guide: lazy detail read host limitation missing');
-  assertTokens(tr, ['OpenCode 2.6.7 (spike)'], 'TR guide: lazy detail read host limitation missing');
+  assertTokens(readme, ['compact shared fallback', 'optional depth'], 'README: compact shared fallback claim missing');
+  assertTokens(en, ['compact shared fallback', 'optional depth'], 'EN guide: compact shared fallback claim missing');
+  assertTokens(tr, ['kompakt shared fallback', 'opsiyonel derinlik'], 'TR guide: kompakt shared fallback claim missing');
+  assert.ok(!readme.includes('OpenCode 2.6.7 (spike)'), 'README: stale OpenCode spike claim remains');
+  assert.ok(!en.includes('OpenCode 2.6.7 (spike)'), 'EN guide: stale OpenCode spike claim remains');
+  assert.ok(!tr.includes('OpenCode 2.6.7 (spike)'), 'TR guide: stale OpenCode spike claim remains');
   for (const [name, guide] of [['EN', en], ['TR', tr]]) {
     assertTokens(guide, name === 'EN' ? ['resolves the canonical', 'via sibling, project, then global'] : ['canonical <code>axis.mjs</code>', 'sonra global adaylardan çözer'], `${name} guide: canonical resolution mention missing`);
   }
