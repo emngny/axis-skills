@@ -2,6 +2,7 @@
 # Brief: Example: add retry to HTTP client
 **Status:** LOCKED
 **Size:** M
+**Host subagents:** supported
 ## Goal
 Add bounded retry to the HTTP client so transient failures recover without user action.
 ## Scope

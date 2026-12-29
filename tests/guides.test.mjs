@@ -33,7 +33,7 @@ test('docs examples exist and are labeled', () => {
   }
   const brief = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-brief.md'), 'utf8').replace(/\r\n?/g, '\n');
   const plan = fs.readFileSync(path.join(ROOT, 'docs', 'examples', 'example-plan.md'), 'utf8').replace(/\r\n?/g, '\n');
-  assert.ok(brief.includes('**Status:** LOCKED\n**Size:** M'), 'example-brief.md: Size field missing or misplaced');
+  assert.ok(brief.includes('**Status:** LOCKED\n**Size:** M\n**Host subagents:** supported'), 'example-brief.md: Size/Host subagents header missing or misplaced');
   assert.ok(brief.includes('## Test Waiver\n- None'), 'example-brief.md: Test Waiver section missing');
   assert.ok(!brief.includes('| -> '), 'example-brief.md: stray -> prefix in table cell');
   assert.ok(plan.includes('**Status:** DRAFT\n**Brief:** example-brief.md'), 'example-plan.md: Status/Brief header drift');

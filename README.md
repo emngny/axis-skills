@@ -84,7 +84,7 @@ npx skills update --source emngny/axis-skills -g
 | `ax-resolve` | Audit a draft plan, resolve gaps, mark READY. |
 | `ax-code` | Implement a READY plan or locked S brief with its required tests and verification. |
 | `ax-review` | Review changes against plan and brief. |
-| `ax-fix` | Apply a one-file, two-step trivial fix with verification and no brief or plan. |
+| `ax-fix` | Apply a one-file, at most two-step trivial fix with verification and no brief or plan. |
 
 ## What we did well
 

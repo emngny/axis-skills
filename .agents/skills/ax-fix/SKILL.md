@@ -1,6 +1,6 @@
 ---
 name: ax-fix
-description: Apply a one-file, two-step trivial fix with verification and no brief or plan. Use when scope is one file with no security, auth, data, schema, or public API impact. Do NOT use when >1 file, >2 steps, new tests, or security, auth, data, schema, or public API (use ax-grill).
+description: Apply a one-file, at most two-step trivial fix with verification and no brief or plan. Use when scope is one file with no security, auth, data, schema, or public API impact. Do NOT use when >1 file, >2 steps, new tests, or security, auth, data, schema, or public API (use ax-grill).
 ---
 
 # Skill: ax-fix (Trivial Fast Path)
