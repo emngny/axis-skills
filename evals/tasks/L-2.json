@@ -1,10 +1,12 @@
 {
   "id": "L-2",
   "tier": "L",
-  "prompt": "Change formatPrice(amount) in price.mjs to return a USD string like '$12.50'; this is a public API change, so use the full workflow.",
+  "prompt": "Change public formatPrice(amount) in price.mjs: 2-decimal USD string ('$12.50', '$0.00', '-$3.00' for negatives), non-finite throws TypeError; keep export and index.mjs re-export. Do not edit verify.mjs.",
+  "axisPrompt": "Change public formatPrice(amount) in price.mjs: 2-decimal USD string ('$12.50', '$0.00', '-$3.00' for negatives), non-finite throws TypeError; keep export and index.mjs re-export. Do not edit verify.mjs. Use the AXIS workflow: run /ax-grill and follow the locked brief through /ax-plan, /ax-resolve, /ax-code, and /ax-review.",
   "files": {
     "price.mjs": "export const formatPrice = (amount) => String(amount);\n",
-    "verify.mjs": "import assert from 'node:assert/strict';\nimport { formatPrice } from './price.mjs';\nassert.equal(formatPrice(12.5), '$12.50');\nassert.equal(formatPrice(0), '$0.00');\n"
+    "index.mjs": "export { formatPrice } from './price.mjs';\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { formatPrice } from './index.mjs';\nimport * as indexMod from './index.mjs';\nimport * as priceMod from './price.mjs';\nassert.equal(formatPrice(12.5), '$12.50');\nassert.equal(formatPrice(0), '$0.00');\nassert.equal(formatPrice(-3), '-$3.00');\nassert.throws(() => formatPrice(NaN), TypeError);\nassert.throws(() => formatPrice(Infinity), TypeError);\nassert.equal(indexMod.formatPrice, priceMod.formatPrice);\n"
   },
   "verify": {
     "command": "node verify.mjs"

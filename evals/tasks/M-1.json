@@ -1,11 +1,12 @@
 {
   "id": "M-1",
   "tier": "M",
-  "prompt": "Add subtract(a, b) in math.mjs and re-export it from index.mjs; verify subtract(5, 2) === 3.",
+  "prompt": "Add applyDiscount(price, percent) in pricing.mjs and re-export from index.mjs: return price reduced by percent rounded to 2 decimals; invalid price < 0 or percent outside 0..100 throws RangeError. Do not edit verify.mjs.",
+  "axisPrompt": "Add applyDiscount(price, percent) in pricing.mjs and re-export from index.mjs: return price reduced by percent rounded to 2 decimals; invalid price < 0 or percent outside 0..100 throws RangeError. Do not edit verify.mjs. Use the AXIS workflow: run /ax-grill and follow the locked brief through /ax-plan, /ax-resolve, /ax-code, and /ax-review.",
   "files": {
-    "math.mjs": "export function sum(a, b) { return a + b; }\n",
-    "index.mjs": "export { sum } from './math.mjs';\n",
-    "verify.mjs": "import assert from 'node:assert/strict';\nimport { subtract } from './index.mjs';\nassert.equal(subtract(5, 2), 3);\n"
+    "pricing.mjs": "export function applyDiscount(price, percent) { return price; }\n",
+    "index.mjs": "export { applyDiscount } from './pricing.mjs';\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { applyDiscount } from './index.mjs';\nimport * as indexMod from './index.mjs';\nimport * as pricingMod from './pricing.mjs';\nassert.equal(applyDiscount(100, 10), 90);\nassert.equal(applyDiscount(10, 0), 10);\nassert.equal(applyDiscount(10, 100), 0);\nassert.equal(applyDiscount(12.345, 10), 11.11);\nassert.equal(applyDiscount(0, 50), 0);\nassert.throws(() => applyDiscount(-1, 10), RangeError);\nassert.throws(() => applyDiscount(10, -1), RangeError);\nassert.throws(() => applyDiscount(10, 101), RangeError);\nassert.equal(indexMod.applyDiscount, pricingMod.applyDiscount);\n"
   },
   "verify": {
     "command": "node verify.mjs"

@@ -1,10 +1,12 @@
 {
   "id": "S-2",
   "tier": "S",
-  "prompt": "Fix slug(text) in text.mjs to trim and lowercase input.",
+  "prompt": "Fix slug() in slug.mjs and userPath() in route.mjs so whitespace is trimmed/lowercased, userPath uses slug, and empty names map to '/users/'. Do not edit verify.mjs.",
+  "axisPrompt": "Fix slug() in slug.mjs and userPath() in route.mjs so whitespace is trimmed/lowercased, userPath uses slug, and empty names map to '/users/'. Do not edit verify.mjs. Use the AXIS workflow: run /ax-grill and follow the locked brief through /ax-plan, /ax-resolve, /ax-code, and /ax-review.",
   "files": {
-    "text.mjs": "export const slug = (text) => text.toLowerCase();\n",
-    "verify.mjs": "import assert from 'node:assert/strict';\nimport { slug } from './text.mjs';\nassert.equal(slug('  AbC  '), 'abc');\n"
+    "slug.mjs": "export const slug = (text) => text.toLowerCase();\n",
+    "route.mjs": "export const userPath = (name) => '/users/' + String(name).toLowerCase();\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { slug } from './slug.mjs';\nimport { userPath } from './route.mjs';\nassert.equal(slug('  AbC  '), 'abc');\nassert.equal(userPath('  Ada  '), '/users/ada');\nassert.equal(userPath(''), '/users/');\n"
   },
   "verify": {
     "command": "node verify.mjs"

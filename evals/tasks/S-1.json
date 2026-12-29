@@ -1,10 +1,12 @@
 {
   "id": "S-1",
   "tier": "S",
-  "prompt": "Fix sum(a, b) in math.mjs so sum(2, 3) === 5 without changing its export.",
+  "prompt": "Fix total() in cart.mjs and sum() in math.mjs so totals work for positive, negative, fractional, and empty inputs. Do not edit verify.mjs.",
+  "axisPrompt": "Fix total() in cart.mjs and sum() in math.mjs so totals work for positive, negative, fractional, and empty inputs. Do not edit verify.mjs. Use the AXIS workflow: run /ax-grill and follow the locked brief through /ax-plan, /ax-resolve, /ax-code, and /ax-review.",
   "files": {
     "math.mjs": "export function sum(a, b) { return a - b; }\n",
-    "verify.mjs": "import assert from 'node:assert/strict';\nimport { sum } from './math.mjs';\nassert.equal(sum(2, 3), 5);\nassert.equal(sum(-1, 1), 0);\n"
+    "cart.mjs": "import { sum } from './math.mjs';\nexport const total = (items) => items.reduce((acc, price) => sum(acc, price), 0) / 100;\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { total } from './cart.mjs';\nimport { sum } from './math.mjs';\nassert.equal(total([2, 3]), 5);\nassert.equal(total([-1, 1]), 0);\nassert.equal(total([]), 0);\nassert.equal(total([1.5, 2.5]), 4);\nassert.equal(sum(0, 0), 0);\n"
   },
   "verify": {
     "command": "node verify.mjs"

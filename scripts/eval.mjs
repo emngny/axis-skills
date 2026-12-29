@@ -6,9 +6,37 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'eval: usage: node scripts/eval.mjs [--validate] [--task <id>] [--out <file>] [--keep] [--timeout <sec>]';
+const USAGE = 'eval: usage: node scripts/eval.mjs [--validate] [--task <id>] [--out <file>] [--keep] [--timeout <sec>] [--mode axis|free]';
 const TIERS = new Set(['trivial', 'S', 'M', 'L']);
 const ID_RE = /^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/;
+const ARTIFACT_RE = /^(01|02)-\d{4}-\d{2}-\d{2}-.+\.md$/;
+const AXIS_CONTEXT_SEED = `# AXIS Context
+
+## Stack & Versions
+- Node.js eval fixture
+
+## Directory Map
+- .axis/, docs/adr/
+
+## Test/Lint Commands
+- Test: \`node verify.mjs\`
+
+## Hard Constraints
+- Do not edit verify.mjs.
+
+Work Dir: .axis/work
+
+## Preferences
+- **axis-sync:** update
+- **auto-continue:** on
+
+## ADR Index
+`;
+const AXIS_GLOSSARY_SEED = `# Glossary
+
+- **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*
+- **Explicit selection:** User-named resolved path in this chat or a selection-question pick. *Avoid: mentioned path, implied selection*
+`;
 
 function unsafePath(rel) {
   if (typeof rel !== 'string' || rel === '') return true;
@@ -25,6 +53,7 @@ export function validateTask(task) {
   if (typeof task.id !== 'string' || !ID_RE.test(task.id)) fail(`invalid id: ${String(task.id)}`);
   if (!TIERS.has(task.tier)) fail(`invalid tier: ${String(task.tier)}`);
   if (typeof task.prompt !== 'string' || task.prompt.trim() === '') fail('prompt must be a non-empty string');
+  if (typeof task.axisPrompt !== 'string' || task.axisPrompt.trim() === '') fail('axisPrompt must be a non-empty string');
   if (!task.files || typeof task.files !== 'object' || Array.isArray(task.files)) fail('files must be an object');
   for (const [rel, content] of Object.entries(task.files)) {
     if (unsafePath(rel)) fail(`unsafe file path: ${rel}`);
@@ -69,7 +98,7 @@ export function loadTasks() {
   return validateTasks(readTaskFiles().map((entry) => entry.task));
 }
 
-function listFiles(root, { skipAxis = false } = {}) {
+function listFiles(root, { skipAxis = false, skipAgents = false } = {}) {
   const out = [];
   if (!fs.existsSync(root)) return out;
   const walk = (dir) => {
@@ -79,6 +108,7 @@ function listFiles(root, { skipAxis = false } = {}) {
       if (entry.isDirectory()) {
         if (entry.name === '.git') continue;
         if (entry.name === '.axis' && skipAxis) continue;
+        if (entry.name === '.agents' && skipAgents) continue;
         walk(full);
       } else if (entry.isFile()) {
         out.push(full);
@@ -108,7 +138,7 @@ function computeRework(axisWork) {
 function computeEstTokens(prompt, axisWork, workdir, snapshot) {
   let words = wordCount(prompt);
   for (const file of listFiles(axisWork).filter((f) => f.endsWith('.md'))) words += wordCount(fs.readFileSync(file, 'utf8'));
-  for (const file of listFiles(workdir, { skipAxis: true })) {
+  for (const file of listFiles(workdir, { skipAxis: true, skipAgents: true })) {
     const rel = path.relative(workdir, file).split(path.sep).join('/');
     const content = fs.readFileSync(file, 'utf8');
     if (!(rel in snapshot) || snapshot[rel] !== content) words += wordCount(content);
@@ -116,10 +146,13 @@ function computeEstTokens(prompt, axisWork, workdir, snapshot) {
   return Math.round(words * 1.3);
 }
 
+function hasAxisArtifact(axisWork) {
+  return listFiles(axisWork).some((file) => ARTIFACT_RE.test(path.basename(file)));
+}
+
 function hasUnfinishedArtifact(axisWork) {
   for (const file of listFiles(axisWork)) {
-    if (path.dirname(file) !== axisWork) continue;
-    if (!/^(01|02)-\d{4}-\d{2}-\d{2}-.+\.md$/.test(path.basename(file))) continue;
+    if (!ARTIFACT_RE.test(path.basename(file))) continue;
     const text = fs.readFileSync(file, 'utf8');
     const heading = text.search(/^## /m);
     const preamble = heading >= 0 ? text.slice(0, heading) : text;
@@ -128,6 +161,26 @@ function hasUnfinishedArtifact(axisWork) {
     if (status !== 'DONE') return true;
   }
   return false;
+}
+
+function setupAxisWorkdir(workdir) {
+  const skillsDir = path.join(ROOT, '.agents', 'skills');
+  fs.cpSync(skillsDir, path.join(workdir, '.agents', 'skills'), { recursive: true, force: true });
+  const writeSeed = (rel, content) => {
+    const target = path.join(workdir, rel);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content, 'utf8');
+  };
+  const copySeed = (src, rel) => {
+    const target = path.join(workdir, rel);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(src, target);
+  };
+  writeSeed('.axis/context.md', AXIS_CONTEXT_SEED);
+  writeSeed('.axis/GLOSSARY.md', AXIS_GLOSSARY_SEED);
+  copySeed(path.join(skillsDir, 'ax-init', 'axis.mjs'), '.axis/axis.mjs');
+  copySeed(path.join(ROOT, 'docs', 'adr', 'README.md'), 'docs/adr/README.md');
+  fs.mkdirSync(path.join(workdir, '.axis', 'work'), { recursive: true });
 }
 
 function killTree(pid) {
@@ -188,21 +241,26 @@ function cleanup(tempRoot) {
 }
 
 export async function runTask(task, opts = {}) {
+  const mode = opts.mode ?? 'axis';
+  if (mode !== 'axis' && mode !== 'free') throw new Error(`invalid mode: ${mode}`);
   const env = opts.env || process.env;
   const keep = Boolean(opts.keep);
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-eval-'));
   const workdir = path.join(tempRoot, 'workdir');
   const promptPath = path.join(tempRoot, 'prompt.txt');
+  const prompt = mode === 'axis' ? task.axisPrompt : task.prompt;
+  const axisUsedFallback = task.tier === 'trivial' ? null : false;
   let metrics;
   try {
     try {
       fs.mkdirSync(workdir, { recursive: true });
-      fs.writeFileSync(promptPath, task.prompt, 'utf8');
+      fs.writeFileSync(promptPath, prompt, 'utf8');
       for (const [rel, content] of Object.entries(task.files)) {
         const target = path.join(workdir, rel);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, content, 'utf8');
       }
+      if (mode === 'axis') setupAxisWorkdir(workdir);
       const gitCmd = env.AXIS_EVAL_GIT || 'git';
       let gitError = null;
       for (const args of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=AXIS Eval', '-c', 'user.email=eval@local', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline']]) {
@@ -214,31 +272,38 @@ export async function runTask(task, opts = {}) {
         }
       }
       if (gitError) {
-        metrics = { id: task.id, tier: task.tier, exit: null, success: false, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: gitError };
+        metrics = { id: task.id, tier: task.tier, mode, exit: null, success: false, axisUsed: axisUsedFallback, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: gitError };
       } else {
         const snapshot = {};
         for (const file of listFiles(workdir)) {
           const rel = path.relative(workdir, file).split(path.sep).join('/');
           snapshot[rel] = fs.readFileSync(file, 'utf8');
         }
-        const spawnedEnv = { ...env, AXIS_EVAL_PROMPT: task.prompt, AXIS_EVAL_PROMPT_FILE: promptPath, AXIS_EVAL_TASK_ID: task.id };
+        const spawnedEnv = { ...env, AXIS_EVAL_PROMPT: prompt, AXIS_EVAL_PROMPT_FILE: promptPath, AXIS_EVAL_TASK_ID: task.id };
         const timeoutMs = (task.timeoutSec ?? opts.timeoutSec ?? 300) * 1000;
         const start = Date.now();
         const agentResult = await runCommand(env.AXIS_EVAL_CMD, { cwd: workdir, env: spawnedEnv, timeoutMs });
         const durationMs = Date.now() - start;
         const { code: exit, timedOut, error: agentError } = agentResult;
+        for (const [rel, content] of Object.entries(task.files)) {
+          if (path.basename(rel) !== 'verify.mjs') continue;
+          const target = path.join(workdir, rel);
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, content, 'utf8');
+        }
         const verifyResult = await runCommand(task.verify.command, { cwd: workdir, env: spawnedEnv, timeoutMs: 60000 });
         const verifyExit = verifyResult.code;
         const axisWork = path.join(workdir, '.axis', 'work');
         const rework = computeRework(axisWork);
-        const estTokens = computeEstTokens(task.prompt, axisWork, workdir, snapshot);
-        const success = !timedOut && !agentError && exit === 0 && verifyExit === 0 && !verifyResult.error && !verifyResult.timedOut;
+        const estTokens = computeEstTokens(prompt, axisWork, workdir, snapshot);
+        const axisUsed = task.tier === 'trivial' ? null : hasAxisArtifact(axisWork);
+        const success = !timedOut && !agentError && exit === 0 && verifyExit === 0 && !verifyResult.error && !verifyResult.timedOut && (mode === 'free' || task.tier === 'trivial' || axisUsed === true);
         const stuck = timedOut || Boolean(agentError) || exit !== 0 || hasUnfinishedArtifact(axisWork);
-        metrics = { id: task.id, tier: task.tier, exit, success, rework, estTokens, stuck, durationMs, verifyExit };
+        metrics = { id: task.id, tier: task.tier, mode, exit, success, axisUsed, rework, estTokens, stuck, durationMs, verifyExit };
         if (agentError) metrics.error = agentError;
       }
     } catch (err) {
-      metrics = { id: task.id, tier: task.tier, exit: null, success: false, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: err.message };
+      metrics = { id: task.id, tier: task.tier, mode, exit: null, success: false, axisUsed: axisUsedFallback, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: err.message };
     }
   } finally {
     if (!keep) cleanup(tempRoot);
@@ -257,10 +322,11 @@ function summarize(tasks) {
 }
 
 function printTable(tasks, summary) {
-  console.log('task tier exit success rework tokens stuck ms');
+  console.log('mode task tier exit success axisUsed rework tokens stuck ms');
   for (const task of tasks) {
     const exit = task.exit === null ? 'null' : task.exit;
-    console.log([task.id, task.tier, exit, task.success, task.rework, task.estTokens, task.stuck, task.durationMs].join(' '));
+    const axisUsed = task.axisUsed === null ? 'null' : task.axisUsed;
+    console.log([task.mode, task.id, task.tier, exit, task.success, axisUsed, task.rework, task.estTokens, task.stuck, task.durationMs].join(' '));
   }
   console.log(`summary: total=${summary.total} success=${summary.success} stuck=${summary.stuck} avgMs=${summary.avgDurationMs} tokens=${summary.totalEstTokens}`);
 }
@@ -273,12 +339,21 @@ export async function runCli(argv = process.argv.slice(2), opts = {}) {
   let outFile;
   let keep = false;
   let cliTimeout;
+  let mode = 'axis';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--validate') {
       validate = true;
     } else if (arg === '--keep') {
       keep = true;
+    } else if (arg === '--mode') {
+      const value = argv[i + 1];
+      if (value !== 'axis' && value !== 'free') {
+        console.error(USAGE);
+        return 2;
+      }
+      i++;
+      mode = value;
     } else if (arg === '--task' || arg === '--out' || arg === '--timeout') {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) {
@@ -330,7 +405,7 @@ export async function runCli(argv = process.argv.slice(2), opts = {}) {
   }
   const results = [];
   for (const task of tasks) {
-    const metrics = await runTask(task, { timeoutSec: cliTimeout, keep, env });
+    const metrics = await runTask(task, { timeoutSec: cliTimeout, keep, env, mode });
     if (keep && metrics.tempRoot) console.log(`kept: ${metrics.tempRoot}`);
     results.push(metrics);
   }

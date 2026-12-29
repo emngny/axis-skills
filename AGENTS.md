@@ -14,7 +14,7 @@
 - SKILL.md files carry `## Compact Rules`; a missing `references/detail.md` warns and continues.
 - ax-review runs a bounded post-review learning loop controlled by `learning-loop: ask|on|off`; proposals are approval-only.
 - Resolve audit and round-1 plan review fan out across fresh subagents with merged records; hosts without parallel subagents run groups sequentially.
-- Eval harness: `node scripts/eval.mjs --validate` validates `evals/tasks/*.json`; with `AXIS_EVAL_CMD` set, isolated runs report success/rework/token/stuck/duration.
+- Eval harness: `node scripts/eval.mjs --validate` validates `evals/tasks/*.json`; with `AXIS_EVAL_CMD` set, `--mode axis|free` isolated runs report success/axisUsed/rework/token/stuck/duration.
 - Skill frontmatter: `---` first line, closes within 10 lines, `name` equals dir, one-line `description` matching `Use when ... . Do NOT use when ...(...).` with exactly one `Do NOT use when` and per-skill negative pin tokens (`tests/skills.test.mjs:128-135`); no skill sets `disable-model-invocation: true`.
 - `.gitattributes` pins LF (`text eol=lf`) for `*.md`, `*.mjs`, `*.html`, `*.json`, `.gitignore` (negated via `!/.gitattributes` in `.gitignore`); `tests/guides.test.mjs` pins those rules and checks 10 listed target files are CRLF-free (`\r\n` absence only).
 - Tests pin README heading order, exact `npx skills` install/update lines, MIT `LICENSE` first line, and EN/TR guide parity (both guides carry update commands; no sentence pairs all/every/tüm skills with a flagged/marked/update claim).

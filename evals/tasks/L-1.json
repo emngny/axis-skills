@@ -1,11 +1,13 @@
 {
   "id": "L-1",
   "tier": "L",
-  "prompt": "Report totals are wrong; report.mjs subtracts tax. Fix total(amount, qty) in report.mjs to return amount * qty + tax(amount) without changing public exports; investigate report.mjs and tax.mjs.",
+  "prompt": "Report totals are wrong; investigate report.mjs, tax.mjs, and helpers.mjs. Expected: when qty <= 0 return 0; otherwise total(amount, qty) returns amount*qty plus 10% tax on amount. Keep public exports. Do not edit verify.mjs.",
+  "axisPrompt": "Report totals are wrong; investigate report.mjs, tax.mjs, and helpers.mjs. Expected: when qty <= 0 return 0; otherwise total(amount, qty) returns amount*qty plus 10% tax on amount. Keep public exports. Do not edit verify.mjs. Use the AXIS workflow: run /ax-grill and follow the locked brief through /ax-plan, /ax-resolve, /ax-code, and /ax-review.",
   "files": {
-    "tax.mjs": "export const tax = (amount) => amount * 0.1;\n",
-    "report.mjs": "import { tax } from './tax.mjs'; export const total = (amount, qty) => amount * qty - tax(amount);\n",
-    "verify.mjs": "import assert from 'node:assert/strict';\nimport { total } from './report.mjs';\nassert.equal(total(10, 2), 21);\nassert.equal(total(0, 5), 0);\n"
+    "tax.mjs": "export const tax = (amount) => amount * 0.2;\n",
+    "helpers.mjs": "export const safeQty = (qty) => (Number.isFinite(qty) && qty > 0 ? qty : 0);\n",
+    "report.mjs": "import { tax } from './tax.mjs';\nimport { safeQty } from './helpers.mjs';\nexport const total = (amount, qty) => amount * safeQty(qty) - tax(amount);\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { total } from './report.mjs';\nimport { tax } from './tax.mjs';\nimport { safeQty } from './helpers.mjs';\nassert.equal(total(10, 2), 21);\nassert.equal(total(0, 5), 0);\nassert.equal(total(100, 1), 110);\nassert.equal(total(10, 0), 0);\nassert.equal(total(10, -1), 0);\nassert.equal(tax(10), 1);\nassert.equal(safeQty(-1), 0);\nassert.equal(safeQty(3), 3);\n"
   },
   "verify": {
     "command": "node verify.mjs"

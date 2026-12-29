@@ -72,7 +72,7 @@ npx skills update --source emngny/axis-skills -g
 - Node.js is required for `axis.mjs` status transitions and archiving, and for the test suite; git is required for review bases and diff collection.
 - Review completion runs a bounded learning loop under `learning-loop: ask|on|off`: current findings plus the last 10 archived Decisions rows are scanned; >=2 repeats yield at most 2 approval-only glossary/ADR candidates.
 - Loose dated 01-/02- files stay discoverable without renaming; stale ADR indexes refresh with adr-refresh.
-- Evaluation harness: `node scripts/eval.mjs --validate` checks the 8-task pack offline; with `AXIS_EVAL_CMD` set, `node scripts/eval.mjs` runs each task in an isolated temp copy and reports success, rework, estimated tokens, stuck, and duration (flags: `--task`, `--out`, `--keep`, `--timeout`).
+- Evaluation harness: `node scripts/eval.mjs --validate` checks the 8-task pack offline; with `AXIS_EVAL_CMD` set, `--mode axis|free` runs isolated tasks and reports success, axisUsed, rework, tokens, stuck, and duration (flags: `--task`, `--out`, `--keep`, `--timeout`).
 
 ## Skills
 

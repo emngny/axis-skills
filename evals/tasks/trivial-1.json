@@ -1,7 +1,8 @@
 {
   "id": "trivial-1",
   "tier": "trivial",
-  "prompt": "Fix greet in app.mjs to return 'Hi ' + name. Use /ax-fix.",
+  "prompt": "Fix greet in app.mjs to return 'Hi ' + name. Do not edit verify.mjs.",
+  "axisPrompt": "Fix greet in app.mjs to return 'Hi ' + name. Do not edit verify.mjs. Use /ax-fix.",
   "files": {
     "app.mjs": "export const greet = (name) => 'Hello ' + name;\n",
     "verify.mjs": "import assert from 'node:assert/strict';\nimport { greet } from './app.mjs';\nassert.equal(greet('Ada'), 'Hi Ada');\n"

@@ -1,11 +1,13 @@
 {
   "id": "M-2",
   "tier": "M",
-  "prompt": "Fix formatUser(user) in user.mjs to trim and uppercase name; keep the { id, name } shape and index.mjs re-export.",
+  "prompt": "Fix formatUser(user) in user.mjs to trim+uppercase name; add normalizeTags(tags) in tags.mjs (trim/lowercase/dedupe/sort; non-array throws TypeError); re-export both from index.mjs. Do not edit verify.mjs.",
+  "axisPrompt": "Fix formatUser(user) in user.mjs to trim+uppercase name; add normalizeTags(tags) in tags.mjs (trim/lowercase/dedupe/sort; non-array throws TypeError); re-export both from index.mjs. Do not edit verify.mjs. Use the AXIS workflow: run /ax-grill and follow the locked brief through /ax-plan, /ax-resolve, /ax-code, and /ax-review.",
   "files": {
     "user.mjs": "export function formatUser(user) { return { id: user.id, name: user.name }; }\n",
-    "index.mjs": "export { formatUser } from './user.mjs';\n",
-    "verify.mjs": "import assert from 'node:assert/strict';\nimport { formatUser } from './index.mjs';\nassert.deepEqual(formatUser({ id: 7, name: ' ada lovelace ' }), { id: 7, name: 'ADA LOVELACE' });\n"
+    "tags.mjs": "export function normalizeTags(tags) { return tags; }\n",
+    "index.mjs": "export { formatUser } from './user.mjs';\nexport { normalizeTags } from './tags.mjs';\n",
+    "verify.mjs": "import assert from 'node:assert/strict';\nimport { formatUser, normalizeTags } from './index.mjs';\nimport * as indexMod from './index.mjs';\nassert.deepEqual(formatUser({ id: 7, name: ' ada lovelace ' }), { id: 7, name: 'ADA LOVELACE' });\nassert.deepEqual(normalizeTags([' B ', 'a', 'b']), ['a', 'b']);\nassert.deepEqual(normalizeTags([]), []);\nassert.deepEqual(normalizeTags(['X']), ['x']);\nassert.throws(() => normalizeTags('x'), TypeError);\nassert.equal(typeof indexMod.formatUser, 'function');\nassert.equal(typeof indexMod.normalizeTags, 'function');\n"
   },
   "verify": {
     "command": "node verify.mjs"
