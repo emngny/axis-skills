@@ -1464,6 +1464,7 @@ test('skills honor persistent preferences from context.md', () => {
     '- **commit:** ask|commit|commit-push|never',
     '- **push-default-branch:** ask|blocked',
     '- **auto-continue:** ask|on|off',
+    '- **learning-loop:** ask|on|off',
   ]) {
     assert.ok(init.includes(key), `ax-init: preference key "${key}" missing`);
   }
@@ -1499,9 +1500,33 @@ test('skills honor persistent preferences from context.md', () => {
   assert.ok(codeHost > -1 && codeHost < codeSAuto && codeHost < codeNotice, 'ax-code: host-supported branch must precede auto-continue bullets');
   const hostPlan = texts['ax-plan'].indexOf('Linked brief `Host subagents:` supported');
   assert.ok(hostPlan > -1 && hostPlan < texts['ax-plan'].indexOf('- If the plan `**Size:** M'), 'ax-plan: host-supported branch must precede M auto-load');
-  for (const key of ['review-scope', 'commit', 'push-default-branch']) {
+  for (const key of ['review-scope', 'commit', 'push-default-branch', 'learning-loop']) {
     assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
   }
+});
+test('review learning loop procedure is pinned', () => {
+  const detail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'references', 'detail.md'), 'utf8');
+  const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
+  const init = skillFullText('ax-init');
+  assertTokens(detail, [
+    'Learning Loop',
+    'immediately before any `complete` call',
+    'skip `REVIEW INCOMPLETE`, inspection mode, and prior-`DONE`',
+    'last 10 archived brief/plan files',
+    'sorted by embedded YYYY-MM-DD date descending',
+    '>=2 collected items',
+    'at most 2 candidates',
+    'Save to GLOSSARY (Recommended)',
+    'Record ADR',
+    'Skip',
+    'no candidate -> no question/output',
+    'Preference applied: learning-loop=<value>',
+    'learning-loop: ask|on|off',
+    'or a learning-loop glossary/ADR proposal',
+  ], 'ax-review detail: learning loop tokens missing');
+  const compact = skill.slice(skill.indexOf('## Compact Rules'));
+  assertTokens(compact, ['Learning loop: on PASSED/Finish review', 'last 10 archived Decisions rows'], 'ax-review SKILL compact: learning loop missing');
+  assert.ok(init.includes('- **learning-loop:** ask|on|off'), 'ax-init: learning-loop preference key missing');
 });
 test('host-subagent automatic handoffs stay gated on supported record', () => {
   const plan = skillFullText('ax-plan');

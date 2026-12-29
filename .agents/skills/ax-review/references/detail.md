@@ -6,7 +6,7 @@ Review current changes against the selected plan and project constraints.
 
 ## Hard Gates
 - NEVER comment on formatting, whitespace, lintable style.
-- NEVER modify code during review unless user explicitly chooses handoff fixes or approves a `context.md` drift update.
+- NEVER modify code during review unless user explicitly chooses handoff fixes or approves a context.md drift update or a learning-loop glossary/ADR proposal.
 
 ## Workflow
 1. **Load Inputs & Scope:** Apply `Locate AXIS` + `Artifact Identity`.
@@ -58,6 +58,13 @@ Review current changes against the selected plan and project constraints.
    - `PASSED: Ready to ship.` only when scope+bases complete, inspectable changes, no findings.
    - On every completed review round, append '- Review round: <n> (subagent)' or '- Review round: <n> (inline)' (matching how this review inspected) to selected plan ## Verification (plan reviews only; S briefs write no round line).
    - Also applies in inspection-mode READY plan reviews (line appended; no status/DONE/archive change).
+   - **Learning Loop:** Run once per review session immediately before any `complete` call on `PASSED`, LOW-only `Finish review`, or waived `Finish review`; skip `REVIEW INCOMPLETE`, inspection mode, and prior-`DONE` (no `complete`).
+   - Apply `learning-loop: ask|on|off` preference (absent = ask): stored value (ask/on/off) announces `Preference applied: learning-loop=<value>` once; absent announces nothing; `off` -> skip.
+   - Collect current review-session findings (all rounds, incl. fixed/waived) plus `## Decisions & Edge Cases` rows from the last 10 archived brief/plan files in `<work_dir>/archive/` sorted by embedded YYYY-MM-DD date descending, tie-break filename ascending (read only those rows).
+   - Normalize text (lowercase, collapse whitespace, strip punctuation); pattern = same normalized Decision phrase or finding category in >=2 collected items; skip patterns already covered by `GLOSSARY.md` or ADRs.
+   - Propose at most 2 candidates with evidence refs (archive file+section or finding file:line); per candidate ask `Save to GLOSSARY (Recommended)`, `Record ADR`, `Skip`.
+   - Write only on approval using existing glossary/ADR formats; no candidate -> no question/output.
+   - Missing/empty `<work_dir>/archive/` -> scan current review-session findings only; malformed archive row -> skip that row, continue.
    - Complete on `PASSED`, LOW-only `Finish review`, or waived `Finish review (waive MEDIUM)` / `Finish review (waive HIGH)` (no CRITICAL; `CRITICAL` never DONE; waived listed in report, no plain `PASSED`) when prior `**Status:**` is `READY_FOR_REVIEW`:
      - Run `node "<axis_root>/.axis/axis.mjs" complete --dry-run "<selected plan or S-brief path>"`.
      - Then run `node "<axis_root>/.axis/axis.mjs" complete "<selected plan or S-brief path>"`.

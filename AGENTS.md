@@ -12,6 +12,7 @@
 - `.gitignore` is an allowlist (`/*` plus negations): unlisted files stay untracked. `AGENTS.md` is tracked via `!/AGENTS.md` negation; `.axis/` is currently ignored; `docs/adr/*.md` is tracked via explicit negations. Add explicit `!` entries before expecting Git to track other new files.
 - Tests enforce exactly seven skill dirs (`ax-code`, `ax-fix`, `ax-grill`, `ax-init`, `ax-plan`, `ax-resolve`, `ax-review`); adding a dir under `.agents/skills` fails. `ax-fix` is self-contained: no `references/detail.md`.
 - SKILL.md files carry `## Compact Rules`; a missing `references/detail.md` warns and continues.
+- ax-review runs a bounded post-review learning loop controlled by `learning-loop: ask|on|off`; proposals are approval-only.
 - Skill frontmatter: `---` first line, closes within 10 lines, `name` equals dir, one-line `description` matching `Use when ... . Do NOT use when ...(...).` with exactly one `Do NOT use when` and per-skill negative pin tokens (`tests/skills.test.mjs:128-135`); no skill sets `disable-model-invocation: true`.
 - `.gitattributes` pins LF (`text eol=lf`) for `*.md`, `*.mjs`, `*.html`, `*.json`, `.gitignore` (negated via `!/.gitattributes` in `.gitignore`); `tests/guides.test.mjs` pins those rules and checks 10 listed target files are CRLF-free (`\r\n` absence only).
 - Tests pin README heading order, exact `npx skills` install/update lines, MIT `LICENSE` first line, and EN/TR guide parity (both guides carry update commands; no sentence pairs all/every/tüm skills with a flagged/marked/update claim).

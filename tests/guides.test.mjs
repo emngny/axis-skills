@@ -416,6 +416,15 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assertTokens(tr, ['(Recommended)</code> (önerilen)', 'işaretli'], 'TR guide: (Recommended) gloss pin missing');
 });
 
+test('README and guides document bounded learning loop', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assertTokens(readme, ['learning loop', 'learning-loop: ask|on|off', 'last 10 archived'], 'README: learning loop tokens missing');
+  assertTokens(en, ['learning loop', 'learning-loop: ask|on|off', 'last 10 archived'], 'EN guide: learning loop tokens missing');
+  assertTokens(tr, ['öğrenme döngüsü', 'son 10 arşiv', 'learning-loop: ask|on|off'], 'TR guide: learning loop tokens missing');
+});
+
 test('guides are built from guide-src template without drift', () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-guides-'));
   try {
