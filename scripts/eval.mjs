@@ -82,7 +82,7 @@ export function validateTask(task) {
     if (typeof content !== 'string') fail(`file content must be a string: ${rel}`);
   }
   if (!task.verify || typeof task.verify !== 'object' || Array.isArray(task.verify)) fail('verify must be an object');
-  if (typeof task.verify.command !== 'string' || task.verify.command.trim() === '') fail('verify.command must be a non-empty string');
+  if (task.verify.command !== 'node verify.mjs') fail("verify.command must be 'node verify.mjs'");
   if (task.setup !== undefined) {
     if (!task.setup || typeof task.setup !== 'object' || Array.isArray(task.setup)) fail('setup must be an object');
     if (task.setup.remove !== undefined) {
@@ -244,7 +244,9 @@ function runCommand(cmd, { cwd, env, timeoutMs }) {
     };
     let child;
     try {
-      child = spawn(cmd, { shell: true, cwd, env, stdio: 'ignore', detached: process.platform !== 'win32' });
+      child = Array.isArray(cmd)
+        ? spawn(cmd[0], cmd.slice(1), { shell: false, cwd, env, stdio: 'ignore', detached: process.platform !== 'win32' })
+        : spawn(cmd, { shell: true, cwd, env, stdio: 'ignore', detached: process.platform !== 'win32' });
     } catch (err) {
       error = err.message;
       finish(null);
@@ -355,7 +357,9 @@ export async function runTask(task, opts = {}) {
           fs.mkdirSync(path.dirname(target), { recursive: true });
           fs.writeFileSync(target, content, 'utf8');
         }
-        const verifyResult = await runCommand(task.verify.command, { cwd: workdir, env: spawnedEnv, timeoutMs: 60000 });
+        const verifyEnvKeys = ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'AXIS_EVAL_TASK_ID', 'AXIS_EVAL_MODE'];
+        const verifyEnv = Object.fromEntries(verifyEnvKeys.filter((key) => spawnedEnv[key] !== undefined).map((key) => [key, spawnedEnv[key]]));
+        const verifyResult = await runCommand([process.execPath, 'verify.mjs'], { cwd: workdir, env: verifyEnv, timeoutMs: 60000 });
         const verifyExit = verifyResult.code;
         const axisWork = path.join(workdir, '.axis', 'work');
         const rework = computeRework(axisWork);

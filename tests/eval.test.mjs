@@ -172,6 +172,8 @@ test('validateTask rejects invalid schema fields', () => {
     [validTask({ files: { 'a<b': 'x' } }), 'unsafe file path'],
     [validTask({ files: { 'a.mjs': 1 } }), 'file content'],
     [validTask({ verify: { command: '' } }), 'verify.command'],
+    [validTask({ verify: { command: 'node check.mjs' } }), 'verify.command'],
+    [validTask({ verify: { command: 'node verify.mjs && node other.mjs' } }), 'verify.command'],
     [validTask({ setup: 'x' }), 'setup'],
     [validTask({ setup: { remove: '../x' } }), 'setup.remove'],
     [validTask({ setup: { remove: ['../x'] } }), 'setup.remove'],
@@ -472,6 +474,21 @@ test('runner restores verify.mjs before verification', async () => {
       }
       assert.deepEqual(leftoverEvalDirs(privateTemp), []);
     });
+  });
+});
+
+test('verify child env is stripped of non-allowlisted variables', async () => {
+  await withAgent(async (cmd) => {
+    const synthetic = {
+      id: 'verify-env-strip',
+      tier: 'trivial',
+      prompt: 'Check env.',
+      axisPrompt: 'Check env with AXIS.',
+      files: { 'verify.mjs': "if (process.env.AXIS_EVAL_SENTINEL_SECRET) process.exit(1);\n" },
+      verify: { command: 'node verify.mjs' },
+    };
+    const metrics = await runTask(synthetic, { env: { ...process.env, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'noop', AXIS_EVAL_SENTINEL_SECRET: 's3cr3t' } });
+    assert.equal(metrics.success, true, JSON.stringify(metrics));
   });
 });
 
