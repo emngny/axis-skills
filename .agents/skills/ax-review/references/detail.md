@@ -71,6 +71,8 @@ Review current changes against the selected plan and project constraints.
    - Complete on `PASSED`, LOW-only `Finish review`, or waived `Finish review (waive MEDIUM)` / `Finish review (waive HIGH)` (no CRITICAL; `CRITICAL` never DONE; waived listed in report, no plain `PASSED`) when prior `**Status:**` is `READY_FOR_REVIEW`:
      - Run `node "<axis_root>/.axis/axis.mjs" complete --dry-run "<selected plan or S-brief path>"`.
      - Then run `node "<axis_root>/.axis/axis.mjs" complete "<selected plan or S-brief path>"`.
+     - After successful `complete` sets `DONE` (skip prior-`DONE`, DONE-not-set, inspection mode): if `axis-update` pref != off and cache fresh-or-refetched shows newer, not dismissed/snoozed, append ONE info line
+       `Update available: <v> (run node "<axis_root>/.axis/axis.mjs" doctor --check-upstream)`; no question, no exec, complete ordering unchanged.
    - Prior `DONE` -> unchanged; output `PASSED: status already DONE. Next step for new work: /ax-grill.`
    - Other status -> output `PASSED: DONE not set — prior status is not READY_FOR_REVIEW.`; route by status: READY/IN_PROGRESS -> `/ax-code`, DRAFT -> `/ax-resolve`, missing/unrecognized -> report exact status, direct to owning skill.
    - Never set `DONE` on incomplete review.

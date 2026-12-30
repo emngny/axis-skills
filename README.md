@@ -49,7 +49,7 @@ node .axis/axis.mjs next .axis/work
 ```
 
 The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, `archive`, and `adr-refresh`.
-To diagnose a setup read-only, run `node .axis/axis.mjs doctor [--json] [startDir]`: it reports axis root, preferences, skills, canonical drift, commands, and ADR index checks, exiting 0 when all checks pass, 1 when any check fails, and 2 on bad arguments.
+`node .axis/axis.mjs doctor [--json] [--check-upstream] [startDir]` read-only: version + checks, exit 0 pass, 1 fail, 2 on bad arguments. Core writes nothing; `--check-upstream` writes only `.axis/update-check.json` cache, prints `ok upstream: ... skipped` offline/no-release; core exit unaffected.
 For a trivial fix (<=3 files, <=4 steps), run `/ax-fix`; it needs no init or artifacts.
 
 ## Update
@@ -60,6 +60,8 @@ npx skills update --source emngny/axis-skills -g
 ```
 
 `--source emngny/axis-skills` limits the update to AXIS skills. `-p` updates project-scoped skills; `-g` updates global skills. Updates only work for skills installed with `npx skills add emngny/axis-skills`; manually copied files are not tracked and will not update.
+
+Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer release exists. Boundary update notices use the same check with the 24h cache and ask before showing the exact update command; `axis-update: off` silences them.
 
 ## Supported environments
 

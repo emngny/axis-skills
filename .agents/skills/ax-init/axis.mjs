@@ -11,7 +11,9 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [startDir]';
+const AXIS_VERSION = '0.1.0';
+
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
 
 const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+\.md$/;
 
@@ -1066,13 +1068,142 @@ function doctorHomeDir() {
   return expandDoctorHome(process.env.USERPROFILE || '');
 }
 
+function parseSemver(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
+  return match ? [match[1], match[2], match[3]] : null;
+}
+
+function compareSegment(a, b) {
+  const sa = a.replace(/^0+(?=\d)/, '');
+  const sb = b.replace(/^0+(?=\d)/, '');
+  if (sa.length !== sb.length) return sa.length > sb.length ? 1 : -1;
+  if (sa === sb) return 0;
+  return sa > sb ? 1 : -1;
+}
+
+function compareSemver(a, b) {
+  for (let i = 0; i < 3; i++) {
+    const cmp = compareSegment(a[i], b[i]);
+    if (cmp !== 0) return cmp;
+  }
+  return 0;
+}
+
+function updateCachePath(axisRoot) {
+  return path.join(axisRoot, '.axis', 'update-check.json');
+}
+
+function readUpdateCache(axisRoot) {
+  const empty = { checkedAt: null, upstreamVersion: null, upstreamKnown: false, dismissedVersion: null, snoozeUntil: null };
+  let obj;
+  try {
+    obj = JSON.parse(fs.readFileSync(updateCachePath(axisRoot), 'utf8'));
+  } catch {
+    return empty;
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return empty;
+  const str = (value) => (typeof value === 'string' && value ? value : null);
+  const out = {
+    checkedAt: str(obj.checkedAt),
+    upstreamVersion: null,
+    upstreamKnown: false,
+    dismissedVersion: str(obj.dismissedVersion),
+    snoozeUntil: str(obj.snoozeUntil),
+  };
+  if (obj.upstreamVersion === null) out.upstreamKnown = true;
+  else if (typeof obj.upstreamVersion === 'string' && parseSemver(obj.upstreamVersion)) {
+    out.upstreamVersion = obj.upstreamVersion;
+    out.upstreamKnown = true;
+  }
+  return out;
+}
+
+function writeUpdateCache(axisRoot, upstreamVersion) {
+  let prior = {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(updateCachePath(axisRoot), 'utf8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) prior = parsed;
+  } catch { /* absent or corrupt cache -> no fields to preserve */ }
+  const next = { checkedAt: new Date().toISOString(), upstreamVersion };
+  if (typeof prior.dismissedVersion === 'string') next.dismissedVersion = prior.dismissedVersion;
+  if (typeof prior.snoozeUntil === 'string') next.snoozeUntil = prior.snoozeUntil;
+  try {
+    fs.writeFileSync(updateCachePath(axisRoot), JSON.stringify(next, null, 2) + '\n', 'utf8');
+  } catch { /* cache write never fails doctor */ }
+}
+
+function updateCacheFresh(cache) {
+  if (!cache.checkedAt) return false;
+  const windowMs = cache.upstreamVersion === null ? 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+  const age = Date.now() - Date.parse(cache.checkedAt);
+  return Number.isFinite(age) && age >= 0 && age < windowMs;
+}
+
+function upstreamCheck(axisRoot, latest) {
+  if (compareSemver(parseSemver(latest), parseSemver(AXIS_VERSION)) > 0) {
+    const scope = fs.existsSync(path.join(axisRoot, '.agents', 'skills')) ? '-p' : '-g';
+    return {
+      name: 'upstream',
+      status: 'warn',
+      detail: `newer version available: installed ${AXIS_VERSION}, latest ${latest}`,
+      fix: `npx skills update --source emngny/axis-skills ${scope}`,
+    };
+  }
+  return { name: 'upstream', status: 'ok', detail: `up to date (${AXIS_VERSION})` };
+}
+
+async function fetchUpstream(axisRoot) {
+  let latest = null;
+  let reason = null;
+  try {
+    const res = await globalThis.fetch('https://api.github.com/repos/emngny/axis-skills/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'axis-doctor' },
+      signal: globalThis.AbortSignal.timeout(3000),
+    });
+    if (!res || !res.ok) {
+      reason = res && res.status === 404 ? 'no release data' : `HTTP ${res ? res.status : 'error'}`;
+    } else {
+      let payload = null;
+      try { payload = await res.json(); } catch { payload = null; }
+      const tag = payload && typeof payload.tag_name === 'string' ? payload.tag_name : '';
+      const stripped = tag.startsWith('v') ? tag.slice(1) : tag;
+      if (!/^\d+\.\d+\.\d+$/.test(stripped)) reason = 'invalid release tag';
+      else latest = stripped;
+    }
+  } catch (err) {
+    const name = err && err.name;
+    reason = name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'network error';
+  }
+  writeUpdateCache(axisRoot, latest);
+  return reason ? { skipped: reason } : { latest };
+}
+
+function renderDoctor(axisRoot, checks, json) {
+  const exitCode = checks.some((check) => check.status === 'fail') ? 1 : 0;
+  if (json) console.log(JSON.stringify({ axisRoot, version: AXIS_VERSION, checks, exitCode }));
+  else {
+    console.log(`axis doctor (${axisRoot || 'no axis root'})`);
+    console.log(`version: ${AXIS_VERSION}`);
+    for (const check of checks) {
+      console.log(`${check.status} ${check.name}: ${check.detail}`);
+      if (check.fix) console.log(`  fix: ${check.fix}`);
+    }
+  }
+  return exitCode;
+}
+
 function runDoctor(args) {
   let json = false;
+  let checkUpstream = false;
   let startArg = null;
   for (const arg of args) {
     if (arg === '--json') {
       if (json) fail(USAGE, 2);
       json = true;
+    } else if (arg === '--check-upstream') {
+      if (checkUpstream) fail(USAGE, 2);
+      checkUpstream = true;
     } else if (arg.startsWith('-')) {
       fail(USAGE, 2);
     } else {
@@ -1214,27 +1345,43 @@ function runDoctor(args) {
       else if (stale) add('adr-index', 'warn', `ADR index stale (${parsed.entries.length} entries, ${diskNames.length} files)`, adrFix);
       else add('adr-index', 'ok', `index fresh (${parsed.entries.length} entries)`);
     }
-  }
-  const exitCode = checks.some((check) => check.status === 'fail') ? 1 : 0;
-  if (json) console.log(JSON.stringify({ axisRoot, checks, exitCode }));
-  else {
-    console.log(`axis doctor (${axisRoot || 'no axis root'})`);
-    for (const check of checks) {
-      console.log(`${check.status} ${check.name}: ${check.detail}`);
-      if (check.fix) console.log(`  fix: ${check.fix}`);
+
+    if (checkUpstream) {
+      const cache = readUpdateCache(axisRoot);
+      if (updateCacheFresh(cache) && cache.upstreamKnown) {
+        if (cache.upstreamVersion === null) add('upstream', 'ok', 'upstream check skipped: no release data (cached)');
+        else {
+          const check = upstreamCheck(axisRoot, cache.upstreamVersion);
+          add(check.name, check.status, check.detail, check.fix);
+        }
+      } else if (typeof globalThis.fetch !== 'function' || typeof globalThis.AbortSignal?.timeout !== 'function') {
+        add('upstream', 'ok', 'upstream check skipped: fetch unavailable');
+      } else {
+        return fetchUpstream(axisRoot).then((result) => {
+          if (result.skipped) add('upstream', 'ok', `upstream check skipped: ${result.skipped}`);
+          else {
+            const check = upstreamCheck(axisRoot, result.latest);
+            add(check.name, check.status, check.detail, check.fix);
+          }
+          return renderDoctor(axisRoot, checks, json);
+        });
+      }
     }
   }
-  return exitCode;
+  return renderDoctor(axisRoot, checks, json);
 }
 
 // --- dispatch ---
 export function run(argv) {
   const [cmd, ...args] = argv;
   let pendingCode = 0;
+  let pendingAsync = false;
   const out = [];
   const err = [];
   const origLog = console.log;
   const origErr = console.error;
+  const restore = () => { console.log = origLog; console.error = origErr; };
+  const snapshot = (code) => ({ code, stdout: out.join(''), stderr: err.join('') });
   console.log = (...a) => out.push(a.join(' ') + '\n');
   console.error = (...a) => err.push(a.join(' ') + '\n');
   try {
@@ -1440,20 +1587,30 @@ if (cmd === 'status') {
     throw new AxisExit(3, null);
   }
 } else if (cmd === 'doctor') {
-  pendingCode = runDoctor(args);
+  const result = runDoctor(args);
+  if (result && typeof result.then === 'function') {
+    pendingAsync = true;
+    return result.then((code) => snapshot(code), (e) => {
+      if (e instanceof AxisExit) {
+        if (e.axisMessage != null) err.push(e.axisMessage + '\n');
+        return snapshot(e.exitCode);
+      }
+      throw e;
+    }).finally(restore);
+  }
+  pendingCode = result;
 } else {
   fail(USAGE, 2);
 }
-    return { code: pendingCode, stdout: out.join(''), stderr: err.join('') };
+    return snapshot(pendingCode);
   } catch (e) {
     if (e instanceof AxisExit) {
       if (e.axisMessage != null) err.push(e.axisMessage + '\n');
-      return { code: e.exitCode, stdout: out.join(''), stderr: err.join('') };
+      return snapshot(e.exitCode);
     }
     throw e;
   } finally {
-    console.log = origLog;
-    console.error = origErr;
+    if (!pendingAsync) restore();
   }
 }
 
@@ -1465,10 +1622,14 @@ if (process.argv[1]) {
     mainPath = process.argv[1];
   }
   if (import.meta.url === pathToFileURL(mainPath).href) {
+    const write = (r) => {
+      process.stdout.write(r.stdout);
+      process.stderr.write(r.stderr);
+      process.exitCode = r.code;
+    };
     const r = run(process.argv.slice(2));
-    process.stdout.write(r.stdout);
-    process.stderr.write(r.stderr);
-    process.exitCode = r.code;
+    if (r && typeof r.then === 'function') r.then(write, (e) => { process.stderr.write(`${(e && e.stack) || e}\n`); process.exitCode = 1; });
+    else write(r);
   }
 }
 

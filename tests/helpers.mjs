@@ -83,6 +83,7 @@ export function quotedStatusFixture(bodyEol = '\n') {
 }
 export function withAxisDir(files, run, opts = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'axis-mjs-test-'));
+  const cleanup = () => fs.rmSync(root, { recursive: true, force: true });
   try {
     const scriptPath = path.join(root, 'axis.mjs');
     for (const [name, content] of Object.entries(files)) {
@@ -92,19 +93,33 @@ export function withAxisDir(files, run, opts = {}) {
     }
     const cwd = opts.cwdSubdir ? path.join(root, opts.cwdSubdir) : root;
     fs.mkdirSync(cwd, { recursive: true });
-    return run(cwd, (args) => {
+    const result = run(cwd, (args) => {
       if (Object.prototype.hasOwnProperty.call(files, 'axis.mjs')) return spawnSync(process.execPath, [scriptPath, ...args], { cwd, encoding: 'utf8' });
       const prev = process.cwd();
       process.chdir(cwd);
+      let restored = false;
+      const restoreCwd = () => { if (!restored) { restored = true; process.chdir(prev); } };
       try {
         const r = runAxisInProcess(args);
+        if (r && typeof r.then === 'function') {
+          return r.then(
+            (res) => { restoreCwd(); return { status: res.code, stdout: res.stdout, stderr: res.stderr }; },
+            (err) => { restoreCwd(); throw err; },
+          );
+        }
+        restoreCwd();
         return { status: r.code, stdout: r.stdout, stderr: r.stderr };
-      } finally {
-        process.chdir(prev);
+      } catch (err) {
+        restoreCwd();
+        throw err;
       }
     });
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    if (result && typeof result.then === 'function') return result.finally(cleanup);
+    cleanup();
+    return result;
+  } catch (err) {
+    cleanup();
+    throw err;
   }
 }
 export function archiveBrief(planNames) {

@@ -42,6 +42,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - `- **push-default-branch:** ask|blocked`
      - `- **auto-continue:** ask|on|off (on = same-chat-Recommended handoffs only)`
      - `- **learning-loop:** ask|on|off`
+     - `- **axis-update:** ask|off (manual-edit only; off silences boundary and review DONE notices; ask announces nothing at boundary)`
      - Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.
      - Stored -> apply unasked (`Preference applied: <key>=<value>`); this-chat wins (stored same unless always); safety stops (S-boundary/recovery/blocker/illegal) win and ask (ignored).
      - Write procedure: on remember-variant/always/never for a core decision, update/insert one key line under `## Preferences` after `Work Dir:`, before `## ADR Index` (create heading if absent; without `Work Dir:`, before `## ADR Index`; never rewrite other lines),

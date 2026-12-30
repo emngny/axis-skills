@@ -56,6 +56,8 @@ description: Review changes against plan and brief. Use when asked to review, au
 - Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.
 - Compact sync fallback: `<canonical>` = first existing candidate per `<file>` (`../ax-init/<file>`, `<axis_root>/.agents/skills/ax-init/<file>`, `~/.agents/skills/ax-init/<file>`); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
 - Drift prompt: Update axis.mjs (Recommended), Show diff, Keep existing; update -> `Preference applied: axis-sync=update`; remember via always-wording -> `Preference saved: <key>=<value>`; keep/unanswered -> local copy; update error -> stop, report path/error.
+- Update notice (boundary; once per chat per `<axisRoot>`; `update-notice-issued`; `axis-update` absent=ask, `off` silent): run `node "<canonical>" doctor --check-upstream --json "<axisRoot>"`; exit 2/doctor fail -> none; auto-continue never approves; ask if warn, not dismissed/snoozed:
+  `Update now (Recommended)`, `Remind later`, `Never for this version`; snooze=now+14d; Never -> dismissedVersion=upstreamVersion; Update -> show `npx skills update --source emngny/axis-skills -p|-g`, run; fail -> report, no sync/rerun, no write; ok -> sync, rerun doctor, dismiss; next skill load.
 - Script missing -> ../ax-init/shared.md §Sync gate.
 
 ## Workflow

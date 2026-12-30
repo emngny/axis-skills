@@ -1652,3 +1652,70 @@ test('fan-out inspections and host capabilities are pinned', () => {
     'Model routing stays out of scope',
   ], 'shared Host capabilities: tokens missing');
 });
+
+test('boundary update notice contract and preference key are pinned', () => {
+  const sync = sharedSection('Sync gate').join('\n');
+  for (const token of [
+    'update-notice-issued',
+    'axis-update',
+    'Update now (Recommended)',
+    'Remind later',
+    'Never for this version',
+    'doctor --check-upstream --json',
+    'exit 2',
+    'silent no-notice',
+    'dismissedVersion',
+    'snoozeUntil',
+    'npx skills update --source emngny/axis-skills -p|-g',
+    'auto-continue does not approve',
+    'off` silences all update notices, boundary and review DONE',
+    'next skill load',
+    'Stage precedence',
+  ]) assert.ok(sync.includes(token), `shared Sync gate update notice: missing ${token}`);
+  const blocks = [];
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const start = lines.findIndex((line) => line.startsWith('- Update notice (boundary'));
+    assert.ok(start >= 0, `${name}: compact update notice bullet missing`);
+    const block = lines.slice(start, start + 2);
+    assert.equal(block.length, 2, `${name}: compact update notice must be 2 lines`);
+    for (const line of block) assert.ok(line.length <= 300, `${name}: compact update notice line too long: ${line.length}`);
+    blocks.push(block);
+    const text = block.join('\n');
+    for (const token of [
+      'update-notice-issued', 'axis-update', 'doctor --check-upstream', 'Update now (Recommended)',
+      'Remind later', 'Never for this version', 'npx skills update --source emngny/axis-skills -p|-g',
+      'auto-continue never approves', 'dismissedVersion=upstreamVersion', 'snooze=now+14d', 'next skill load',
+    ]) assert.ok(text.includes(token), `${name}: compact update notice token missing: ${token}`);
+  }
+  for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], 'compact update notice bullet differs across skills');
+  for (const name of ['ax-fix', 'ax-grill']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    assert.ok(!content.includes('- Update notice (boundary'), `${name}: update notice bullet must be absent`);
+  }
+  const init = skillFullText('ax-init');
+  for (const token of [
+    '- **axis-update:** ask|off',
+    'manual-edit only',
+    'off silences boundary and review DONE notices',
+    'ask announces nothing at boundary',
+  ]) assert.ok(init.includes(token), `ax-init: axis-update preference documentation missing: ${token}`);
+  const reviewDetail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'references', 'detail.md'), 'utf8');
+  const infoLine = 'Update available: <v> (run node "<axis_root>/.axis/axis.mjs" doctor --check-upstream)';
+  assert.ok(reviewDetail.includes(infoLine), 'ax-review detail: DONE update info line missing');
+  const completeIdx = reviewDetail.indexOf('complete "<selected plan or S-brief path>"');
+  const infoIdx = reviewDetail.indexOf(infoLine);
+  const handoffIdx = reviewDetail.indexOf('6. **Handoff:**');
+  assert.ok(completeIdx >= 0 && infoIdx > completeIdx && handoffIdx > infoIdx, 'ax-review detail: DONE update info line placement wrong');
+  for (const token of ['prior-`DONE`', 'DONE-not-set', 'inspection mode', 'no question, no exec']) {
+    assert.ok(reviewDetail.includes(token), `ax-review detail: DONE update rule token missing: ${token}`);
+  }
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const doctorLine = readme.split(/\r?\n/).find((line) => line.includes('doctor [--json] [--check-upstream] [startDir]')) || '';
+  assert.ok(doctorLine.includes('.axis/update-check.json') && doctorLine.includes('2 on bad arguments'), 'README: doctor line update pins missing');
+  assert.ok(readme.includes('node .axis/axis.mjs doctor --check-upstream'), 'README: Update section doctor mention missing');
+  assert.ok(readme.includes('axis-update: off'), 'README: axis-update off mention missing');
+  const changelog = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+  assert.ok(changelog.includes('## 0.1.0'), 'CHANGELOG: 0.1.0 entry missing');
+  assert.ok(fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').includes('!/CHANGELOG.md'), '.gitignore: CHANGELOG negation missing');
+});
