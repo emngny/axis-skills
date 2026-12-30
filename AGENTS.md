@@ -24,4 +24,5 @@
 - Some phrases in `ax-plan`, `ax-code`, `ax-review` SKILL.md asserted verbatim by tests; re-run tests after editing skills.
 - Loose dated `01-YYYY-MM-DD-*.md`/`02-YYYY-MM-DD-*.md` artifacts stay discoverable without renaming; `axis.mjs adr-refresh <axisRoot>` rebuilds the `## ADR Index` section.
 - Keep the AXIS START/END markers intact and unique (never re-quote their literal HTML form); AXIS edits go only between them.
+- Every commit that changes `axis.mjs` (canonical or local copy) gets a version bump of `AXIS_VERSION`, a `CHANGELOG.md` entry, a git tag, and a GitHub Release in the same change — `doctor --check-upstream` only ever sees tagged releases.
 
