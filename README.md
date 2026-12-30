@@ -15,11 +15,11 @@ AXIS is a focused workflow of seven agent skills that take a task from ambiguity
 <p align="center"><img src="assets/axis-workflow.svg" alt="AXIS workflow diagram" width="100%"></p>
 
 ax-grill -> ax-plan -> ax-resolve -> ax-code -> ax-review
-Trivial fix: /ax-fix (<=1 file, <=2 steps, no artifacts).
+Trivial fix: /ax-fix (<=3 files, <=4 steps, no artifacts).
 
 | Situation | Command |
 | :--- | :--- |
-| One-file trivial fix (<=1 file, <=2 steps) | `/ax-fix` |
+| Trivial fix (<=3 files, <=4 steps) | `/ax-fix` |
 | New task or ambiguous requirements | `/ax-grill` |
 | Brief is `LOCKED`, or `PLANNED` and missing sub-plans | `/ax-plan` |
 | `DRAFT` plan needs pre-code audit | `/ax-resolve` |
@@ -49,7 +49,7 @@ node .axis/axis.mjs next .axis/work
 ```
 
 The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, `archive`, and `adr-refresh`.
-For a one-file, at most two-step fix, run `/ax-fix`; it needs no init or artifacts.
+For a trivial fix (<=3 files, <=4 steps), run `/ax-fix`; it needs no init or artifacts.
 
 ## Update
 
@@ -84,7 +84,7 @@ npx skills update --source emngny/axis-skills -g
 | `ax-resolve` | Audit a draft plan, resolve gaps, mark READY. |
 | `ax-code` | Implement a READY plan or locked S brief with its required tests and verification. |
 | `ax-review` | Review changes against plan and brief. |
-| `ax-fix` | Apply a one-file, at most two-step trivial fix with verification and no brief or plan. |
+| `ax-fix` | Apply a trivial fix (<=3 files, <=4 steps) with verification and no brief or plan. |
 
 ## What we did well
 
@@ -108,7 +108,7 @@ There are great agent skill packs out there. Here is where AXIS intentionally dr
 | **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
 | **Footprint & setup** | **7 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
 | **Token & chat hygiene** | Size-based fresh-chat handoffs (S same-chat; M before review; L before code & review) + lazy `ADR Index` + compact self-sufficient skills + soft word budgets | Thorough multi-stage flow (heavier on tokens for small tasks) | Lightweight by design |
-| **Small-task escape hatch** | `/ax-fix` (<=1 file, <=2 steps, no brief/plan/review) + `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
+| **Small-task escape hatch** | `/ax-fix` (<=3 files, <=4 steps, no brief/plan/review) + `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
 | **Best fit** | Teams & builders who want strict gates, clean artifacts, and serious Git review | Developers who want a full opinionated TDD ecosystem | Developers who want speed with minimal structure |
 
 *Projects evolve fast — this compares each repo's primary design focus as of December 2026.*

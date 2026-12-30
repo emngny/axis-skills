@@ -384,7 +384,7 @@
 
       <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Kapsamı Tamamen Net Küçük Hata Düzeltme</div>
-        <div class="scenario-desc">ax-grill ayrıca tek dosya, &lt;=2 adımlık düzeltmelerin <code>/ax-fix</code> ile init ve artefakt olmadan yapılabileceğini not eder; aksi halde <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır.</div>
+        <div class="scenario-desc">ax-grill ayrıca önemsiz düzeltmelerin (&lt;=3 dosya, &lt;=4 adım) <code>/ax-fix</code> ile init ve artefakt olmadan yapılabileceğini not eder; aksi halde <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır.</div>
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
@@ -513,10 +513,10 @@
           <span class="skill-cmd">/ax-fix</span>
           <span class="badge code">Hızlı Yol</span>
         </div>
-        <p class="skill-summary">Tek dosya, en fazla iki adımlık düzeltmeyi brief, plan, review artefaktı veya init olmadan uygular.</p>
+        <p class="skill-summary">Önemsiz bir düzeltmeyi (&lt;=3 dosya, &lt;=4 adım) brief, plan, review artefaktı veya init olmadan uygular.</p>
         <ul class="meta-list">
           <li><strong>Kısıt:</strong> Riskli, belirsiz veya kapsam dışı işi düzenlemeden önce /ax-grill'e yönlendirir; en fazla 3 doğrulama denemesi, otomatik geri alma yok.</li>
-          <li><strong>Tamamlama:</strong> Değişen dosya + doğrulamayı raporlar; kayıtlı commit tercihi varsa uygulanır.</li>
+          <li><strong>Tamamlama:</strong> Değişen dosyalar + doğrulamayı raporlar; Tier B özeti ayrıca diff'in niyetle karşılaştırılarak kendi kendine incelendiğini belirtir; kayıtlı commit tercihi varsa uygulanır.</li>
         </ul>
       </div>
     </div>

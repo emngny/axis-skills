@@ -384,7 +384,7 @@
 
       <div id="sc-bug" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-bug" tabindex="0">
         <div class="scenario-title">Small, Clearly Scoped Bug Fix</div>
-        <div class="scenario-desc">ax-grill also notes that one-file, &lt;=2-step fixes can use <code>/ax-fix</code> without init or artifacts; otherwise it derives <code>**Size:**</code> S/M/L at lock from settled scope (&lt;=2 files and &lt;=4 steps = S; &lt;=5 files and &lt;=8 steps = M; else L). Pick the row that matches the job; unclear work always takes the full flow.</div>
+        <div class="scenario-desc">ax-grill also notes that trivial fixes (&lt;=3 files, &lt;=4 steps) can use <code>/ax-fix</code> without init or artifacts; otherwise it derives <code>**Size:**</code> S/M/L at lock from settled scope (&lt;=2 files and &lt;=4 steps = S; &lt;=5 files and &lt;=8 steps = M; else L). Pick the row that matches the job; unclear work always takes the full flow.</div>
         <div class="scenario-flow">
           <span class="flow-chip">S short path</span><span class="arrow">→</span>
           <span class="flow-chip">/ax-grill</span><span class="arrow">→</span>
@@ -513,10 +513,10 @@
           <span class="skill-cmd">/ax-fix</span>
           <span class="badge code">Fast Path</span>
         </div>
-        <p class="skill-summary">Applies a one-file, at most two-step fix without brief, plan, review artifact, or init.</p>
+        <p class="skill-summary">Applies a trivial fix (&lt;=3 files, &lt;=4 steps) without brief, plan, review artifact, or init.</p>
         <ul class="meta-list">
           <li><strong>Constraint:</strong> Routes risky, ambiguous, or out-of-scope work to /ax-grill before editing; verification up to 3 attempts, no auto-revert.</li>
-          <li><strong>Completion:</strong> Reports changed file + verification; stored commit preference applies when present.</li>
+          <li><strong>Completion:</strong> Reports changed files + verification; Tier B summary also states the diff was self-reviewed against intent; stored commit preference applies when present.</li>
         </ul>
       </div>
     </div>

@@ -165,7 +165,7 @@ test('each skill has valid frontmatter', () => {
     'ax-resolve': ['no DRAFT', 'READY_FOR_REVIEW', 'IN_PROGRESS or DONE', 'repair-only'],
     'ax-code': ['plan is DRAFT', 'LOCKED S briefs', 'READY_FOR_REVIEW or DONE'],
     'ax-review': ['plan is DRAFT', 'READY_FOR_REVIEW', 'inspection-only', 'zero-pool'],
-    'ax-fix': ['one-file', 'two-step', 'security', 'auth', 'data', 'schema', 'public API'],
+    'ax-fix': ['>3 files', '>4 steps', 'new tests', 'security', 'auth', 'data', 'schema', 'public API'],
   };
   for (const name of EXPECTED_SKILLS) {
     const directory = path.join(SKILLS_DIR, name);
@@ -1267,7 +1267,7 @@ test('compact SKILL.md files carry HIGH consensus rules standalone', () => {
   assertTokens(skillOnly('ax-code'), ['S brief Steps:', 'set-status "<selected brief path>" IN_PROGRESS before edits', 'READY_FOR_REVIEW stop/fail -> IN_PROGRESS recovery prompt'], 'ax-code: compact standalone rule missing');
   assertTokens(skillOnly('ax-init'), ['always incl. **ADR index:** + **Explicit selection:**', 'except approved Step 3 malformed repair (applies immediately)'], 'ax-init: compact standalone rule missing');
   assertTokens(skillOnly('ax-plan'), ['planned ADR -> File Map create + Atomic Steps ADR Index append'], 'ax-plan: compact standalone rule missing');
-  assertTokens(skillOnly('ax-grill'), ['Pre-check: one-file, <=2-step fix within ax-fix boundaries -> route to `/ax-fix`'], 'ax-grill: trivial pre-check missing');
+  assertTokens(skillOnly('ax-grill'), ['Pre-check: FRESH in-bounds fix (1-3 files, <=4 steps, no risk category, clear scope) within ax-fix boundaries -> route to `/ax-fix`', 'Pre-check Tier B: a fresh Tier B-sized request (more than 1 file or more than 2 steps) also needs a runnable verification command visible in repo (manifests/README/context if present); absent -> stay in grill (no bounce)', 'Pre-check exception: request arriving from an ax-fix handoff (no-command return or mid-edit stop) is NOT re-routed'], 'ax-grill: trivial pre-check missing');
   assertTokens(skillOnly('ax-review'), ['complete only when prior status READY_FOR_REVIEW; else PASSED without DONE, route by status'], 'ax-review: DONE gate condition missing');
   assertTokens(skillOnly('ax-init'), ['existing user content untouched except approved diffs'], 'ax-init: Gates qualification missing');
   assertTokens(skillOnly('ax-review'), ['no code edits during review except approved handoff/context/learning-loop writes'], 'ax-review: Gates code-edit qualification missing');
@@ -1465,7 +1465,7 @@ test('ax-review inspection mode is explicit-READY-only', () => {
 });
 test('ax-fix defines the trivial fast path and escalation', () => {
   const fix = skillFullText('ax-fix');
-  assertTokens(fix, ['<=1 file', '<=2 edit steps', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', '`commit-push` -> commit and push', 'push-default-branch=ask', 'trivial fix per Hard Gates scope', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
+  assertTokens(fix, ['Tier A iff files<=1 AND steps<=2', 'Tier B iff (files<=3 AND steps<=4) AND NOT Tier A', 'Else (files>3 OR steps>4) -> `ax-grill`', 'files>=1 required', '0 files -> `ax-grill`', 'verification retries (step 3, at most 3 fix attempts) do NOT count toward the step ceiling', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', 'Tier B requires a runnable verification command', 'make no commit and no push', 'commit preferences apply only after successful verification', 'self-reviewed', '`commit-push` -> commit and push', 'push-default-branch=ask', 'trivial fix per Hard Gates scope', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
 });
 test('skills honor persistent preferences from context.md', () => {
   const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, skillFullText(name)]));

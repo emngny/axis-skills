@@ -38,7 +38,7 @@
   "t37_l378": "Bir projede veya Git repolarını barındıran üst başlangıç klasöründe ilk kez çalışırken sadece 1 kez çalıştır",
   "t38_l382": "İpucu:</strong> Mevcut <code>AGENTS.md</code>, <code>context.md</code> veya <code>GLOSSARY.md</code> dosyalarını ezmez. Üst klasörde <code>.git</code> olmasa bile alt repoları otomatik tanır",
   "t39_l386": "Kapsamı Tamamen Net Küçük Hata Düzeltme",
-  "t40_l387": "ayrıca tek dosya, &lt;=2 adımlık düzeltmelerin <code>/ax-fix</code> ile init ve artefakt olmadan yapılabileceğini not eder; aksi halde <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır",
+  "t40_l387": "ayrıca önemsiz düzeltmelerin (&lt;=3 dosya, &lt;=4 adım) <code>/ax-fix</code> ile init ve artefakt olmadan yapılabileceğini not eder; aksi halde <code>**Size:**</code> S/M/L değerini kilit anında netleşen kapsamdan türetir (&lt;=2 dosya ve &lt;=4 adım = S; &lt;=5 dosya ve &lt;=8 adım = M; aksi L). İşe uyan satırı seçin; belirsiz iş her zaman tam akışı alır",
   "t41_l397": "aynı sohbe",
   "t42_l399": "Yeni Sohbet (önerilen",
   "t43_l404": "brief yoksa",
@@ -86,7 +86,7 @@
   "t85_l536": "3 şartlı mimari karar kayıtları",
   "t86_l543": "Az token, yüksek disiplin, sıfır belirsizlik",
   "t87_l511": "Hızlı Yol",
-  "t88_l513": "Tek dosya, en fazla iki adımlık düzeltmeyi brief, plan, review artefaktı veya init olmadan uygular",
+  "t88_l513": "Önemsiz bir düzeltmeyi (&lt;=3 dosya, &lt;=4 adım) brief, plan, review artefaktı veya init olmadan uygular",
   "t89_l515": "Kısıt:</strong> Riskli, belirsiz veya kapsam dışı işi düzenlemeden önce /ax-grill'e yönlendirir; en fazla 3 doğrulama denemesi, otomatik geri alma yok",
-  "t90_l516": "Tamamlama:</strong> Değişen dosya + doğrulamayı raporlar; kayıtlı commit tercihi varsa uygulanır"
+  "t90_l516": "Tamamlama:</strong> Değişen dosyalar + doğrulamayı raporlar; Tier B özeti ayrıca diff'in niyetle karşılaştırılarak kendi kendine incelendiğini belirtir; kayıtlı commit tercihi varsa uygulanır"
 }

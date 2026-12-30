@@ -29,7 +29,10 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 - Branch outcomes/negations per ../ax-init/shared.md §Artifact writing.
 
 ## Workflow
-0. **Trivial Pre-check:** Request is a one-file, <=2-step fix within ax-fix boundaries (`ax-fix` SKILL) -> route to `/ax-fix`, write no brief, stop. Boundary cases (security/auth/data/schema/public API, new tests) stay in grill.
+0. **Trivial Pre-check:** FRESH request that is an in-bounds fix (1-3 files, <=4 steps, no risk category, clear scope) within ax-fix boundaries (`ax-fix` SKILL) -> route to `/ax-fix`, write no brief, stop.
+   - Boundary cases (security/auth/data/schema/public API, new tests) stay in grill.
+   - Tier B-sized fresh request (more than 1 file or more than 2 steps) also needs a runnable verification command visible in repo (manifests/README/context if present); absent -> stay in grill (no bounce).
+   - Request arriving from an ax-fix handoff (no-command return or mid-edit stop) is NOT re-routed: skip pre-check and proceed to locate (ping-pong break).
 1. **Load Context:** Apply `Locate AXIS`. Ensure `<work_dir>` exists.
 2. **Inspect Code:** Search only relevant modules, schemas, and entry points related to the user's request.
 3. **Interrogate (Loop Until Clear):** Surface hidden coupling, contradictions, missing edge cases, and scope traps.
