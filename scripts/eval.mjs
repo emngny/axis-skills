@@ -83,6 +83,15 @@ export function validateTask(task) {
   }
   if (!task.verify || typeof task.verify !== 'object' || Array.isArray(task.verify)) fail('verify must be an object');
   if (typeof task.verify.command !== 'string' || task.verify.command.trim() === '') fail('verify.command must be a non-empty string');
+  if (task.setup !== undefined) {
+    if (!task.setup || typeof task.setup !== 'object' || Array.isArray(task.setup)) fail('setup must be an object');
+    if (task.setup.remove !== undefined) {
+      if (!Array.isArray(task.setup.remove)) fail('setup.remove must be an array');
+      for (const entry of task.setup.remove) {
+        if (unsafePath(entry)) fail(`unsafe setup.remove path: ${String(entry)}`);
+      }
+    }
+  }
   if (task.timeoutSec !== undefined && (typeof task.timeoutSec !== 'number' || !Number.isFinite(task.timeoutSec) || task.timeoutSec <= 0)) {
     fail('timeoutSec must be a positive number');
   }
@@ -263,6 +272,8 @@ function cleanup(tempRoot) {
   }
 }
 
+const TOKEN_DEFAULTS = { tokenSource: 'estimate', usageTokens: null, skillLoadTokens: 0 };
+
 export async function runTask(task, opts = {}) {
   const mode = opts.mode ?? 'axis';
   if (mode !== 'axis' && mode !== 'free') throw new Error(`invalid mode: ${mode}`);
@@ -274,6 +285,7 @@ export async function runTask(task, opts = {}) {
   const prompt = mode === 'axis' ? task.axisPrompt : task.prompt;
   const axisUsedFallback = task.tier === 'trivial' ? null : false;
   let metrics;
+  let skillLoadTokens = 0;
   try {
     try {
       fs.mkdirSync(workdir, { recursive: true });
@@ -284,6 +296,11 @@ export async function runTask(task, opts = {}) {
         fs.writeFileSync(target, content, 'utf8');
       }
       if (mode === 'axis') setupAxisWorkdir(workdir);
+      for (const entry of task.setup?.remove ?? []) {
+        const resolved = path.resolve(workdir, entry);
+        if (!resolved.startsWith(path.resolve(workdir) + path.sep)) continue;
+        fs.rmSync(resolved, { force: true, recursive: true });
+      }
       fs.writeFileSync(path.join(workdir, 'opencode.json'), EVAL_OPENCODE_CONFIG, 'utf8');
       const gitCmd = env.AXIS_EVAL_GIT || 'git';
       let gitError = null;
@@ -296,19 +313,42 @@ export async function runTask(task, opts = {}) {
         }
       }
       if (gitError) {
-        metrics = { id: task.id, tier: task.tier, mode, exit: null, success: false, axisUsed: axisUsedFallback, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: gitError };
+        metrics = { id: task.id, tier: task.tier, mode, exit: null, success: false, axisUsed: axisUsedFallback, rework: 0, estTokens: 0, ...TOKEN_DEFAULTS, stuck: true, durationMs: 0, verifyExit: null, error: gitError };
       } else {
         const snapshot = {};
         for (const file of listFiles(workdir)) {
           const rel = path.relative(workdir, file).split(path.sep).join('/');
           snapshot[rel] = fs.readFileSync(file, 'utf8');
         }
-        const spawnedEnv = { ...env, AXIS_EVAL_PROMPT: prompt, AXIS_EVAL_PROMPT_FILE: promptPath, AXIS_EVAL_TASK_ID: task.id };
+        if (mode !== 'free') {
+          let skillWords = 0;
+          for (const [rel, content] of Object.entries(snapshot)) {
+            if (rel.startsWith('.agents/skills/')) skillWords += wordCount(content);
+          }
+          skillLoadTokens = Math.round(skillWords * 1.3);
+        }
+        const spawnedEnv = { ...env, AXIS_EVAL_PROMPT: prompt, AXIS_EVAL_PROMPT_FILE: promptPath, AXIS_EVAL_TASK_ID: task.id, AXIS_EVAL_MODE: mode };
         const timeoutMs = (task.timeoutSec ?? opts.timeoutSec ?? 600) * 1000;
+        fs.rmSync(path.join(workdir, 'eval-usage.json'), { force: true });
         const start = Date.now();
         const agentResult = await runCommand(env.AXIS_EVAL_CMD, { cwd: workdir, env: spawnedEnv, timeoutMs });
         const durationMs = Date.now() - start;
         const { code: exit, timedOut, error: agentError } = agentResult;
+        let usageTokens = null;
+        let tokenSource = 'estimate';
+        try {
+          const usagePath = path.join(workdir, 'eval-usage.json');
+          const stat = fs.statSync(usagePath);
+          if (stat.mtimeMs >= start && stat.size <= 1000000) {
+            const usage = JSON.parse(fs.readFileSync(usagePath, 'utf8'));
+            if (usage && Number.isInteger(usage.inputTokens) && usage.inputTokens >= 0 && Number.isInteger(usage.outputTokens) && usage.outputTokens >= 0) {
+              usageTokens = usage.inputTokens + usage.outputTokens;
+              tokenSource = 'host';
+            }
+          }
+        } catch {
+          // missing/stale/oversized/invalid usage file -> estimate fallback
+        }
         for (const [rel, content] of Object.entries(task.files)) {
           if (path.basename(rel) !== 'verify.mjs') continue;
           const target = path.join(workdir, rel);
@@ -323,11 +363,11 @@ export async function runTask(task, opts = {}) {
         const axisUsed = task.tier === 'trivial' ? null : hasAxisArtifact(axisWork);
         const success = !timedOut && !agentError && exit === 0 && verifyExit === 0 && !verifyResult.error && !verifyResult.timedOut && (mode === 'free' || task.tier === 'trivial' || axisUsed === true);
         const stuck = timedOut || Boolean(agentError) || exit !== 0 || hasUnfinishedArtifact(axisWork);
-        metrics = { id: task.id, tier: task.tier, mode, exit, success, axisUsed, rework, estTokens, stuck, durationMs, verifyExit };
+        metrics = { id: task.id, tier: task.tier, mode, exit, success, axisUsed, rework, estTokens, tokenSource, usageTokens, skillLoadTokens, stuck, durationMs, verifyExit };
         if (agentError) metrics.error = agentError;
       }
     } catch (err) {
-      metrics = { id: task.id, tier: task.tier, mode, exit: null, success: false, axisUsed: axisUsedFallback, rework: 0, estTokens: 0, stuck: true, durationMs: 0, verifyExit: null, error: err.message };
+      metrics = { id: task.id, tier: task.tier, mode, exit: null, success: false, axisUsed: axisUsedFallback, rework: 0, estTokens: 0, ...TOKEN_DEFAULTS, skillLoadTokens, stuck: true, durationMs: 0, verifyExit: null, error: err.message };
     }
   } finally {
     if (!keep) cleanup(tempRoot);
@@ -342,7 +382,9 @@ function summarize(tasks) {
   const stuck = tasks.filter((task) => task.stuck).length;
   const avgDurationMs = total ? Math.round(tasks.reduce((sum, task) => sum + task.durationMs, 0) / total) : 0;
   const totalEstTokens = tasks.reduce((sum, task) => sum + task.estTokens, 0);
-  return { total, success, stuck, avgDurationMs, totalEstTokens };
+  const totalUsageTokens = tasks.reduce((sum, task) => sum + (task.usageTokens ?? 0), 0);
+  const totalSkillLoadTokens = tasks.reduce((sum, task) => sum + (task.skillLoadTokens ?? 0), 0);
+  return { total, success, stuck, avgDurationMs, totalEstTokens, totalUsageTokens, totalSkillLoadTokens };
 }
 
 function printTable(tasks, summary) {
@@ -350,9 +392,14 @@ function printTable(tasks, summary) {
   for (const task of tasks) {
     const exit = task.exit === null ? 'null' : task.exit;
     const axisUsed = task.axisUsed === null ? 'null' : task.axisUsed;
-    console.log([task.mode, task.id, task.tier, exit, task.success, axisUsed, task.rework, task.estTokens, task.stuck, task.durationMs].join(' '));
+    const tokens = task.usageTokens != null ? task.usageTokens : `${task.estTokens}~`;
+    console.log([task.mode, task.id, task.tier, exit, task.success, axisUsed, task.rework, tokens, task.stuck, task.durationMs].join(' '));
   }
-  console.log(`summary: total=${summary.total} success=${summary.success} stuck=${summary.stuck} avgMs=${summary.avgDurationMs} tokens=${summary.totalEstTokens}`);
+  const tokenLabel = tasks.every((t) => t.tokenSource === 'host') && tasks.length ? 'host' : tasks.every((t) => t.usageTokens == null) ? 'estimate' : 'mixed';
+  const tokensPart = tokenLabel === 'host' ? `tokens=${summary.totalUsageTokens} tokens: host`
+    : tokenLabel === 'estimate' ? `tokens=${summary.totalEstTokens} tokens: estimate`
+    : `tokens: mixed host=${summary.totalUsageTokens} est=${summary.totalEstTokens}`;
+  console.log(`summary: total=${summary.total} success=${summary.success} stuck=${summary.stuck} avgMs=${summary.avgDurationMs} ${tokensPart}`);
 }
 
 export async function runCli(argv = process.argv.slice(2), opts = {}) {

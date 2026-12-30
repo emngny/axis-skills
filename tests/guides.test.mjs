@@ -433,9 +433,9 @@ test('README and guides document the evaluation harness', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  assertTokens(readme, ['eval.mjs', '8-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'README: eval harness tokens missing');
-  assertTokens(en, ['eval.mjs', '8-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'EN guide: eval harness tokens missing');
-  assertTokens(tr, ['eval.mjs', '8 görevlik', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'TR guide: eval harness tokens missing');
+  assertTokens(readme, ['eval.mjs', '11-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'README: eval harness tokens missing');
+  assertTokens(en, ['eval.mjs', '11-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'EN guide: eval harness tokens missing');
+  assertTokens(tr, ['eval.mjs', '11 görevlik', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'TR guide: eval harness tokens missing');
 });
 
 test('guides are built from guide-src template without drift', () => {

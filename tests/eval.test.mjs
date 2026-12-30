@@ -16,6 +16,7 @@ const AGENT_SOURCE = [
   "const mode = process.env.FAKE_MODE || 'success';",
   "const id = process.env.AXIS_EVAL_TASK_ID;",
   "const fixApp = () => fs.writeFileSync('app.mjs', \"export const greet = (name) => 'Hi ' + name;\\n\");",
+  'const fixCalc = () => fs.writeFileSync(\'calc.mjs\', "export function add(a, b) { return a + b; }\\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\\n");',
   'const writeArtifacts = (dir, status) => {',
   "  const base = path.join('.axis', 'work', ...(dir ? [dir] : []));",
   '  fs.mkdirSync(base, { recursive: true });',
@@ -23,7 +24,7 @@ const AGENT_SOURCE = [
   "  fs.writeFileSync(path.join(base, '02-2026-01-01-eval-plan.md'), '# Plan\\n**Status:** ' + status + '\\n**Fix attempts:** 2/3\\n- Fix attempts: 1/3\\n- Review round: 1 (subagent)\\n');",
   '};',
   "if (mode === 'env') {",
-  "  fs.writeFileSync('env-check.txt', 'prompt=' + process.env.AXIS_EVAL_PROMPT + '\\nfile=' + process.env.AXIS_EVAL_PROMPT_FILE + '\\nid=' + id + '\\n');",
+  "  fs.writeFileSync('env-check.txt', 'prompt=' + process.env.AXIS_EVAL_PROMPT + '\\nfile=' + process.env.AXIS_EVAL_PROMPT_FILE + '\\nid=' + id + '\\nmode=' + process.env.AXIS_EVAL_MODE + '\\n');",
   '  process.exit(0);',
   '}',
   "if (mode === 'noop') process.exit(0);",
@@ -45,6 +46,21 @@ const AGENT_SOURCE = [
   "  } else if (mode === 'archive') {",
   '    fixApp();',
   "    writeArtifacts('archive', 'DONE');",
+  "  } else if (mode === 'usage') {",
+  '    fixApp();',
+  "    fs.writeFileSync('eval-usage.json', JSON.stringify({ inputTokens: 120, outputTokens: 30 }));",
+  "  } else if (mode === 'usage-neg') {",
+  '    fixApp();',
+  "    fs.writeFileSync('eval-usage.json', JSON.stringify({ inputTokens: -5, outputTokens: 30 }));",
+  "  } else if (mode === 'usage-float') {",
+  '    fixApp();',
+  "    fs.writeFileSync('eval-usage.json', JSON.stringify({ inputTokens: 120.5, outputTokens: 30 }));",
+  "  } else if (mode === 'usage-bad') {",
+  '    fixApp();',
+  "    fs.writeFileSync('eval-usage.json', '{bad');",
+  "  } else if (mode === 'fix-any') {",
+  '    fixCalc();',
+  "    writeArtifacts('', 'DONE');",
   "  } else if (mode === 'archive-unfinished') {",
   '    fixApp();',
   "    writeArtifacts('archive', 'IN_PROGRESS');",
@@ -112,13 +128,13 @@ function validTask(overrides = {}) {
   };
 }
 
-test('loadTasks returns 8 hardened tasks with required prompts', () => {
+test('loadTasks returns 11 hardened tasks with required prompts', () => {
   const tasks = loadTasks();
-  assert.equal(tasks.length, 8);
-  assert.equal(new Set(tasks.map((t) => t.id)).size, 8);
+  assert.equal(tasks.length, 11);
+  assert.equal(new Set(tasks.map((t) => t.id)).size, 11);
   const count = (tier) => tasks.filter((t) => t.tier === tier).length;
   assert.equal(count('trivial'), 2);
-  assert.equal(count('S'), 2);
+  assert.equal(count('S'), 5);
   assert.equal(count('M'), 2);
   assert.equal(count('L'), 2);
   assert.doesNotThrow(() => validateTasks(tasks));
@@ -156,6 +172,11 @@ test('validateTask rejects invalid schema fields', () => {
     [validTask({ files: { 'a<b': 'x' } }), 'unsafe file path'],
     [validTask({ files: { 'a.mjs': 1 } }), 'file content'],
     [validTask({ verify: { command: '' } }), 'verify.command'],
+    [validTask({ setup: 'x' }), 'setup'],
+    [validTask({ setup: { remove: '../x' } }), 'setup.remove'],
+    [validTask({ setup: { remove: ['../x'] } }), 'setup.remove'],
+    [validTask({ setup: { remove: ['/abs'] } }), 'setup.remove'],
+    [validTask({ setup: { remove: [1] } }), 'setup.remove'],
     [validTask({ timeoutSec: 0 }), 'timeoutSec'],
     [validTask({ timeoutSec: '5' }), 'timeoutSec'],
   ];
@@ -173,16 +194,16 @@ test('validateTask rejects invalid schema fields', () => {
   });
 });
 
-test('--validate prints 8 tasks without AXIS_EVAL_CMD', () => {
+test('--validate prints 11 tasks without AXIS_EVAL_CMD', () => {
   const result = runEval(['--validate']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), 'eval: validated 8 tasks');
+  assert.equal(result.stdout.trim(), 'eval: validated 11 tasks');
   const filtered = runEval(['--validate', '--task', 'S-1']);
   assert.equal(filtered.status, 0, filtered.stderr);
   assert.equal(filtered.stdout.trim(), 'eval: validated 1 tasks');
   const free = runEval(['--validate', '--mode', 'free']);
   assert.equal(free.status, 0, free.stderr);
-  assert.equal(free.stdout.trim(), 'eval: validated 8 tasks');
+  assert.equal(free.stdout.trim(), 'eval: validated 11 tasks');
 });
 
 test('--mode validates values and runTask rejects invalid mode', async () => {
@@ -213,6 +234,13 @@ test('runner success writes correct output JSON', async () => {
         assert.equal(parsed.summary.stuck, 0);
         assert.ok(parsed.summary.avgDurationMs >= 0);
         assert.equal(parsed.summary.totalEstTokens, task.estTokens);
+        assert.equal(parsed.summary.totalUsageTokens, 0);
+        assert.equal(parsed.summary.totalSkillLoadTokens, task.skillLoadTokens);
+        assert.equal(task.tokenSource, 'estimate');
+        assert.equal(task.usageTokens, null);
+        assert.ok(task.skillLoadTokens > 0);
+        assert.ok(result.stdout.includes(`${task.estTokens}~`), result.stdout);
+        assert.ok(result.stdout.includes('tokens: estimate'), result.stdout);
         assert.equal(task.id, 'trivial-1');
         assert.equal(task.mode, 'axis');
         assert.equal(task.axisUsed, null);
@@ -473,6 +501,9 @@ test('hardened task fixtures fail before intended fix and pass after', () => {
     'L-2': {
       'price.mjs': "export const formatPrice = (amount) => {\n  if (!Number.isFinite(amount)) throw new TypeError('invalid amount');\n  const sign = amount < 0 ? '-' : '';\n  return sign + '$' + Math.abs(amount).toFixed(2);\n};\n",
     },
+    'degrade-shared-missing': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
+    'degrade-axis-missing': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
+    'degrade-detail-missing': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
   };
   const tasks = loadTasks();
   assert.deepEqual(Object.keys(fixes).sort(), tasks.map((t) => t.id).sort());
@@ -616,11 +647,95 @@ test('default run cleans temp dir and git failure continues', async () => {
           assert.equal(task.axisUsed, null);
           assert.equal(task.stuck, true);
           assert.equal(task.success, false);
+          assert.equal(task.tokenSource, 'estimate');
+          assert.equal(task.usageTokens, null);
+          assert.equal(task.skillLoadTokens, 0);
         }
       } finally {
         fs.rmSync(outDir, { recursive: true, force: true });
       }
       assert.deepEqual(leftoverEvalDirs(privateTemp), []);
     });
+  });
+});
+
+test('host usage and skillLoadTokens accounting', async () => {
+  await withAgent(async (cmd) => {
+    const task = loadTasks().find((t) => t.id === 'trivial-1');
+    const run = (mode, fakeMode) => runTask(task, { mode, env: { ...process.env, AXIS_EVAL_CMD: cmd, FAKE_MODE: fakeMode } });
+    const host = await run('axis', 'usage');
+    assert.equal(host.tokenSource, 'host');
+    assert.equal(host.usageTokens, 150);
+    assert.ok(host.skillLoadTokens > 0);
+    const absent = await run('axis', 'fix');
+    assert.equal(absent.tokenSource, 'estimate');
+    assert.equal(absent.usageTokens, null);
+    assert.equal(absent.skillLoadTokens, host.skillLoadTokens);
+    const bad = await run('axis', 'usage-bad');
+    assert.equal(bad.tokenSource, 'estimate');
+    assert.equal(bad.usageTokens, null);
+    assert.equal(bad.success, true);
+    const free = await run('free', 'fix');
+    assert.equal(free.skillLoadTokens, 0);
+    const token = await run('axis', 'token');
+    assert.equal(token.skillLoadTokens, host.skillLoadTokens);
+    for (const fakeMode of ['usage-neg', 'usage-float']) {
+      const invalid = await run('axis', fakeMode);
+      assert.equal(invalid.tokenSource, 'estimate', fakeMode);
+      assert.equal(invalid.usageTokens, null, fakeMode);
+      assert.equal(invalid.success, true, fakeMode);
+    }
+    const staleTask = {
+      ...task,
+      files: {
+        ...task.files,
+        'eval-usage.json': '{"inputTokens":120,"outputTokens":30}\n',
+      },
+    };
+    const stale = await runTask(staleTask, { mode: 'axis', env: { ...process.env, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'fix' } });
+    assert.equal(stale.tokenSource, 'estimate');
+    assert.equal(stale.usageTokens, null);
+    assert.equal(stale.success, true);
+    const envRun = await runTask(task, { mode: 'axis', keep: true, env: { ...process.env, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'env' } });
+    try {
+      assert.equal(readEnvCheck(path.join(envRun.tempRoot, 'workdir')).mode, 'axis');
+    } finally {
+      if (envRun.tempRoot) fs.rmSync(envRun.tempRoot, { recursive: true, force: true });
+    }
+    const freeEnvRun = await runTask(task, { mode: 'free', keep: true, env: { ...process.env, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'env' } });
+    try {
+      assert.equal(readEnvCheck(path.join(freeEnvRun.tempRoot, 'workdir')).mode, 'free');
+    } finally {
+      if (freeEnvRun.tempRoot) fs.rmSync(freeEnvRun.tempRoot, { recursive: true, force: true });
+    }
+    const hostCli = runEval(['--task', 'trivial-1'], { AXIS_EVAL_CMD: cmd, FAKE_MODE: 'usage' });
+    assert.equal(hostCli.status, 0, hostCli.stderr);
+    assert.ok(hostCli.stdout.includes('tokens=150 tokens: host'), hostCli.stdout);
+  });
+});
+
+test('degrade fixtures remove path in axis mode and pass in free mode', async () => {
+  await withAgent(async (cmd) => {
+    const env = { ...process.env, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'fix-any' };
+    for (const id of ['degrade-shared-missing', 'degrade-axis-missing', 'degrade-detail-missing']) {
+      const task = loadTasks().find((t) => t.id === id);
+      assert.ok(task, id);
+      const kept = await runTask(task, { mode: 'axis', env, keep: true });
+      try {
+        assert.equal(kept.success, true, `${id}: ${JSON.stringify(kept)}`);
+        assert.equal(kept.tokenSource, 'estimate');
+        assert.equal(kept.usageTokens, null);
+        assert.ok(kept.skillLoadTokens > 0, id);
+        const workdir = path.join(kept.tempRoot, 'workdir');
+        for (const entry of task.setup.remove) {
+          assert.equal(fs.existsSync(path.join(workdir, entry)), false, `${id}: removed path present: ${entry}`);
+        }
+      } finally {
+        if (kept.tempRoot) fs.rmSync(kept.tempRoot, { recursive: true, force: true });
+      }
+      const free = await runTask(task, { mode: 'free', env });
+      assert.equal(free.success, true, `${id} free: ${JSON.stringify(free)}`);
+      assert.equal(free.skillLoadTokens, 0);
+    }
   });
 });
