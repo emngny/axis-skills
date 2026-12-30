@@ -11,7 +11,7 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.2.2';
+const AXIS_VERSION = '0.2.3';
 
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
 
@@ -185,31 +185,38 @@ function classifyDeps(dir, rootName, rootText, cache = new Map()) {
       queue.push({ key, text: info.text });
     }
   }
-  // Phase 2: DFS cycle detection over fully resolved graph.
+  // Phase 2: DFS cycle detection over fully resolved graph (iterative; mirrors the former recursive visit exactly).
   const visited = new Set();
   const visiting = [];
   const nonDoneMap = new Map();
-  const visit = (key, displayName, isRoot) => {
-    if (visited.has(key)) return null;
-    const cycleIdx = visiting.findIndex((entry) => entry.key === key);
-    if (cycleIdx >= 0) {
-      const chain = [...visiting.slice(cycleIdx).map((e) => e.name), displayName].join(' -> ');
-      return `dependency cycle: ${chain}`;
+  let cycle = null;
+  const stack = [{ key: rootKey, displayName: rootName, isRoot: true, depIdx: 0, entered: false, node: null }];
+  while (stack.length && !cycle) {
+    const frame = stack[stack.length - 1];
+    if (!frame.entered) {
+      if (visited.has(frame.key)) { stack.pop(); continue; }
+      const cycleIdx = visiting.findIndex((entry) => entry.key === frame.key);
+      if (cycleIdx >= 0) {
+        cycle = `dependency cycle: ${[...visiting.slice(cycleIdx).map((e) => e.name), frame.displayName].join(' -> ')}`;
+        break;
+      }
+      const node = nodes.get(frame.key);
+      if (!frame.isRoot && node.status !== 'DONE' && !nonDoneMap.has(frame.key)) {
+        nonDoneMap.set(frame.key, `${frame.displayName} (${node.status})`);
+      }
+      visiting.push({ key: frame.key, name: frame.displayName });
+      frame.node = node;
+      frame.entered = true;
     }
-    const node = nodes.get(key);
-    if (!isRoot && node.status !== 'DONE' && !nonDoneMap.has(key)) {
-      nonDoneMap.set(key, `${displayName} (${node.status})`);
+    if (frame.depIdx < frame.node.deps.length) {
+      const dep = frame.node.deps[frame.depIdx++];
+      stack.push({ key: dep.key, displayName: dep.name, isRoot: false, depIdx: 0, entered: false, node: null });
+    } else {
+      visiting.pop();
+      visited.add(frame.key);
+      stack.pop();
     }
-    visiting.push({ key, name: displayName });
-    for (const dep of node.deps) {
-      const cycle = visit(dep.key, dep.name, false);
-      if (cycle) return cycle;
-    }
-    visiting.pop();
-    visited.add(key);
-    return null;
-  };
-  const cycle = visit(rootKey, rootName, true);
+  }
   if (cycle) return { kind: 'broken', detail: cycle };
   return nonDoneMap.size ? { kind: 'blocked', nonDone: [...nonDoneMap.values()] } : { kind: 'ok' };
 }

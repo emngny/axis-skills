@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- `axis.mjs` `classifyDeps`: cycle/blocked detection is now iterative — dependency chains thousands of links deep no longer overflow the stack (`RangeError`). Outputs unchanged.
+
 ## 0.2.2
 
 - `axis.mjs` `discover`/`select`: one directory scan per invocation feeds candidate building (no rescan, record lookup by map).
