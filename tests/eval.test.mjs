@@ -58,6 +58,9 @@ const AGENT_SOURCE = [
   "  } else if (mode === 'usage-bad') {",
   '    fixApp();',
   "    fs.writeFileSync('eval-usage.json', '{bad');",
+  "  } else if (mode === 'usage-big') {",
+  '    fixApp();',
+  "    fs.writeFileSync('eval-usage.json', JSON.stringify({ inputTokens: 120, outputTokens: 30 }).padEnd(1000001, ' '));",
   "  } else if (mode === 'fix-any') {",
   '    fixCalc();',
   "    writeArtifacts('', 'DONE');",
@@ -595,6 +598,14 @@ test('timeout kills agent, marks stuck, and task timeout wins', async () => {
   });
 });
 
+test('nonexistent AXIS_EVAL_CMD marks success false and stuck', async () => {
+  const task = loadTasks().find((t) => t.id === 'trivial-1');
+  const cmd = process.platform === 'win32' ? 'C:\\nonexistent\\axis-eval-nope.exe' : '/nonexistent/axis-eval-nope';
+  const metrics = await runTask(task, { env: { ...process.env, AXIS_EVAL_CMD: cmd } });
+  assert.equal(metrics.success, false, JSON.stringify(metrics));
+  assert.equal(metrics.stuck, true, JSON.stringify(metrics));
+});
+
 test('CLI flags and error paths', async () => {
   await withPrivateTemp(async (privateTemp, tempEnv) => {
     await withAgent(async (cmd) => {
@@ -694,6 +705,10 @@ test('host usage and skillLoadTokens accounting', async () => {
     assert.equal(bad.tokenSource, 'estimate');
     assert.equal(bad.usageTokens, null);
     assert.equal(bad.success, true);
+    const big = await run('axis', 'usage-big');
+    assert.equal(big.tokenSource, 'estimate');
+    assert.equal(big.usageTokens, null);
+    assert.equal(big.success, true);
     const free = await run('free', 'fix');
     assert.equal(free.skillLoadTokens, 0);
     const token = await run('axis', 'token');

@@ -1375,6 +1375,19 @@ test('axis.mjs sync compares normalized contents without writing', () => {
     assert.equal(axis(['sync', path.join(dir, 'a.mjs'), dir]).status, 1);
   });
 });
+test('axis.mjs sync --diff large files use delete-then-add fallback', () => {
+  const a = Array.from({ length: 600 }, (_, i) => `alpha ${i}`).join('\n') + '\n';
+  const b = Array.from({ length: 600 }, (_, i) => `beta ${i}`).join('\n') + '\n';
+  withAxisDir({ 'big-a.txt': a, 'big-b.txt': b }, (dir, axis) => {
+    const d = axis(['sync', '--diff', path.join(dir, 'big-a.txt'), path.join(dir, 'big-b.txt')]);
+    assert.equal(d.status, 3, d.stderr);
+    assert.ok(d.stdout.includes('@@ '), d.stdout.slice(0, 200));
+    const firstMinus = d.stdout.indexOf('\n-alpha 0');
+    const firstPlus = d.stdout.indexOf('\n+beta 0');
+    assert.ok(firstMinus >= 0 && firstPlus > firstMinus, 'delete block before add block');
+    assert.ok(!d.stderr.includes('    at '), d.stderr);
+  });
+});
 test('axis.mjs next routes by priority tier and README includes Workflow cheatsheet', () => {
   withAxisDir({}, (dir, axis) => {
     const empty = axis(['next', dir]);
@@ -3893,6 +3906,46 @@ test('axis.mjs doctor detects canonical drift, missing local copy, and missing c
       assert.ok(r.stdout.includes('warn canonical-drift: canonical axis.mjs not found (tried: '), r.stdout);
       assert.ok(r.stdout.includes(path.join('.agents', 'skills', 'ax-init', 'axis.mjs')), r.stdout);
       assert.ok(r.stdout.includes('ok skills: 7/7 SKILL.md present'), r.stdout);
+    });
+  });
+});
+test('axis.mjs doctor --check-upstream tolerates unwritable update cache', async () => {
+  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }), () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
+    fs.mkdirSync(path.join(dir, '.axis', 'update-check.json'), { recursive: true });
+    const r = await axis(['doctor', '--check-upstream', '--json']);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    const up = out.checks.at(-1);
+    assert.equal(up.name, 'upstream');
+    assert.equal(up.status, 'warn');
+    assert.ok(up.detail.includes('newer version available: installed 0.2.1, latest 0.3.0'), up.detail);
+    assert.ok(!r.stderr.includes('    at '), r.stderr);
+  }));
+});
+test('axis.mjs doctor expands ~/ HOME and win32 /c/ HOME forms', () => {
+  withAxisDir(doctorHealthyFiles(), (dir, axis) => {
+    withEnv({ HOME: '~/fakehome-rel' }, () => {
+      const r = axis(['doctor', '--json']);
+      assert.equal(r.status, 0, r.stderr);
+      const out = JSON.parse(r.stdout);
+      for (const check of out.checks) {
+        for (const value of [check.detail, check.fix].filter((v) => typeof v === 'string')) {
+          assert.ok(!/(^|[\s"'(=])~[/\\]/.test(value), `tilde home segment in ${check.name}: ${value}`);
+          assert.ok(!value.startsWith('~'), `tilde-leading value in ${check.name}: ${value}`);
+        }
+      }
+    });
+  });
+  if (process.platform !== 'win32') return;
+  withAxisDir(withoutFiles(doctorHealthyFiles(), '.agents/skills/ax-review/SKILL.md'), (dir, axis) => {
+    const fakeHome = path.join(dir, 'fakehome');
+    const globalSkill = path.join(fakeHome, '.agents', 'skills', 'ax-review', 'SKILL.md');
+    fs.mkdirSync(path.dirname(globalSkill), { recursive: true });
+    fs.writeFileSync(globalSkill, '---\nname: ax-review\n---\n');
+    const slashHome = '/' + fakeHome.replace(/\\/g, '/').replace(/^([a-zA-Z]):/, '$1');
+    withEnv({ HOME: slashHome, USERPROFILE: slashHome }, () => {
+      const r = axis(['doctor']);
+      assert.ok(r.stdout.includes('(global: ax-review)'), r.stdout);
     });
   });
 });
