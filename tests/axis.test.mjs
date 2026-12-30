@@ -1844,6 +1844,47 @@ test('axis.mjs archive reports already archived before reading chain siblings', 
     assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
   });
 });
+test('axis.mjs archive and set-status fail cleanly on a directory path', () => {
+  withAxisDir({}, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, '02-2026-01-01-plan.md'));
+    for (const args of [['archive', '02-2026-01-01-plan.md'], ['set-status', '02-2026-01-01-plan.md', 'DONE']]) {
+      const r = axis(args);
+      assert.equal(r.status, 1, `${args[0]}: ${r.stderr}`);
+      assert.ok(r.stderr.includes('axis: file not found: 02-2026-01-01-plan.md'), r.stderr);
+      assert.ok(!r.stderr.includes('EISDIR'), r.stderr);
+      assert.ok(!r.stderr.includes('    at '), r.stderr);
+    }
+  });
+});
+test('axis.mjs archive --dry-run reports already archived when context.md is a directory', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  withAxisDir({ [path.join('archive', planName)]: '# Plan\n\n**Status:** DONE\n' }, (dir, axis) => {
+    fs.mkdirSync(path.join(dir, '.axis'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.axis', 'context.md'));
+    const result = axis(['archive', '--dry-run', path.join('archive', planName)]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
+    assert.ok(!result.stderr.includes('    at '), result.stderr);
+  });
+});
+test('axis.mjs archive --dry-run reports already archived when context.md read fails after stat', () => {
+  const planName = '02-2026-12-19-demo-plan.md';
+  const canonical = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8');
+  const faulty = canonical.replace(
+    "try { text = fs.readFileSync(path.join(matches[0], '.axis', 'context.md'), 'utf8'); } catch { return true; }",
+    "try { const e = new Error('permission denied'); e.code = 'EACCES'; throw e; } catch { return true; }");
+  assert.notEqual(faulty, canonical, 'fault injection point not found in canonical axis.mjs');
+  withAxisDir({
+    'axis.mjs': faulty,
+    [path.join('archive', planName)]: '# Plan\n\n**Status:** DONE\n',
+    [path.join('.axis', 'context.md')]: '# Context\nWork Dir: .\n',
+  }, (dir, axis) => {
+    const result = axis(['archive', '--dry-run', path.join('archive', planName)]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.ok(result.stderr.includes('axis: already archived: '), result.stderr);
+    assert.ok(!result.stderr.includes('    at '), result.stderr);
+  });
+});
 test('axis.mjs archive --dry-run refuses a parent-relative Plan link without creating archive', () => {
   const briefName = '01-2026-12-19-demo-brief.md';
   const planLink = '../outside-plan.md';

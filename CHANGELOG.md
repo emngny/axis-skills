@@ -3,6 +3,7 @@
 ## 0.2.1
 
 - `axis.mjs` `discover`/`check-deps`: a `Depends-On` file with unreadable Status (e.g. duplicate `**Status:**` lines) is reported as a broken dependency instead of aborting discovery with no records.
+- `axis.mjs`: a directory passed where an artifact file was expected now fails cleanly (`axis: file not found`, exit 1) instead of crashing with an `EISDIR` stack trace; already-archived detection tolerates an unreadable `context.md`.
 
 ## 0.2.0
 

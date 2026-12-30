@@ -120,7 +120,17 @@ function ensureInsideWorkDir(workDir, target, label, soft = false) {
 
 function readStatus(file, required = true) {
   if (required && (!file || !fs.existsSync(file))) fail(`axis: file not found: ${file}`, 1);
-  const text = fs.readFileSync(file, 'utf8');
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'EISDIR') {
+      if (required) fail(`axis: file not found: ${file}`, 1);
+      return { text: '', status: null };
+    }
+    if (required && err && err.code === 'ENOENT') fail(`axis: file not found: ${file}`, 1);
+    throw err;
+  }
   const preamble = text.slice(0, preambleEnd(text));
   const matches = [...preamble.matchAll(/^\*\*Status:\*\*[ \t]+(\S+)/gm)];
   if (matches.length > 1) fail(`axis: multiple Status lines: ${file}`, 2);
@@ -204,7 +214,8 @@ function isAlreadyArchived(file) {
     try { return fs.statSync(path.join(dir, '.axis', 'context.md')).isFile(); } catch { return false; }
   });
   if (matches.length !== 1) return true;
-  const text = fs.readFileSync(path.join(matches[0], '.axis', 'context.md'), 'utf8');
+  let text;
+  try { text = fs.readFileSync(path.join(matches[0], '.axis', 'context.md'), 'utf8'); } catch { return true; }
   const workDir = resolveWorkDirValue(matches[0], text);
   return dedupeKey(parent) === dedupeKey(path.join(workDir, 'archive'));
 }
