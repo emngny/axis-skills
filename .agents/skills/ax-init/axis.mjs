@@ -11,7 +11,7 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.2.1';
+const AXIS_VERSION = '0.2.2';
 
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
 
@@ -147,13 +147,14 @@ function writeStatusRaw(file, status) {
 }
 
 // --- dependency graph ---
-function classifyDeps(dir, rootName, rootText) {
+function classifyDeps(dir, rootName, rootText, cache = new Map()) {
   const rootKey = dedupeKey(path.join(dir, rootName));
   const nodes = new Map([[rootKey, { name: rootName, status: readStatus(path.join(dir, rootName), false).status, deps: [] }]]);
   // Phase 1: resolve every reachable sibling (missing-first rule before cycle detection).
   const queue = [{ key: rootKey, text: rootText }];
-  while (queue.length) {
-    const current = queue.shift();
+  let qhead = 0;
+  while (qhead < queue.length) {
+    const current = queue[qhead++];
     const node = nodes.get(current.key);
     for (const link of dependsOnOf(current.text)) {
       if (!isPlainFilename(link)) return { kind: 'broken', detail: `link must be a plain filename: ${link}` };
@@ -164,13 +165,20 @@ function classifyDeps(dir, rootName, rootText) {
       node.deps.push({ key, name: link });
       if (nodes.has(key)) continue;
       let info;
-      try {
-        if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return { kind: 'broken', detail: `missing dependency: ${link}` };
-        info = readStatus(target, false);
-      } catch (err) {
-        if (err instanceof AxisExit && err.exitCode === 2 && (err.axisMessage || '').startsWith('axis: multiple Status lines:')) return { kind: 'broken', detail: `unreadable status for dependency: ${link}` };
-        if (err && err.code) return { kind: 'broken', detail: `unreadable dependency: ${link}` };
-        throw err;
+      let cached;
+      try { cached = cache.has(key) && fs.statSync(target).isFile() ? cache.get(key) : undefined; } catch { cached = undefined; }
+      if (cached) {
+        info = cached;
+      } else {
+        try {
+          if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return { kind: 'broken', detail: `missing dependency: ${link}` };
+          info = readStatus(target, false);
+        } catch (err) {
+          if (err instanceof AxisExit && err.exitCode === 2 && (err.axisMessage || '').startsWith('axis: multiple Status lines:')) return { kind: 'broken', detail: `unreadable status for dependency: ${link}` };
+          if (err && err.code) return { kind: 'broken', detail: `unreadable dependency: ${link}` };
+          throw err;
+        }
+        if (info.status) cache.set(key, info);
       }
       if (!info.status) return { kind: 'broken', detail: `unreadable status for dependency: ${link}` };
       nodes.set(key, { name: link, status: info.status, deps: [] });
@@ -395,6 +403,7 @@ function discoverEntries(dir) {
     fail(`axis: work dir not found: ${dir}`, 1);
   }
   const entries = scanDatedEntries(dir);
+  const depCache = new Map();
   const decisionRecords = [];
   const nextBuckets = {
     briefRecovery: [],
@@ -422,6 +431,7 @@ function discoverEntries(dir) {
       }
       throw err;
     }
+    if (status) depCache.set(dedupeKey(full), { text, status });
     if (!status) continue;
     const preamble = text.slice(0, preambleEnd(text));
     if (DATED_PLAN_RE.test(name)) {
@@ -461,7 +471,7 @@ function discoverEntries(dir) {
             decisionRecords.push({ name, kind: 'STALE_READY_PLAN', eligible: false, reason: 'linked brief link invalid (brief not PLANNED or plan unlisted, not plain filename, unreadable, or outside work dir)', next: `/ax-resolve ${name}` });
           }
         } else {
-          const dep = classifyDeps(dir, name, text);
+          const dep = classifyDeps(dir, name, text, depCache);
           if (dep.kind === 'broken') {
             nextBuckets.resolveRepair.push(name);
             decisionRecords.push({ name, kind: 'BLOCKED_READY_PLAN', eligible: false, reason: `broken Depends-On: ${dep.detail}`, next: `/ax-resolve ${name}` });
@@ -522,7 +532,7 @@ function discoverEntries(dir) {
       }
     }
   }
-  return { decisionRecords, nextBuckets };
+  return { decisionRecords, nextBuckets, entries, recordsByName: new Map(decisionRecords.map((r) => [r.name, r])) };
 }
 
 // --- locate and select ---
@@ -829,13 +839,13 @@ const SELECT_POOLS = {
 const CODE_RECOVERY_KINDS = new Set(['MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
 
 function selectDecision(skill, workDir, explicit) {
-  const { decisionRecords } = discoverEntries(workDir);
+  const { decisionRecords, entries, recordsByName } = discoverEntries(workDir);
   const base = path.resolve(workDir);
   const withPath = (record) => ({ ...record, path: path.resolve(workDir, record.name) });
   const recoveryCopy = (record) => ({ ...withPath(record), needsGitCheck: true });
   const pool = decisionRecords.filter(SELECT_POOLS[skill]).map(withPath);
-  const buildCandidates = () => scanDatedEntries(workDir).map(({ name, full }) => {
-    const record = decisionRecords.find((r) => r.name === name);
+  const buildCandidates = () => entries.map(({ name, full }) => {
+    const record = recordsByName.get(name);
     return record ? { ...record, path: full } : { name, kind: name.startsWith('01-') ? 'brief' : 'plan', eligible: false, reason: 'no decision record', next: null, path: full };
   });
   const result = {

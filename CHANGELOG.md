@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- `axis.mjs` `discover`/`select`: one directory scan per invocation feeds candidate building (no rescan, record lookup by map).
+- `axis.mjs` `classifyDeps`: dependency statuses resolved once per invocation via a shared cache seeded from the scan — shared prerequisites are no longer re-read per READY plan. Outputs unchanged.
+
 ## 0.2.1
 
 - `axis.mjs` `discover`/`check-deps`: a `Depends-On` file with unreadable Status (e.g. duplicate `**Status:**` lines) is reported as a broken dependency instead of aborting discovery with no records.
