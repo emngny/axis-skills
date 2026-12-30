@@ -67,7 +67,7 @@ test('gitignore re-ignores stray files in opened folders', () => {
     'evals/tasks/sub/x.json',
     'scripts/other.mjs',
   ];
-  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', 'scripts/eval.mjs', 'tests/eval.test.mjs', 'evals/tasks/trivial-1.json', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`), ...EXPECTED_SKILLS.flatMap((name) => fs.existsSync(path.join(SKILLS_DIR, name, 'references', 'detail.md')) ? [`.agents/skills/${name}/references/detail.md`] : [])];
+  const adrPaths = fs.readdirSync(path.join(ROOT, 'docs', 'adr')).filter((n) => n.endsWith('.md')).map((n) => `docs/adr/${n}`); const wantedPaths = ['AGENTS.md', 'assets/axis-logo.png', 'guide-src/template.html', 'guide-src/strings.en.json', 'guide-src/strings.tr.json', 'scripts/build-guides.mjs', 'scripts/eval.mjs', 'tests/eval.live.mjs', 'evals/tasks/trivial-1.json', ...adrPaths, ...EXPECTED_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`), ...EXPECTED_SKILLS.flatMap((name) => fs.existsSync(path.join(SKILLS_DIR, name, 'references', 'detail.md')) ? [`.agents/skills/${name}/references/detail.md`] : [])];
   const result = spawnSync('git', ['-C', ROOT, 'check-ignore', '-z', '--no-index', '--stdin'], { encoding: 'utf8', input: [...strayPaths, ...wantedPaths].join('\0') + '\0' });
   assert.notEqual(result.status, null, 'git not found in PATH: cannot run git check-ignore');
   assert.ok(result.status === 0 || result.status === 1, 'git check-ignore batch failed with exit ' + result.status + ' ' + result.stderr);

@@ -25,7 +25,7 @@
 !/tests/skills.test.mjs
 !/tests/privacy-scan.test.mjs
 !/tests/lint-lines.mjs
-!/tests/eval.test.mjs
+!/tests/eval.live.mjs
 !/guide-src/
 /guide-src/*
 !/guide-src/template.html
