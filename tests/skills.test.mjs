@@ -116,7 +116,8 @@ test('missing detail warns and compact rules survive without detail body', () =>
       assertTokens(skill, ['detail.md missing; using compact rules', '## Compact Rules', 'Steps:', '- Detail:'], `${name}: compact fallback tokens missing`);
       assert.ok(!skill.includes('missing -> stop'), `${name}: missing-detail hard-stop clause remains`);
       assert.ok(!skill.includes(`<skills_dir>/${name}/references/detail.md`), `${name}: absolute detail stop path remains`);
-      assert.ok(skill.includes('## Compact Rules') && skill.includes('Missing detail.md -> warn `detail.md missing; using compact rules` and continue.'), `${name}: compact rules section tokens missing`);
+      assert.ok(skill.includes('## Compact Rules') && skill.includes('detail.md missing; using compact rules'), `${name}: compact rules section tokens missing`);
+      assertTokens(skill, ['Missing detail.md -> warn', '`detail.md missing; using compact rules` and continue.'], `${name}: compact rules continue wording missing`);
       for (const heading of DETAIL_HEADINGS[name]) {
         const body = detailSectionBody(detailText, DETAIL_HEADINGS[name], heading);
         assert.ok(body.length > 0, `${name}: fixture detail body empty for ${heading}`);
@@ -469,7 +470,7 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
   assert.ok(code.includes('+ `route` verbatim (follow `route`)'));
   assert.ok(code.includes('`action:route`') && code.includes('BLOCKED -> `next` verbatim') && code.includes('`route:empty-records`') && code.includes('`route:recovery-only`') && code.includes('detail Artifact Identity recovery branches') && code.includes('No records at all (select `route:empty-records`)'), 'ax-code: route mapping missing');
   assert.ok(code.indexOf('- `route:recovery-only` -> detail') < code.indexOf('- No records at all (select `route:empty-records`)'), 'ax-code: recovery-only bullet must precede empty-records bullet');
-  assert.ok(code.includes('explicit recovery record -> enter that kind') && code.includes('skip listing/which-path steps for that kind'), 'ax-code: routed explicit recovery consumption missing');
+  assertTokens(code, ['explicit recovery record -> enter that kind', 'skip listing/which-path steps for that kind'], 'ax-code: routed explicit recovery consumption missing');
   assertTokens(fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'references', 'detail.md'), 'utf8'), ['Explicit routed recovery record', "skip that branch's list-all/which-path steps"], 'ax-code detail: routed explicit recovery missing');
 });
 test('Skill loading chain canonical contract lives in shared.md', () => {
@@ -914,7 +915,7 @@ test('ax-review Step 2 and Step 6 use compact decision tables', () => {
   assert.ok(review.slice(step6Start).match(/\| :--- \|/), 'ax-review: Step 6 missing decision table');
 });
 test('Locate AXIS block carries quoting rule token', () => {
-  assert.ok(sharedLocateSection().join('\n').includes('Command templates: double-quote every path placeholder'), 'shared Locate: quoting rule token missing');
+  assertTokens(sharedLocateSection().join('\n'), ['Command templates: double-quote every path placeholder'], 'shared Locate: quoting rule token missing');
 });
 test('Locate AXIS reuse line is identical across skills and compact fallback replaces Mini-Locate', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
@@ -1013,7 +1014,7 @@ test('shared Adversarial audit core moves to shared.md with per-skill pointers',
 test('README adversarial-audit sentence does not mandate specific challenge categories', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const sentence = readme.split(/\r?\n/).find((line) => line.includes('file:line-referenced challenges')) || '';
-  assert.ok(sentence.includes('at least 2 file:line-referenced challenges from different categories'), 'README: adversarial-audit category rule missing');
+  assertTokens(sentence, ['at least 2 file:line-referenced challenges from different categories'], 'README: adversarial-audit category rule missing');
   assert.ok(!/skipped step|half-specified contract/i.test(sentence), 'README: adversarial-audit sentence must not mandate skipped step or half-specified contract');
 });
 test('shared Subagent sessions canonical rule with per-skill pointers', () => {
