@@ -49,6 +49,7 @@ node .axis/axis.mjs next .axis/work
 ```
 
 The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, `archive`, and `adr-refresh`.
+To diagnose a setup read-only, run `node .axis/axis.mjs doctor [--json] [startDir]`: it reports axis root, preferences, skills, canonical drift, commands, and ADR index checks, exiting 0 when all checks pass, 1 when any check fails, and 2 on bad arguments.
 For a trivial fix (<=3 files, <=4 steps), run `/ax-fix`; it needs no init or artifacts.
 
 ## Update

@@ -13,6 +13,7 @@
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
 - Command templates: double-quote every path placeholder (e.g. `"<canonical>"`, `"<axis_root>/.axis/axis.mjs"`).
+- After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Stage precedence
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.

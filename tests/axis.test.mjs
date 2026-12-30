@@ -3571,3 +3571,296 @@ test('axis.mjs set-status reports clean error when status write fails', () => {
     assert.equal(fs.readFileSync(path.join(dir, planName), 'utf8'), plan);
   });
 });
+
+const CANONICAL_AXIS = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8');
+const DOCTOR_SKILLS = ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review', 'ax-fix'];
+function doctorHealthyFiles(extra = {}) {
+  const files = {
+    '.axis/context.md': '# Context\n\n## Preferences\n- **axis-sync:** ask\n\n## ADR Index\ndocs/adr/0001-x.md — X [x]\n',
+    'docs/adr/0001-x.md': '# 0001: X\n',
+    '.axis/axis.mjs': CANONICAL_AXIS,
+    ...extra,
+  };
+  for (const name of DOCTOR_SKILLS) files[`.agents/skills/${name}/SKILL.md`] = `---\nname: ${name}\n---\n`;
+  for (const name of DOCTOR_SKILLS.filter((n) => n !== 'ax-fix')) {
+    files[`.agents/skills/${name}/references/detail.md`] = '# detail\n';
+  }
+  return files;
+}
+function doctorSnapshot(dir) {
+  const out = {};
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else out[path.relative(dir, full)] = { content: fs.readFileSync(full, 'utf8'), mtimeMs: fs.statSync(full).mtimeMs };
+    }
+  };
+  walk(dir);
+  return out;
+}
+function withoutFiles(files, ...names) {
+  const next = { ...files };
+  for (const name of names) delete next[name];
+  return next;
+}
+function withEnv(overrides, fn) {
+  const prev = {};
+  for (const key of Object.keys(overrides)) {
+    prev[key] = process.env[key];
+    process.env[key] = overrides[key];
+  }
+  try { return fn(); } finally {
+    for (const key of Object.keys(overrides)) {
+      if (prev[key] === undefined) delete process.env[key];
+      else process.env[key] = prev[key];
+    }
+  }
+}
+test('axis.mjs doctor reports healthy repo in human and JSON output', () => {
+  withAxisDir(doctorHealthyFiles(), (dir, axis) => {
+    const human = axis(['doctor']);
+    assert.equal(human.status, 0, human.stderr);
+    assert.equal(human.stderr, '');
+    assert.ok(human.stdout.startsWith(`axis doctor (${path.resolve(dir)})\n`), human.stdout);
+    for (const name of ['axis-root', 'preferences', 'skills', 'canonical-drift', 'commands', 'adr-index']) {
+      assert.ok(human.stdout.includes(`ok ${name}:`), `${name}: ${human.stdout}`);
+    }
+    assert.ok(human.stdout.includes('ok commands: 7/7 commands present'), human.stdout);
+    const json = axis(['doctor', '--json']);
+    assert.equal(json.status, 0, json.stderr);
+    const out = JSON.parse(json.stdout);
+    assert.equal(out.axisRoot, path.resolve(dir));
+    assert.equal(out.exitCode, 0);
+    assert.deepEqual(out.checks.map((c) => c.name), ['axis-root', 'preferences', 'skills', 'canonical-drift', 'commands', 'adr-index']);
+    assert.ok(out.checks.every((c) => c.status === 'ok'), JSON.stringify(out.checks));
+    const reordered = axis(['doctor', dir, '--json']);
+    assert.equal(reordered.status, 0, reordered.stderr);
+    assert.equal(JSON.parse(reordered.stdout).exitCode, 0);
+  });
+});
+test('axis.mjs doctor reports missing axis root, bad start dir, and multiple roots', () => {
+  withAxisDir({}, (dir, axis) => {
+    const empty = axis(['doctor']);
+    assert.equal(empty.status, 1, empty.stderr);
+    assert.ok(empty.stdout.startsWith('axis doctor (no axis root)\n'), empty.stdout);
+    assert.ok(empty.stdout.includes('fail axis-root:'), empty.stdout);
+    assert.ok(empty.stdout.includes('no .axis/context.md found from '), empty.stdout);
+    assert.ok(empty.stdout.includes('  fix: /ax-init'), empty.stdout);
+    const emptyJson = JSON.parse(axis(['doctor', '--json']).stdout);
+    assert.equal(emptyJson.axisRoot, null);
+    assert.equal(emptyJson.exitCode, 1);
+    assert.equal(emptyJson.checks.length, 1);
+    assert.equal(emptyJson.checks[0].name, 'axis-root');
+    const missing = axis(['doctor', path.join(dir, 'nope')]);
+    assert.equal(missing.status, 1, missing.stderr);
+    assert.ok(missing.stdout.includes(`locate start dir not found: ${path.resolve(dir, 'nope')}`), missing.stdout);
+    assert.ok(missing.stdout.includes('  fix: pass an existing directory'), missing.stdout);
+  });
+  withAxisDir({
+    '.axis/context.md': '# Context\n',
+    'child/.git/HEAD': 'ref: refs/heads/main\n',
+    'child/.axis/context.md': '# Child\n',
+  }, (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes('fail axis-root: multiple axis roots'), r.stdout);
+    assert.ok(r.stdout.includes(path.resolve(dir)), r.stdout);
+    assert.ok(r.stdout.includes(path.join(path.resolve(dir), 'child')), r.stdout);
+  });
+});
+test('axis.mjs doctor reports skills, detail pointers, and global fallback', () => {
+  withAxisDir(withoutFiles(doctorHealthyFiles(), '.agents/skills/ax-plan/SKILL.md'), (dir, axis) => {
+    const noHome = path.join(dir, 'nohome');
+    withEnv({ HOME: noHome, USERPROFILE: noHome }, () => {
+      const r = axis(['doctor']);
+      assert.equal(r.status, 1, r.stderr);
+      assert.ok(r.stdout.includes('fail skills: missing SKILL.md: ax-plan'), r.stdout);
+      assert.ok(r.stdout.includes('  fix: reinstall skills (npx skills add, see README)'), r.stdout);
+    });
+  });
+  withAxisDir(withoutFiles(doctorHealthyFiles(), '.agents/skills/ax-review/references/detail.md'), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes('warn skills: detail.md missing: ax-review (compact rules continue)'), r.stdout);
+  });
+  const files = withoutFiles(doctorHealthyFiles({
+    'fakehome/.agents/skills/ax-plan/SKILL.md': '---\nname: ax-plan\n---\n',
+    'fakehome/.agents/skills/ax-plan/references/detail.md': '# detail\n',
+  }), '.agents/skills/ax-plan/SKILL.md', '.agents/skills/ax-plan/references/detail.md');
+  withAxisDir(files, (dir, axis) => {
+    const fakeHome = path.join(dir, 'fakehome');
+    withEnv({ HOME: fakeHome, USERPROFILE: fakeHome }, () => {
+      const r = axis(['doctor']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.stdout.includes('ok skills: 7/7 SKILL.md present'), r.stdout);
+      assert.ok(r.stdout.includes('global') && r.stdout.includes('ax-plan'), r.stdout);
+    });
+  });
+  const warnFiles = withoutFiles(doctorHealthyFiles({
+    'fakehome/.agents/skills/ax-plan/SKILL.md': '---\nname: ax-plan\n---\n',
+    'fakehome/.agents/skills/ax-plan/references/detail.md': '# detail\n',
+  }), '.agents/skills/ax-plan/SKILL.md', '.agents/skills/ax-plan/references/detail.md',
+  '.agents/skills/ax-review/references/detail.md');
+  withAxisDir(warnFiles, (dir, axis) => {
+    const fakeHome = path.join(dir, 'fakehome');
+    withEnv({ HOME: fakeHome, USERPROFILE: fakeHome }, () => {
+      const r = axis(['doctor']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.stdout.includes('warn skills: detail.md missing: ax-review (compact rules continue) (global: ax-plan)'), r.stdout);
+      const json = JSON.parse(axis(['doctor', '--json']).stdout);
+      const skills = json.checks.find((c) => c.name === 'skills');
+      assert.equal(skills.status, 'warn');
+      assert.ok(skills.detail.includes('(global: ax-plan)'), skills.detail);
+    });
+  });
+  const failFiles = withoutFiles(warnFiles, '.agents/skills/ax-review/SKILL.md');
+  withAxisDir(failFiles, (dir, axis) => {
+    const fakeHome = path.join(dir, 'fakehome');
+    withEnv({ HOME: fakeHome, USERPROFILE: fakeHome }, () => {
+      const r = axis(['doctor']);
+      assert.equal(r.status, 1, r.stderr);
+      assert.ok(r.stdout.includes('fail skills: missing SKILL.md: ax-review (global: ax-plan)'), r.stdout);
+    });
+  });
+  withAxisDir(doctorHealthyFiles(), (dir, axis) => {
+    withEnv({ HOME: '~' }, () => {
+      const r = axis(['doctor', '--json']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(!r.stdout.includes('~'), r.stdout);
+    });
+  });
+});
+test('axis.mjs doctor detects canonical drift, missing local copy, and missing canonical', () => {
+  withAxisDir(doctorHealthyFiles({ '.axis/axis.mjs': CANONICAL_AXIS + '\n// drift\n' }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 0, r.stderr);
+    const canon = path.join(SKILLS_DIR, 'ax-init', 'axis.mjs');
+    const local = path.resolve(dir, '.axis', 'axis.mjs');
+    assert.ok(r.stdout.includes(`warn canonical-drift: local axis.mjs differs from canonical (${canon})`), r.stdout);
+    assert.ok(r.stdout.includes(`  fix: node "${canon}" sync --diff "${local}" "${canon}"`), r.stdout);
+  });
+  withAxisDir(withoutFiles(doctorHealthyFiles(), '.axis/axis.mjs'), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes('fail canonical-drift: local axis.mjs missing'), r.stdout);
+    assert.ok(r.stdout.includes('fail commands: local axis.mjs missing'), r.stdout);
+  });
+  withAxisDir(doctorHealthyFiles({ 'axis.mjs': CANONICAL_AXIS }), (dir, axis) => {
+    const noHome = path.join(dir, 'nohome');
+    withEnv({ HOME: noHome, USERPROFILE: noHome }, () => {
+      const r = axis(['doctor']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.stdout.includes('warn canonical-drift: canonical axis.mjs not found (tried: '), r.stdout);
+      assert.ok(r.stdout.includes(path.join('.agents', 'skills', 'ax-init', 'axis.mjs')), r.stdout);
+      assert.ok(r.stdout.includes('ok skills: 7/7 SKILL.md present'), r.stdout);
+    });
+  });
+});
+test('axis.mjs doctor commands check names missing dispatch commands', () => {
+  const stripped = CANONICAL_AXIS.split("cmd === 'glossary'").join("cmd === 'glossary-x'");
+  withAxisDir(doctorHealthyFiles({ '.axis/axis.mjs': stripped }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes('fail commands: missing commands: glossary'), r.stdout);
+    assert.ok(r.stdout.includes('fix: update axis.mjs via sync gate (shared.md §Sync gate)'), r.stdout);
+  });
+  const noDoctor = CANONICAL_AXIS.split("cmd === 'doctor'").join("cmd === 'doctor-old'");
+  withAxisDir(doctorHealthyFiles({ '.axis/axis.mjs': noDoctor }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes('fail commands: missing commands: doctor'), r.stdout);
+    assert.ok(r.stdout.includes('fix: update axis.mjs via sync gate (shared.md §Sync gate)'), r.stdout);
+  });
+});
+test('axis.mjs doctor guards unreadable context.md and still prints full report', () => {
+  withAxisDir(doctorHealthyFiles(), (dir, axis) => {
+    const contextPath = path.join(dir, '.axis', 'context.md');
+    fs.rmSync(contextPath);
+    fs.mkdirSync(contextPath);
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(r.stderr, '');
+    assert.ok(r.stdout.includes('fail preferences: context.md unreadable: EISDIR'), r.stdout);
+    assert.ok(r.stdout.includes('fix: check file permissions'), r.stdout);
+    assert.ok(r.stdout.includes('fail adr-index: context.md unreadable: EISDIR'), r.stdout);
+    assert.ok(r.stdout.includes('ok skills: 7/7 SKILL.md present'), r.stdout);
+    assert.ok(r.stdout.includes('ok canonical-drift:'), r.stdout);
+    assert.ok(r.stdout.includes('ok commands: 7/7 commands present'), r.stdout);
+    assert.ok(!r.stdout.includes('    at '), r.stdout);
+    const json = axis(['doctor', '--json']);
+    assert.equal(json.status, 1, json.stderr);
+    const out = JSON.parse(json.stdout);
+    assert.equal(out.exitCode, 1);
+    assert.equal(out.checks.length, 6);
+    assert.ok(out.checks.find((c) => c.name === 'preferences').detail.includes('EISDIR'), json.stdout);
+    assert.ok(out.checks.find((c) => c.name === 'adr-index').detail.includes('EISDIR'), json.stdout);
+  });
+});
+test('axis.mjs doctor canonical candidates ignore stray root ax-init and use running ax-init only', () => {
+  withAxisDir(doctorHealthyFiles({
+    'axis.mjs': CANONICAL_AXIS,
+    'ax-init/axis.mjs': '// stale stray canonical\n',
+  }), (dir, axis) => {
+    const noHome = path.join(dir, 'nohome');
+    withEnv({ HOME: noHome, USERPROFILE: noHome }, () => {
+      const r = axis(['doctor']);
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.stdout.includes('warn canonical-drift: canonical axis.mjs not found (tried: '), r.stdout);
+      assert.ok(!r.stdout.includes(path.join(dir, 'ax-init', 'axis.mjs')), r.stdout);
+    });
+  });
+});
+test('axis.mjs doctor adr-index check reports stale and malformed states', () => {
+  withAxisDir(doctorHealthyFiles({ 'docs/adr/0002-y.md': '# 0002: Y\n' }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes('warn adr-index:'), r.stdout);
+    assert.ok(r.stdout.includes('adr-refresh'), r.stdout);
+  });
+  const malformedCtx = '# Context\n\n## Preferences\n- **axis-sync:** ask\n\n## ADR Index\nbad line\n';
+  withAxisDir(doctorHealthyFiles({ '.axis/context.md': malformedCtx }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes('fail adr-index:'), r.stdout);
+    assert.ok(r.stdout.includes('adr-refresh'), r.stdout);
+  });
+  const noSection = '# Context\n\n## Preferences\n- **axis-sync:** ask\n';
+  withAxisDir(doctorHealthyFiles({ '.axis/context.md': noSection }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.ok(r.stdout.includes('fail adr-index:'), r.stdout);
+  });
+});
+test('axis.mjs doctor warns when Preferences section absent', () => {
+  const ctx = '# Context\n\n## ADR Index\ndocs/adr/0001-x.md — X [x]\n';
+  withAxisDir(doctorHealthyFiles({ '.axis/context.md': ctx }), (dir, axis) => {
+    const r = axis(['doctor']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.includes('warn preferences: no Preferences section in context.md'), r.stdout);
+    assert.ok(r.stdout.includes('fix: add a ## Preferences section or run /ax-init'), r.stdout);
+  });
+});
+test('axis.mjs doctor writes nothing to fixture files', () => {
+  withAxisDir(doctorHealthyFiles(), (dir, axis) => {
+    const before = doctorSnapshot(dir);
+    const human = axis(['doctor']);
+    assert.equal(human.status, 0, human.stderr);
+    const json = axis(['doctor', '--json']);
+    assert.equal(json.status, 0, json.stderr);
+    assert.deepEqual(doctorSnapshot(dir), before);
+  });
+});
+test('axis.mjs doctor usage errors and USAGE token', () => {
+  withAxisDir({}, (dir, axis) => {
+    const unknown = axis(['bogus']);
+    assert.equal(unknown.status, 2);
+    assert.ok(unknown.stderr.includes('doctor [--json] [startDir]'), unknown.stderr);
+    for (const args of [['doctor', '--json', '--json'], ['doctor', dir, dir], ['doctor', '--bogus'], ['doctor', '--json', '--json', dir], ['doctor', '']]) {
+      const r = axis(args);
+      assert.equal(r.status, 2, args.join(' '));
+      assert.equal(r.stdout, '');
+      assert.ok(r.stderr.startsWith('axis: usage:'), r.stderr);
+    }
+  });
+});

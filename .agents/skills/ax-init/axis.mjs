@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // --- config ---
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
@@ -10,7 +11,7 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...>';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [startDir]';
 
 const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+\.md$/;
 
@@ -1023,6 +1024,209 @@ function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) 
   return out.join('\n');
 }
 
+function readNormalized(p) {
+  try {
+    if (!fs.existsSync(p) || !fs.statSync(p).isFile()) fail(`axis: file not found: ${p}`, 1);
+    return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+  } catch (err) {
+    if (err instanceof AxisExit) throw err;
+    fail(`axis: cannot read file: ${p} (${err.message})`, 1);
+  }
+}
+
+function isReadableFile(p) {
+  try {
+    if (!fs.statSync(p).isFile()) return false;
+    fs.accessSync(p, fs.constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeOsHomedir() {
+  try { return os.homedir(); } catch { return ''; }
+}
+
+function expandDoctorHome(value) {
+  if (!value) return '';
+  if (value === '~') return safeOsHomedir();
+  if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(safeOsHomedir(), value.slice(2));
+  if (process.platform === 'win32' && /^\/[a-zA-Z]\//.test(value)) {
+    return path.win32.normalize(value[1].toUpperCase() + ':' + value.slice(2).replace(/\//g, '\\'));
+  }
+  return value;
+}
+
+function doctorHomeDir() {
+  const h = safeOsHomedir();
+  const envHome = expandDoctorHome(process.env.HOME || '');
+  if (envHome && envHome !== h) return envHome;
+  if (h) return h;
+  return expandDoctorHome(process.env.USERPROFILE || '');
+}
+
+function runDoctor(args) {
+  let json = false;
+  let startArg = null;
+  for (const arg of args) {
+    if (arg === '--json') {
+      if (json) fail(USAGE, 2);
+      json = true;
+    } else if (arg.startsWith('-')) {
+      fail(USAGE, 2);
+    } else {
+      if (startArg !== null) fail(USAGE, 2);
+      startArg = arg;
+    }
+  }
+  if (startArg === '') fail(USAGE, 2);
+  const startDir = path.resolve(startArg || process.cwd());
+  const checks = [];
+  const add = (name, status, detail, fix) => {
+    const check = { name, status, detail };
+    if (fix) check.fix = fix;
+    checks.push(check);
+  };
+  let axisRoot = null;
+  let startIsDir = false;
+  try { startIsDir = fs.existsSync(startDir) && fs.statSync(startDir).isDirectory(); } catch { startIsDir = false; }
+  if (!startIsDir) {
+    add('axis-root', 'fail', `locate start dir not found: ${startDir}`, 'pass an existing directory');
+  } else {
+    const matches = locateCandidates(startDir).filter((dir) => {
+      try { return fs.existsSync(path.join(dir, '.axis', 'context.md')); } catch { return false; }
+    });
+    if (matches.length === 0) {
+      add('axis-root', 'fail', `no .axis/context.md found from ${startDir} (ancestors and child Git repos checked)`, '/ax-init');
+    } else if (matches.length > 1) {
+      add('axis-root', 'fail', `multiple axis roots: ${matches.join(', ')}`, 're-run doctor with an exact startDir inside the intended root');
+    } else {
+      axisRoot = matches[0];
+      add('axis-root', 'ok', axisRoot);
+    }
+  }
+  let canonical = null;
+  if (axisRoot) {
+    let contextText = null;
+    let contextError = null;
+    try {
+      contextText = fs.readFileSync(path.join(axisRoot, '.axis', 'context.md'), 'utf8');
+    } catch (err) {
+      contextError = (err && (err.code || err.message)) || 'unknown';
+    }
+    if (contextError) {
+      add('preferences', 'fail', `context.md unreadable: ${contextError}`, 'check file permissions');
+    } else {
+      const prefs = parsePreferences(contextText);
+      if (prefs.preferencesPresent) add('preferences', 'ok', 'Preferences section present');
+      else add('preferences', 'warn', 'no Preferences section in context.md', 'add a ## Preferences section or run /ax-init');
+    }
+
+    const names = ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review', 'ax-fix'];
+    const projectSkills = path.join(axisRoot, '.agents', 'skills');
+    const globalSkills = path.join(doctorHomeDir(), '.agents', 'skills');
+    const missingSkills = [];
+    const missingDetails = [];
+    const globalOnly = [];
+    for (const name of names) {
+      let base = null;
+      if (isReadableFile(path.join(projectSkills, name, 'SKILL.md'))) base = path.join(projectSkills, name);
+      else if (isReadableFile(path.join(globalSkills, name, 'SKILL.md'))) { base = path.join(globalSkills, name); globalOnly.push(name); }
+      if (!base) { missingSkills.push(name); continue; }
+      if (name !== 'ax-fix' && !isReadableFile(path.join(base, 'references', 'detail.md'))) missingDetails.push(name);
+    }
+    const globalSuffix = globalOnly.length ? ` (global: ${globalOnly.join(', ')})` : '';
+    let skillsDetail;
+    if (missingSkills.length) {
+      skillsDetail = `missing SKILL.md: ${missingSkills.join(', ')}`;
+      if (missingDetails.length) skillsDetail += `; detail.md missing: ${missingDetails.join(', ')} (compact rules continue)`;
+    } else if (missingDetails.length) {
+      skillsDetail = `detail.md missing: ${missingDetails.join(', ')} (compact rules continue)`;
+    } else {
+      skillsDetail = '7/7 SKILL.md present';
+    }
+    skillsDetail += globalSuffix;
+    const skillsStatus = missingSkills.length ? 'fail' : (missingDetails.length ? 'warn' : 'ok');
+    add('skills', skillsStatus, skillsDetail, missingSkills.length ? 'reinstall skills (npx skills add, see README)' : undefined);
+
+    const localPath = path.join(axisRoot, '.axis', 'axis.mjs');
+    const localIsFile = isReadableFile(localPath);
+    const runningPath = path.resolve(fileURLToPath(import.meta.url));
+    const runningDir = path.dirname(runningPath);
+    const candidates = [];
+    if (path.basename(runningDir) === 'ax-init') candidates.push(runningPath);
+    candidates.push(path.join(axisRoot, '.agents', 'skills', 'ax-init', 'axis.mjs'));
+    candidates.push(path.join(doctorHomeDir(), '.agents', 'skills', 'ax-init', 'axis.mjs'));
+    const seenCandidates = new Set();
+    const tried = candidates.filter((p) => {
+      const key = dedupeKey(p);
+      if (seenCandidates.has(key)) return false;
+      seenCandidates.add(key);
+      return true;
+    });
+    canonical = tried.find(isReadableFile) || null;
+    if (!localIsFile) {
+      add('canonical-drift', 'fail', 'local axis.mjs missing', `copy canonical axis.mjs to ${localPath}`);
+    } else if (!canonical) {
+      add('canonical-drift', 'warn', `canonical axis.mjs not found (tried: ${tried.join(', ')})`, 'run /ax-init or reinstall skills');
+    } else if (dedupeKey(canonical) === dedupeKey(localPath)) {
+      add('canonical-drift', 'ok', 'local copy is the only candidate');
+    } else {
+      try {
+        if (readNormalized(localPath) === readNormalized(canonical)) add('canonical-drift', 'ok', 'local axis.mjs matches canonical');
+        else add('canonical-drift', 'warn', `local axis.mjs differs from canonical (${canonical})`, `node "${canonical}" sync --diff "${localPath}" "${canonical}"`);
+      } catch (err) {
+        add('canonical-drift', 'fail', (err instanceof AxisExit && err.axisMessage) || err.message || 'cannot read axis.mjs');
+      }
+    }
+
+    if (!localIsFile) {
+      add('commands', 'fail', 'local axis.mjs missing');
+    } else {
+      let localText = null;
+      let localReadCode = null;
+      try { localText = fs.readFileSync(localPath, 'utf8'); } catch (err) { localReadCode = (err && (err.code || err.message)) || 'unknown'; }
+      if (localText === null) {
+        add('commands', 'fail', `local axis.mjs unreadable: ${localReadCode}`, 'check file permissions');
+      } else {
+        const required = ['locate', 'select', 'adr', 'glossary', 'adr-refresh', 'sync', 'doctor'];
+        const missing = required.filter((name) => !localText.includes(`cmd === '${name}'`));
+        if (missing.length) add('commands', 'fail', `missing commands: ${missing.join(', ')}`, 'update axis.mjs via sync gate (shared.md §Sync gate)');
+        else add('commands', 'ok', `${required.length}/${required.length} commands present`);
+      }
+    }
+
+    if (contextError) {
+      add('adr-index', 'fail', `context.md unreadable: ${contextError}`, 'check file permissions');
+    } else {
+      const parsed = parseAdrIndex(contextText, axisRoot);
+      const diskNames = listAdrFiles(axisRoot);
+      const diskRelPaths = diskNames.map((name) => `docs/adr/${name}`);
+      const diskSet = new Set(diskRelPaths);
+      const indexSet = new Set(parsed.entries.map((entry) => entry.relPath));
+      const malformed = !parsed.present || parsed.malformedLine || (parsed.entries.length === 0 && diskNames.length > 0);
+      const stale = parsed.entries.length !== diskNames.length
+        || parsed.entries.some((entry) => !diskSet.has(entry.relPath))
+        || diskRelPaths.some((relPath) => !indexSet.has(relPath));
+      const adrFix = `node "${canonical || '<canonical>'}" adr-refresh "${axisRoot}"`;
+      if (malformed) add('adr-index', 'fail', 'ADR index malformed', adrFix);
+      else if (stale) add('adr-index', 'warn', `ADR index stale (${parsed.entries.length} entries, ${diskNames.length} files)`, adrFix);
+      else add('adr-index', 'ok', `index fresh (${parsed.entries.length} entries)`);
+    }
+  }
+  const exitCode = checks.some((check) => check.status === 'fail') ? 1 : 0;
+  if (json) console.log(JSON.stringify({ axisRoot, checks, exitCode }));
+  else {
+    console.log(`axis doctor (${axisRoot || 'no axis root'})`);
+    for (const check of checks) {
+      console.log(`${check.status} ${check.name}: ${check.detail}`);
+      if (check.fix) console.log(`  fix: ${check.fix}`);
+    }
+  }
+  return exitCode;
+}
+
 // --- dispatch ---
 export function run(argv) {
   const [cmd, ...args] = argv;
@@ -1225,15 +1429,6 @@ if (cmd === 'status') {
   const diff = args[0] === '--diff';
   if (args.length !== (diff ? 3 : 2)) fail(USAGE, 2);
   const [localFile, canonicalFile] = diff ? args.slice(1) : args;
-  const readNormalized = (p) => {
-    try {
-      if (!fs.existsSync(p) || !fs.statSync(p).isFile()) fail(`axis: file not found: ${p}`, 1);
-      return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
-    } catch (err) {
-      if (err instanceof AxisExit) throw err;
-      fail(`axis: cannot read file: ${p} (${err.message})`, 1);
-    }
-  };
   const a = readNormalized(localFile);
   const b = readNormalized(canonicalFile);
   if (a === b) console.log('MATCH');
@@ -1244,6 +1439,8 @@ if (cmd === 'status') {
     console.log('DIFFER');
     throw new AxisExit(3, null);
   }
+} else if (cmd === 'doctor') {
+  pendingCode = runDoctor(args);
 } else {
   fail(USAGE, 2);
 }

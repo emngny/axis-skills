@@ -550,6 +550,15 @@ test('shared Locate file carries the full Locate AXIS block moved from skills', 
     assert.ok(!content.match(/Stored .*links are filenames only/), `${name}: old full Locate tail remains`);
   }
 });
+test('plain-language stop summary rule lives in shared Locate and every compact fallback', () => {
+  const bullet = '- After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.';
+  assert.equal(sharedLocateSection().at(-1), bullet, 'shared Locate: plain-summary rule missing at section end');
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const lines = locateSection(name);
+    while (lines.length && lines.at(-1) === '') lines.pop();
+    assert.equal(lines.at(-1), bullet, `${name}: plain-summary rule missing from compact fallback`);
+  }
+});
 test('compact fallback and shared pointer are identical across the five Locate skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const blocks = names.map((name) => locateSection(name));
