@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- `axis.mjs` `discover`/`check-deps`: a `Depends-On` file with unreadable Status (e.g. duplicate `**Status:**` lines) is reported as a broken dependency instead of aborting discovery with no records.
+
 ## 0.2.0
 
 - `axis.mjs` `risk-paths <path...>` command: deterministic normalized-path classifier for risk segments and lockfiles; exit 1 match, 0 none, 2 usage; required in `doctor` command check.

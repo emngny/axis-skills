@@ -1114,19 +1114,21 @@ test('axis.mjs discover ignores stray note with duplicate Status and lists READY
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), `READY_PLAN: ${planName}`);
 });
-test('axis.mjs discover scans loose dated suffixless file with duplicate Status', () => {
+test('axis.mjs discover reports UNREADABLE_ENTRY for loose dated suffixless file with duplicate Status', () => {
   const { result } = runAxis(['discover', '.'], {
     '01-2026-01-01-inspection.md': '# Inspection\n\n**Status:** DONE\n**Status:** DRAFT\n',
   });
-  assert.equal(result.status, 2, result.stderr);
-  assert.ok(result.stderr.includes('axis: multiple Status lines:'), result.stderr);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'UNREADABLE_ENTRY: 01-2026-01-01-inspection.md (unreadable Status (multiple Status lines))');
+  assert.ok(!result.stderr.includes('multiple Status lines'), result.stderr);
 });
-test('axis.mjs discover fails on dated brief with duplicate Status', () => {
+test('axis.mjs discover reports UNREADABLE_ENTRY for dated brief with duplicate Status', () => {
   const { result } = runAxis(['discover', '.'], {
     '01-2026-12-23-dup-brief.md': '# Brief\n\n**Status:** LOCKED\n**Status:** DRAFT\n',
   });
-  assert.equal(result.status, 2);
-  assert.ok(result.stderr.includes('axis: multiple Status lines:'), result.stderr);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'UNREADABLE_ENTRY: 01-2026-12-23-dup-brief.md (unreadable Status (multiple Status lines))');
+  assert.ok(!result.stderr.includes('multiple Status lines'), result.stderr);
 });
 test('axis.mjs status omits stray note with single Status line', () => {
   const planName = '02-2026-12-23-a-plan.md';
@@ -1239,6 +1241,32 @@ test('axis.mjs discover reports BLOCKED_READY_PLAN and broken Depends-On outside
   });
   withAxisDir({
     [bA]: brief([pA]),
+    [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ${pDep}\n`),
+    [pDep]: '# Plan\n**Status:** DONE\n**Status:** DRAFT\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!r.stderr.includes('multiple Status lines'), r.stderr);
+    assert.deepEqual(lines(r), [
+      `BLOCKED_READY_PLAN: ${pA} (broken Depends-On: unreadable status for dependency: ${pDep})`,
+      `UNREADABLE_ENTRY: ${pDep} (unreadable Status (multiple Status lines))`,
+    ]);
+    const j = axis(['discover', '--json', dir]);
+    assert.equal(j.status, 0, j.stderr);
+    const rec = JSON.parse(j.stdout).find((x) => x.kind === 'BLOCKED_READY_PLAN' && x.name === pA);
+    assert.ok(rec, j.stdout);
+    assert.ok(rec.reason.includes(`broken Depends-On: unreadable status for dependency: ${pDep}`), rec.reason);
+  });
+  withAxisDir({
+    '02-2026-12-23-stray-plan.md': '# Plan\n**Status:** DONE\n**Status:** DRAFT\n',
+  }, (dir, axis) => {
+    const r = axis(['discover', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!r.stderr.includes('multiple Status lines'), r.stderr);
+    assert.deepEqual(lines(r), ['UNREADABLE_ENTRY: 02-2026-12-23-stray-plan.md (unreadable Status (multiple Status lines))']);
+  });
+  withAxisDir({
+    [bA]: brief([pA]),
     [pA]: plan('READY', `**Brief:** ${bA}\n**Depends-On:** ../x.md\n`),
   }, (dir, axis) => {
     const r = axis(['discover', dir]);
@@ -1293,6 +1321,8 @@ test('axis.mjs check-deps validates missing-first, diamond DAGs, cycles, and non
     'notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** b.md\n',
     'uses_notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** notdone.md\n',
     'dup_notdone.md': '# Plan\n**Status:** READY\n**Depends-On:** notdone.md\n**Depends-On:** notdone.md\n',
+    'dupstat.md': '# Plan\n**Status:** DONE\n**Status:** DRAFT\n',
+    'uses_dupstat.md': '# Plan\n**Status:** READY\n**Depends-On:** dupstat.md\n',
   }, (dir, axis) => {
     assert.equal(axis(['check-deps']).status, 2);
     assert.equal(axis(['check-deps', path.join(dir, 'nope.md')]).status, 1);
@@ -1315,6 +1345,10 @@ test('axis.mjs check-deps validates missing-first, diamond DAGs, cycles, and non
     assert.equal(bad.status, 2);
     assert.ok(bad.stderr.includes('axis: link must be a plain filename: ../escape.md'), bad.stderr);
     assert.equal(axis(['check-deps', path.join(dir, 'uses_nostat.md')]).status, 2);
+    const dupStat = axis(['check-deps', path.join(dir, 'uses_dupstat.md')]);
+    assert.equal(dupStat.status, 2);
+    assert.ok(dupStat.stderr.includes('axis: unreadable status for dependency: dupstat.md'), dupStat.stderr);
+    assert.ok(!dupStat.stderr.includes('multiple Status lines'), dupStat.stderr);
     const nd = axis(['check-deps', path.join(dir, 'uses_notdone.md')]);
     assert.equal(nd.status, 2);
     assert.ok(nd.stderr.includes('notdone.md'), nd.stderr);
@@ -3934,11 +3968,11 @@ test('axis.mjs doctor reports version and omits upstream without flag', () => {
     withAxisDir(doctorHealthyFiles(), (dir, axis) => {
       const human = axis(['doctor']);
       assert.equal(human.status, 0, human.stderr);
-      assert.equal(human.stdout.split('\n')[1], 'version: 0.2.0');
+      assert.equal(human.stdout.split('\n')[1], 'version: 0.2.1');
       assert.ok(!human.stdout.includes('upstream:'), human.stdout);
       const json = axis(['doctor', '--json']);
       const out = JSON.parse(json.stdout);
-      assert.equal(out.version, '0.2.0');
+      assert.equal(out.version, '0.2.1');
       assert.deepEqual(out.checks.map((c) => c.name), ['axis-root', 'preferences', 'skills', 'canonical-drift', 'commands', 'adr-index']);
       assert.ok(!fs.existsSync(path.join(dir, '.axis', 'update-check.json')));
     });
@@ -3956,11 +3990,11 @@ test('axis.mjs doctor --check-upstream fetches once, caches result, and warns on
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
-    assert.equal(out.version, '0.2.0');
+    assert.equal(out.version, '0.2.1');
     const upstream = out.checks.at(-1);
     assert.equal(upstream.name, 'upstream');
     assert.equal(upstream.status, 'warn');
-    assert.equal(upstream.detail, 'newer version available: installed 0.2.0, latest 0.3.0');
+    assert.equal(upstream.detail, 'newer version available: installed 0.2.1, latest 0.3.0');
     assert.equal(upstream.fix, 'npx skills update --source emngny/axis-skills -p');
     assert.equal(calls, 1);
     assert.equal(seen[0].url, 'https://api.github.com/repos/emngny/axis-skills/releases/latest');
@@ -3976,8 +4010,8 @@ test('axis.mjs doctor --check-upstream fetches once, caches result, and warns on
     assert.equal(JSON.parse(second.stdout).checks.at(-1).status, 'warn');
     assert.equal(calls, 1);
     const human = await axis(['doctor', '--check-upstream']);
-    assert.ok(human.stdout.includes('version: 0.2.0'), human.stdout);
-    assert.ok(human.stdout.includes('warn upstream: newer version available: installed 0.2.0, latest 0.3.0'), human.stdout);
+    assert.ok(human.stdout.includes('version: 0.2.1'), human.stdout);
+    assert.ok(human.stdout.includes('warn upstream: newer version available: installed 0.2.1, latest 0.3.0'), human.stdout);
     assert.equal(calls, 1);
   }));
 });
@@ -3991,7 +4025,7 @@ test('axis.mjs doctor --check-upstream preserves dismissedVersion and snoozeUnti
   await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }), () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(stale) }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
+    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.1, latest 0.3.0');
     const cache = JSON.parse(fs.readFileSync(path.join(dir, '.axis', 'update-check.json'), 'utf8'));
     assert.equal(cache.upstreamVersion, '0.3.0');
     assert.equal(cache.dismissedVersion, '0.3.0');
@@ -3999,11 +4033,11 @@ test('axis.mjs doctor --check-upstream preserves dismissedVersion and snoozeUnti
   }));
 });
 test('axis.mjs doctor --check-upstream reports up to date, skipped failures, and negative cache', async () => {
-  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.2.0' }) }), () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
+  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.2.1' }) }), () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     const up = JSON.parse(r.stdout).checks.at(-1);
     assert.equal(up.status, 'ok');
-    assert.equal(up.detail, 'up to date (0.2.0)');
+    assert.equal(up.detail, 'up to date (0.2.1)');
   }));
   let calls = 0;
   await withFetchStub(async () => { calls++; throw new Error('network down'); }, () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
@@ -4053,7 +4087,7 @@ test('axis.mjs doctor --check-upstream honors cache freshness boundaries and ign
     const r = await axis(['doctor', '--check-upstream', '--json']);
     const up = JSON.parse(r.stdout).checks.at(-1);
     assert.equal(up.status, 'warn');
-    assert.equal(up.detail, 'newer version available: installed 0.2.0, latest 0.3.0');
+    assert.equal(up.detail, 'newer version available: installed 0.2.1, latest 0.3.0');
   }));
   const corruptSnooze = { checkedAt: new Date().toISOString(), upstreamVersion: '0.3.0', dismissedVersion: '0.2.0', snoozeUntil: 12345 };
   await withFetchStub(failFetch, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(corruptSnooze) }), async (dir, axis) => {
@@ -4068,7 +4102,7 @@ test('axis.mjs doctor --check-upstream honors cache freshness boundaries and ign
     const cache = { checkedAt, upstreamVersion: '0.2.0' };
     await withFetchStub(async () => { calls++; return { ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }; }, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(cache) }), async (dir, axis) => {
       const r = await axis(['doctor', '--check-upstream', '--json']);
-      assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
+      assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.1, latest 0.3.0');
       assert.equal(calls, 1);
     }));
   }
@@ -4076,14 +4110,14 @@ test('axis.mjs doctor --check-upstream honors cache freshness boundaries and ign
   await withFetchStub(async () => { calls++; return { ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }; }, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': '{not json' }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
+    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.1, latest 0.3.0');
     assert.equal(calls, 1);
   }));
   let positiveCalls = 0;
   const positive2h = { checkedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), upstreamVersion: '0.3.0' };
   await withFetchStub(async () => { positiveCalls++; throw new Error('must not fetch'); }, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(positive2h) }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
-    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
+    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.1, latest 0.3.0');
     assert.equal(positiveCalls, 0);
   }));
   let negativeCalls = 0;
@@ -4135,7 +4169,7 @@ test('axis.mjs doctor --check-upstream omits upstream when axis-root fails', () 
       const r = axis(['doctor', '--check-upstream', '--json']);
       assert.equal(r.status, 1, r.stderr);
       const out = JSON.parse(r.stdout);
-      assert.equal(out.version, '0.2.0');
+      assert.equal(out.version, '0.2.1');
       assert.deepEqual(out.checks.map((c) => c.name), ['axis-root']);
     });
   });

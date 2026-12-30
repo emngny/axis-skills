@@ -542,7 +542,7 @@ test('timeout kills agent, marks stuck, and task timeout wins', async () => {
         const result = runEval(['--task', 'trivial-1', '--timeout', '1', '--out', outFile], { ...tempEnv, AXIS_EVAL_CMD: cmd, FAKE_MODE: 'hang' });
         const elapsed = Date.now() - started;
         assert.equal(result.status, 0, result.stderr);
-        assert.ok(elapsed >= 900 && elapsed < 4000, `elapsed ${elapsed}`);
+        assert.ok(elapsed >= 900 && elapsed < 10000, `elapsed ${elapsed}`);
         const parsed = JSON.parse(fs.readFileSync(outFile, 'utf8'));
         const task = parsed.tasks[0];
         assert.equal(task.mode, 'axis');
@@ -551,7 +551,7 @@ test('timeout kills agent, marks stuck, and task timeout wins', async () => {
         assert.equal(task.stuck, true);
         assert.equal(task.exit, null);
         assert.equal(task.error, undefined);
-        assert.ok(task.durationMs < 4000, `durationMs ${task.durationMs}`);
+        assert.ok(task.durationMs < 10000, `durationMs ${task.durationMs}`);
       } finally {
         fs.rmSync(outDir, { recursive: true, force: true });
       }

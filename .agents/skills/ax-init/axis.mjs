@@ -11,7 +11,7 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.2.0';
+const AXIS_VERSION = '0.2.1';
 
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
 
@@ -158,6 +158,7 @@ function classifyDeps(dir, rootName, rootText) {
         if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return { kind: 'broken', detail: `missing dependency: ${link}` };
         info = readStatus(target, false);
       } catch (err) {
+        if (err instanceof AxisExit && err.exitCode === 2 && (err.axisMessage || '').startsWith('axis: multiple Status lines:')) return { kind: 'broken', detail: `unreadable status for dependency: ${link}` };
         if (err && err.code) return { kind: 'broken', detail: `unreadable dependency: ${link}` };
         throw err;
       }
@@ -401,7 +402,15 @@ function discoverEntries(dir) {
     lockedBriefs: [],
   };
   for (const { name, full } of entries) {
-    const { text, status } = readStatus(full, false);
+    let text, status;
+    try { ({ text, status } = readStatus(full, false)); } catch (err) {
+      if (err instanceof AxisExit && err.exitCode === 2 && (err.axisMessage || '').startsWith('axis: multiple Status lines:')) {
+        nextBuckets.resolveRepair.push(name);
+        decisionRecords.push({ name, kind: 'UNREADABLE_ENTRY', eligible: false, reason: 'unreadable Status (multiple Status lines)', next: `/ax-resolve ${name}` });
+        continue;
+      }
+      throw err;
+    }
     if (!status) continue;
     const preamble = text.slice(0, preambleEnd(text));
     if (DATED_PLAN_RE.test(name)) {
@@ -951,7 +960,7 @@ function formatDiscoverLines(decisionRecords) {
   const plain = new Set(['READY_PLAN', 'READY_FOR_REVIEW_PLAN', 'READY_FOR_REVIEW_S_BRIEF', 'LOCKED_S_BRIEF', 'MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
   const lines = [];
   for (const { kind, name, reason } of decisionRecords) {
-    if (kind === 'BLOCKED_READY_PLAN' || kind === 'STALE_READY_PLAN' || kind === 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS') lines.push(`${kind}: ${name} (${reason})`);
+    if (kind === 'BLOCKED_READY_PLAN' || kind === 'STALE_READY_PLAN' || kind === 'READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS' || kind === 'UNREADABLE_ENTRY') lines.push(`${kind}: ${name} (${reason})`);
     else if (plain.has(kind)) lines.push(`${kind}: ${name}`);
   }
   return lines;
