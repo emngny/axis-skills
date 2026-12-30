@@ -433,9 +433,9 @@ test('README and guides document the evaluation harness', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  assertTokens(readme, ['eval.mjs', '11-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'README: eval harness tokens missing');
-  assertTokens(en, ['eval.mjs', '11-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'EN guide: eval harness tokens missing');
-  assertTokens(tr, ['eval.mjs', '11 görevlik', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'TR guide: eval harness tokens missing');
+  assertTokens(readme, ['eval.mjs', '13-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'README: eval harness tokens missing');
+  assertTokens(en, ['eval.mjs', '13-task', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'EN guide: eval harness tokens missing');
+  assertTokens(tr, ['eval.mjs', '13 görevlik', 'AXIS_EVAL_CMD', '--mode', 'axisUsed'], 'TR guide: eval harness tokens missing');
 });
 
 test('guides are built from guide-src template without drift', () => {
@@ -531,8 +531,8 @@ test('README and guides document fan-out inspection and host capability degradat
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
   const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
-  const enTokens = ['fan out', '3 review groups', 'parallel subagents', 'degrade via existing fallbacks'];
-  const trTokens = ['fan-out eder', 'sıralı çalıştırır', 'degrade olur'];
+  const enTokens = ['fan out', '3 review groups, plus conditional group D when risk-paths matches', 'parallel subagents', 'degrade via existing fallbacks'];
+  const trTokens = ['fan-out eder', 'risk-paths eşleşirse', 'sıralı çalıştırır', 'degrade olur'];
   assertTokens(readme, enTokens, 'README: fan-out/capability tokens missing');
   assertTokens(en, enTokens, 'EN guide: fan-out/capability tokens missing');
   assertTokens(tr, trTokens, 'TR guide: fan-out/capability tokens missing');

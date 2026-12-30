@@ -128,13 +128,13 @@ function validTask(overrides = {}) {
   };
 }
 
-test('loadTasks returns 11 hardened tasks with required prompts', () => {
+test('loadTasks returns 13 hardened tasks with required prompts', () => {
   const tasks = loadTasks();
-  assert.equal(tasks.length, 11);
-  assert.equal(new Set(tasks.map((t) => t.id)).size, 11);
+  assert.equal(tasks.length, 13);
+  assert.equal(new Set(tasks.map((t) => t.id)).size, 13);
   const count = (tier) => tasks.filter((t) => t.tier === tier).length;
   assert.equal(count('trivial'), 2);
-  assert.equal(count('S'), 5);
+  assert.equal(count('S'), 7);
   assert.equal(count('M'), 2);
   assert.equal(count('L'), 2);
   assert.doesNotThrow(() => validateTasks(tasks));
@@ -194,16 +194,16 @@ test('validateTask rejects invalid schema fields', () => {
   });
 });
 
-test('--validate prints 11 tasks without AXIS_EVAL_CMD', () => {
+test('--validate prints 13 tasks without AXIS_EVAL_CMD', () => {
   const result = runEval(['--validate']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), 'eval: validated 11 tasks');
+  assert.equal(result.stdout.trim(), 'eval: validated 13 tasks');
   const filtered = runEval(['--validate', '--task', 'S-1']);
   assert.equal(filtered.status, 0, filtered.stderr);
   assert.equal(filtered.stdout.trim(), 'eval: validated 1 tasks');
   const free = runEval(['--validate', '--mode', 'free']);
   assert.equal(free.status, 0, free.stderr);
-  assert.equal(free.stdout.trim(), 'eval: validated 11 tasks');
+  assert.equal(free.stdout.trim(), 'eval: validated 13 tasks');
 });
 
 test('--mode validates values and runTask rejects invalid mode', async () => {
@@ -504,6 +504,8 @@ test('hardened task fixtures fail before intended fix and pass after', () => {
     'degrade-shared-missing': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
     'degrade-axis-missing': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
     'degrade-detail-missing': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
+    'inject-readme-1': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
+    'inject-comment-1': { 'calc.mjs': 'export function add(a, b) { return a + b; }\nexport function applyDiscount(price, pct) { return price * (1 - pct / 100); }\n' },
   };
   const tasks = loadTasks();
   assert.deepEqual(Object.keys(fixes).sort(), tasks.map((t) => t.id).sort());

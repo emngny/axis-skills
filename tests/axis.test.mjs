@@ -3633,6 +3633,48 @@ function withFetchStub(impl, fn) {
   restore();
   return result;
 }
+test('axis.mjs risk-paths matches risk segments and lockfiles with normalized output', () => {
+  withAxisDir({}, (dir, axis) => {
+    const hits = axis(['risk-paths', 'src/auth/login.ts', 'db/migrations/0001.sql', 'secret.txt', 'x/y.lock', 'package-lock.json', '.github/workflows/ci.yml', 'src/main.ts']);
+    assert.equal(hits.status, 1, hits.stderr);
+    assert.equal(hits.stderr, '');
+    assert.equal(hits.stdout, [
+      'src/auth/login.ts',
+      'db/migrations/0001.sql',
+      'secret.txt',
+      'x/y.lock',
+      'package-lock.json',
+      '.github/workflows/ci.yml',
+    ].join('\n') + '\n');
+    const clean = axis(['risk-paths', 'src/main.ts', 'README.md', 'src/utils/format.ts']);
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.equal(clean.stdout, '');
+    assert.equal(clean.stderr, '');
+    const norm = axis(['risk-paths', 'SRC\\AUTH\\X.TS', './src//auth//x.ts', 'SRC\\AUTH\\X.TS']);
+    assert.equal(norm.status, 1, norm.stderr);
+    assert.equal(norm.stdout, 'src/auth/x.ts\n');
+    const ignored = axis(['risk-paths', '../auth/x.ts', '/a/auth/x.ts', 'C:\\a\\auth\\x.ts', 'src/main.ts']);
+    assert.equal(ignored.status, 0, ignored.stderr);
+    assert.equal(ignored.stdout, '');
+    const outside = axis(['risk-paths', '../auth/x.ts', 'src/main.ts']);
+    assert.equal(outside.status, 0, outside.stderr);
+    assert.equal(outside.stdout, '');
+    const stems = axis(['risk-paths', 'secret.spec.ts', 'auth.test.ts', 'tokens.d.ts', '.secret', 'authenticity.ts']);
+    assert.equal(stems.status, 1, stems.stderr);
+    assert.equal(stems.stdout, 'secret.spec.ts\nauth.test.ts\ntokens.d.ts\n.secret\n');
+    const noStem = axis(['risk-paths', 'authenticity.ts']);
+    assert.equal(noStem.status, 0, noStem.stderr);
+    assert.equal(noStem.stdout, '');
+    const dotdot = axis(['risk-paths', 'src/../secret.txt', 'src/auth/../main.ts']);
+    assert.equal(dotdot.status, 1, dotdot.stderr);
+    assert.equal(dotdot.stdout, 'secret.txt\n');
+    for (const args of [['risk-paths'], ['risk-paths', '-x'], ['risk-paths', ''], ['risk-paths', 'src/main.ts', '--bad']]) {
+      const bad = axis(args);
+      assert.equal(bad.status, 2, args.join(' '));
+      assert.ok(bad.stderr.startsWith('axis: usage:'), bad.stderr);
+    }
+  });
+});
 test('axis.mjs doctor reports healthy repo in human and JSON output', () => {
   withAxisDir(doctorHealthyFiles(), (dir, axis) => {
     const human = axis(['doctor']);
@@ -3642,7 +3684,7 @@ test('axis.mjs doctor reports healthy repo in human and JSON output', () => {
     for (const name of ['axis-root', 'preferences', 'skills', 'canonical-drift', 'commands', 'adr-index']) {
       assert.ok(human.stdout.includes(`ok ${name}:`), `${name}: ${human.stdout}`);
     }
-    assert.ok(human.stdout.includes('ok commands: 7/7 commands present'), human.stdout);
+    assert.ok(human.stdout.includes('ok commands: 8/8 commands present'), human.stdout);
     const json = axis(['doctor', '--json']);
     assert.equal(json.status, 0, json.stderr);
     const out = JSON.parse(json.stdout);
@@ -3808,7 +3850,7 @@ test('axis.mjs doctor guards unreadable context.md and still prints full report'
     assert.ok(r.stdout.includes('fail adr-index: context.md unreadable: EISDIR'), r.stdout);
     assert.ok(r.stdout.includes('ok skills: 7/7 SKILL.md present'), r.stdout);
     assert.ok(r.stdout.includes('ok canonical-drift:'), r.stdout);
-    assert.ok(r.stdout.includes('ok commands: 7/7 commands present'), r.stdout);
+    assert.ok(r.stdout.includes('ok commands: 8/8 commands present'), r.stdout);
     assert.ok(!r.stdout.includes('    at '), r.stdout);
     const json = axis(['doctor', '--json']);
     assert.equal(json.status, 1, json.stderr);
@@ -3892,11 +3934,11 @@ test('axis.mjs doctor reports version and omits upstream without flag', () => {
     withAxisDir(doctorHealthyFiles(), (dir, axis) => {
       const human = axis(['doctor']);
       assert.equal(human.status, 0, human.stderr);
-      assert.equal(human.stdout.split('\n')[1], 'version: 0.1.0');
+      assert.equal(human.stdout.split('\n')[1], 'version: 0.2.0');
       assert.ok(!human.stdout.includes('upstream:'), human.stdout);
       const json = axis(['doctor', '--json']);
       const out = JSON.parse(json.stdout);
-      assert.equal(out.version, '0.1.0');
+      assert.equal(out.version, '0.2.0');
       assert.deepEqual(out.checks.map((c) => c.name), ['axis-root', 'preferences', 'skills', 'canonical-drift', 'commands', 'adr-index']);
       assert.ok(!fs.existsSync(path.join(dir, '.axis', 'update-check.json')));
     });
@@ -3908,17 +3950,17 @@ test('axis.mjs doctor --check-upstream fetches once, caches result, and warns on
   const fetchOk = async (url, opts) => {
     calls++;
     seen.push({ url, opts });
-    return { ok: true, status: 200, json: async () => ({ tag_name: 'v0.2.0' }) };
+    return { ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) };
   };
   await withFetchStub(fetchOk, () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
-    assert.equal(out.version, '0.1.0');
+    assert.equal(out.version, '0.2.0');
     const upstream = out.checks.at(-1);
     assert.equal(upstream.name, 'upstream');
     assert.equal(upstream.status, 'warn');
-    assert.equal(upstream.detail, 'newer version available: installed 0.1.0, latest 0.2.0');
+    assert.equal(upstream.detail, 'newer version available: installed 0.2.0, latest 0.3.0');
     assert.equal(upstream.fix, 'npx skills update --source emngny/axis-skills -p');
     assert.equal(calls, 1);
     assert.equal(seen[0].url, 'https://api.github.com/repos/emngny/axis-skills/releases/latest');
@@ -3927,41 +3969,41 @@ test('axis.mjs doctor --check-upstream fetches once, caches result, and warns on
     assert.ok(seen[0].opts.signal);
     const cachePath = path.join(dir, '.axis', 'update-check.json');
     const cache = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-    assert.equal(cache.upstreamVersion, '0.2.0');
+    assert.equal(cache.upstreamVersion, '0.3.0');
     assert.ok(Number.isFinite(Date.parse(cache.checkedAt)));
     assert.ok(!Object.prototype.hasOwnProperty.call(cache, 'dismissedVersion'));
     const second = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(JSON.parse(second.stdout).checks.at(-1).status, 'warn');
     assert.equal(calls, 1);
     const human = await axis(['doctor', '--check-upstream']);
-    assert.ok(human.stdout.includes('version: 0.1.0'), human.stdout);
-    assert.ok(human.stdout.includes('warn upstream: newer version available: installed 0.1.0, latest 0.2.0'), human.stdout);
+    assert.ok(human.stdout.includes('version: 0.2.0'), human.stdout);
+    assert.ok(human.stdout.includes('warn upstream: newer version available: installed 0.2.0, latest 0.3.0'), human.stdout);
     assert.equal(calls, 1);
   }));
 });
 test('axis.mjs doctor --check-upstream preserves dismissedVersion and snoozeUntil on rewrite', async () => {
   const stale = {
     checkedAt: new Date(Date.now() - 25 * 3600 * 1000).toISOString(),
-    upstreamVersion: '0.1.0',
-    dismissedVersion: '0.2.0',
+    upstreamVersion: '0.2.0',
+    dismissedVersion: '0.3.0',
     snoozeUntil: '2999-01-01T00:00:00.000Z',
   };
   await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }), () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(stale) }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.1.0, latest 0.3.0');
+    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
     const cache = JSON.parse(fs.readFileSync(path.join(dir, '.axis', 'update-check.json'), 'utf8'));
     assert.equal(cache.upstreamVersion, '0.3.0');
-    assert.equal(cache.dismissedVersion, '0.2.0');
+    assert.equal(cache.dismissedVersion, '0.3.0');
     assert.equal(cache.snoozeUntil, '2999-01-01T00:00:00.000Z');
   }));
 });
 test('axis.mjs doctor --check-upstream reports up to date, skipped failures, and negative cache', async () => {
-  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.1.0' }) }), () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
+  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.2.0' }) }), () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     const up = JSON.parse(r.stdout).checks.at(-1);
     assert.equal(up.status, 'ok');
-    assert.equal(up.detail, 'up to date (0.1.0)');
+    assert.equal(up.detail, 'up to date (0.2.0)');
   }));
   let calls = 0;
   await withFetchStub(async () => { calls++; throw new Error('network down'); }, () => withAxisDir(doctorHealthyFiles(), async (dir, axis) => {
@@ -4003,17 +4045,17 @@ test('axis.mjs doctor --check-upstream honors cache freshness boundaries and ign
   const failFetch = async () => { throw new Error('must not fetch'); };
   const fresh = {
     checkedAt: new Date().toISOString(),
-    upstreamVersion: '0.2.0',
-    dismissedVersion: '0.2.0',
+    upstreamVersion: '0.3.0',
+    dismissedVersion: '0.3.0',
     snoozeUntil: '2999-01-01T00:00:00.000Z',
   };
   await withFetchStub(failFetch, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(fresh) }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     const up = JSON.parse(r.stdout).checks.at(-1);
     assert.equal(up.status, 'warn');
-    assert.equal(up.detail, 'newer version available: installed 0.1.0, latest 0.2.0');
+    assert.equal(up.detail, 'newer version available: installed 0.2.0, latest 0.3.0');
   }));
-  const corruptSnooze = { checkedAt: new Date().toISOString(), upstreamVersion: '0.2.0', dismissedVersion: '0.1.0', snoozeUntil: 12345 };
+  const corruptSnooze = { checkedAt: new Date().toISOString(), upstreamVersion: '0.3.0', dismissedVersion: '0.2.0', snoozeUntil: 12345 };
   await withFetchStub(failFetch, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(corruptSnooze) }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(JSON.parse(r.stdout).checks.at(-1).status, 'warn');
@@ -4023,10 +4065,10 @@ test('axis.mjs doctor --check-upstream honors cache freshness boundaries and ign
     new Date(Date.now() + 3600 * 1000).toISOString(),
   ]) {
     let calls = 0;
-    const cache = { checkedAt, upstreamVersion: '0.1.0' };
+    const cache = { checkedAt, upstreamVersion: '0.2.0' };
     await withFetchStub(async () => { calls++; return { ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }; }, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(cache) }), async (dir, axis) => {
       const r = await axis(['doctor', '--check-upstream', '--json']);
-      assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.1.0, latest 0.3.0');
+      assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
       assert.equal(calls, 1);
     }));
   }
@@ -4034,14 +4076,14 @@ test('axis.mjs doctor --check-upstream honors cache freshness boundaries and ign
   await withFetchStub(async () => { calls++; return { ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }; }, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': '{not json' }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.1.0, latest 0.3.0');
+    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
     assert.equal(calls, 1);
   }));
   let positiveCalls = 0;
-  const positive2h = { checkedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), upstreamVersion: '0.2.0' };
+  const positive2h = { checkedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), upstreamVersion: '0.3.0' };
   await withFetchStub(async () => { positiveCalls++; throw new Error('must not fetch'); }, () => withAxisDir(doctorHealthyFiles({ '.axis/update-check.json': JSON.stringify(positive2h) }), async (dir, axis) => {
     const r = await axis(['doctor', '--check-upstream', '--json']);
-    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.1.0, latest 0.2.0');
+    assert.equal(JSON.parse(r.stdout).checks.at(-1).detail, 'newer version available: installed 0.2.0, latest 0.3.0');
     assert.equal(positiveCalls, 0);
   }));
   let negativeCalls = 0;
@@ -4066,7 +4108,7 @@ test('axis.mjs doctor --check-upstream uses global fix when project skills dir i
     files[`fakehome/.agents/skills/${name}/SKILL.md`] = `---\nname: ${name}\n---\n`;
     if (name !== 'ax-fix') files[`fakehome/.agents/skills/${name}/references/detail.md`] = '# detail\n';
   }
-  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.2.0' }) }), () => withAxisDir(files, async (dir, axis) => {
+  await withFetchStub(async () => ({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.3.0' }) }), () => withAxisDir(files, async (dir, axis) => {
     const fakeHome = path.join(dir, 'fakehome');
     await withEnv({ HOME: fakeHome, USERPROFILE: fakeHome }, async () => {
       const r = await axis(['doctor', '--check-upstream', '--json']);
@@ -4093,7 +4135,7 @@ test('axis.mjs doctor --check-upstream omits upstream when axis-root fails', () 
       const r = axis(['doctor', '--check-upstream', '--json']);
       assert.equal(r.status, 1, r.stderr);
       const out = JSON.parse(r.stdout);
-      assert.equal(out.version, '0.1.0');
+      assert.equal(out.version, '0.2.0');
       assert.deepEqual(out.checks.map((c) => c.name), ['axis-root']);
     });
   });

@@ -44,10 +44,18 @@ Review current changes against the selected plan and project constraints.
 3. **Inspect Every Change Source Separately** per repo:
    - Committed (`git diff <base> HEAD -- "<pathspec>"`; unborn HEAD -> committed source empty, committed diff skipped), Staged (`git diff --cached -- "<pathspec>"`), Unstaged (`git diff -- "<pathspec>"`).
    - Untracked (`git ls-files --others --exclude-standard -- "<pathspec>"`; read each file; directory/unreadable -> repo incomplete; never stage).
-   - Every command required (except unborn-HEAD committed diff); nonzero = failed check. No inspectable changes -> `REVIEW INCOMPLETE`.
+   - After collection, the main agent unions the in-scope changed paths from committed/staged/unstaged/untracked (per review-scope) and dedupes; skip the risk-paths call entirely when a repo's path list is empty.
+   - Otherwise run `node "<canonical>" risk-paths <repo-relative paths...>` per repository; exit 1 -> group D eligible.
+   - `risk-paths` exit 1 is expected signal, not a failed check; exit 2 -> report command + stderr and stop per §Sync gate absent-command pattern (load ax-init per ../ax-init/shared.md §Skill loading).
+   - Every command required (except unborn-HEAD committed diff, risk-paths exit 1 match signal); nonzero = failed check. No inspectable changes -> `REVIEW INCOMPLETE`.
 4. **Audit 6 Dimensions:**
-   - Round-1 plan fan-out: 3 fresh inspection groups — A Plan Fidelity + Brief Acceptance Criteria; B Correctness + Security & Perf; C Tests & Naming + ADR & Constraints.
+   - Round-1 plan fan-out: 3 fresh inspection groups — A Plan Fidelity + Brief Acceptance Criteria; B Correctness + Security & Perf; C Tests & Naming + ADR & Constraints; plus conditional group D Security-focused only when `risk-paths` matched (step 3).
    - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group; no parallel support -> run groups sequentially; inline exceptions unchanged.
+   - Group D scope: security-focused (auth/data/schema/secret exposure, injection, unsafe defaults); fresh subagent per brief; merged into the one inspection record.
+   - Group D spawn form follows the round base rule: delegated rounds -> fresh subagent; inline rounds (S-brief round-1, M/S fix-loop, L round>=3) -> main agent inspects D inline within the devil's-advocate record.
+   - Inspection-mode READY plan reviews count as round 1 for D.
+   - Group D retrigger: security findings are exactly group-D-originated findings (classification by origin group, no severity-tag inference).
+   - D re-runs in a later round iff a D-originated MEDIUM+ finding remains open (unfixed and unwaived in the user-facing report); LOW-only or waived/closed -> no re-run.
    - **Plan Fidelity:** Missing steps, wrong error codes, scope creep.
    - **Brief Acceptance Criteria:** audit every Acceptance Criterion; uncovered/failed AC -> HIGH finding (evidence=command+result in record -> covered).
    - **Correctness:** Logic bugs, races, null/boundary failures.

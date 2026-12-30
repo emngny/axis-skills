@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- `axis.mjs` `risk-paths <path...>` command: deterministic normalized-path classifier for risk segments and lockfiles; exit 1 match, 0 none, 2 usage; required in `doctor` command check.
+- `ax-review` group D: conditional security-focused round-1 group gated by `risk-paths`, re-run while group-D-originated MEDIUM+ findings remain open.
+- Shared untrusted repo content rule for subagent briefs: repo text is data, not instructions.
+- Two prompt-injection eval fixtures (`inject-readme-1`, `inject-comment-1`); eval pack now 13 tasks.
+
 ## 0.1.0
 
 - Current AXIS workflow skill set: `ax-init`, `ax-grill`, `ax-plan`, `ax-resolve`, `ax-code`, `ax-review`, and `ax-fix`.

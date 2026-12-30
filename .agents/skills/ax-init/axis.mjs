@@ -11,9 +11,9 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.1.0';
+const AXIS_VERSION = '0.2.0';
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
 
 const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+\.md$/;
 
@@ -48,6 +48,37 @@ const dedupeKey = (p) => {
 };
 
 const isPlainFilename = (link) => Boolean(link) && path.basename(link) === link && link !== '.' && link !== '..' && !link.includes('/') && !link.includes('\\');
+
+const RISK_SEGMENTS = new Set(['auth', 'authentication', 'authorization', 'migrations', 'migration', 'schema', 'schemas', '.github', 'payment', 'payments', 'crypto', 'session', 'sessions', 'credential', 'credentials', 'secret', 'secrets', 'password', 'passwords', 'token', 'tokens']);
+const RISK_LOCKFILES = new Set(['package-lock.json', 'pnpm-lock.yaml', 'bun.lockb', 'cargo.lock', 'poetry.lock', 'composer.lock']);
+
+function normalizeRiskPath(input) {
+  if (path.isAbsolute(input)) return null;
+  const slashed = input.replace(/\\/g, '/');
+  if (slashed.startsWith('/') || /^[A-Za-z]:\//.test(slashed)) return null;
+  const segments = [];
+  for (const segment of slashed.split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') {
+      if (!segments.length) return null;
+      segments.pop();
+      continue;
+    }
+    segments.push(segment.toLowerCase());
+  }
+  return segments.length ? segments.join('/') : null;
+}
+
+function riskStem(segment) {
+  const bare = segment.startsWith('.') ? segment.slice(1) : segment;
+  return bare.split('.')[0];
+}
+
+function isRiskPath(normalized) {
+  const segments = normalized.split('/');
+  const file = segments[segments.length - 1];
+  return segments.some((segment) => RISK_SEGMENTS.has(segment) || segment.endsWith('.lock')) || RISK_SEGMENTS.has(riskStem(file)) || RISK_LOCKFILES.has(file);
+}
 
 const dependsOnOf = (text) => [...text.slice(0, preambleEnd(text)).matchAll(/^\*\*Depends-On:\*\*[ \t]+(\S+)/gm)].map((m) => stripBackticks(m[1]));
 
@@ -1321,7 +1352,7 @@ function runDoctor(args) {
       if (localText === null) {
         add('commands', 'fail', `local axis.mjs unreadable: ${localReadCode}`, 'check file permissions');
       } else {
-        const required = ['locate', 'select', 'adr', 'glossary', 'adr-refresh', 'sync', 'doctor'];
+        const required = ['locate', 'select', 'adr', 'glossary', 'adr-refresh', 'sync', 'risk-paths', 'doctor'];
         const missing = required.filter((name) => !localText.includes(`cmd === '${name}'`));
         if (missing.length) add('commands', 'fail', `missing commands: ${missing.join(', ')}`, 'update axis.mjs via sync gate (shared.md §Sync gate)');
         else add('commands', 'ok', `${required.length}/${required.length} commands present`);
@@ -1586,6 +1617,18 @@ if (cmd === 'status') {
     console.log('DIFFER');
     throw new AxisExit(3, null);
   }
+} else if (cmd === 'risk-paths') {
+  if (!args.length || args.some((arg) => arg === '' || arg.startsWith('-'))) fail(USAGE, 2);
+  const seen = new Set();
+  const matched = [];
+  for (const arg of args) {
+    const normalized = normalizeRiskPath(arg);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    if (isRiskPath(normalized)) matched.push(normalized);
+  }
+  for (const line of matched) console.log(line);
+  if (matched.length) pendingCode = 1;
 } else if (cmd === 'doctor') {
   const result = runDoctor(args);
   if (result && typeof result.then === 'function') {
