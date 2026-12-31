@@ -10,14 +10,14 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Locate per `../ax-init/shared.md` §Locate; when shared.md is missing/unreadable or §Locate absent: warn and use compact fallback.
 - Fallback warn strings: `shared.md missing; using compact fallback`; `shared.md §Locate absent; using compact fallback`.
 - Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos; 1 -> `<axis_root>`; multiple -> ask exact path nearest `(Recommended)`; 0 -> load `ax-init` (§Skill loading); read Preferences; stored Preferences apply unasked (announce); cancel -> stop, modify no files.
-- Compact fallback rules: ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all); `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary/adr-refresh/risk-paths command absent -> stop per §Sync gate.
+- Compact fallback rules: ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all); `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent -> stop per §Sync gate.
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
 - Plan selection: run `node "<canonical>" select --json ax-resolve "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`); `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
 - Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
@@ -33,7 +33,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Cancel/unresolved -> stop, modify no files.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked on same-chat-Recommended handoffs only).
 - Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.
 - Compact sync fallback (minimum): `<canonical>` = first existing candidate per `<file>` (`../ax-init/<file>`, `<axis_root>/.agents/skills/ax-init/<file>`, `~/.agents/skills/ax-init/<file>`); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
@@ -56,7 +56,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
 - Objective: audit the DRAFT plan as a zero-context implementer, patch gaps, and set READY.

@@ -12,7 +12,7 @@
 - `Work Dir:` from locate output (absolute as-is, relative to `<axis_root>`, absent -> `<axis_root>/.axis/work`).
 - Stored **Brief:**/**Plan:** links are filenames only in `<work_dir>` root; date/topic and inside-`<work_dir>` checks kept.
 - `shared.md` pointers: §Sync gate candidate order; all missing -> warn + tried paths.
-- Command templates: double-quote every path placeholder (e.g. `"<canonical>"`, `"<axis_root>/.axis/axis.mjs"`).
+- Command templates: double-quote every path placeholder (e.g. `"<canonical>"`, `"<axis_root>/.axis/axis.mjs"`); `<SKILL_DIR>` = directory of the SKILL.md being read.
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Stage precedence
@@ -28,7 +28,7 @@
   `Show diff` prints unified diff, re-asks the same option list with `Keep existing (once)` replacing `Show diff`.
 - Cap <4 -> drop remember variants (`Update axis.mjs (Recommended)`, `Show diff`, `Keep existing`; diff: `Update axis.mjs (Recommended)` / `Keep existing`); typed always-wording still saves it (`Preference saved: axis-sync=<value>`); one-off picks write nothing.
 - Update -> write sibling verbatim; keep/unanswered -> local copy (no re-prompt). Remember saves `axis-sync=update|keep` (`Preference saved: <key>=<value>`); one-off writes nothing. Earlier chat decision -> reuse; pair changed -> re-ask.
-- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further; locate/select/adr/glossary/adr-refresh/risk-paths command absent (first arg locate/select/adr/glossary/adr-refresh/risk-paths AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init.
+- Script missing: load `ax-init` per §Skill loading to create it; command exit nonzero -> stop, report exact path/command/exit, edit nothing further; locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent (first arg locate/select/adr/glossary/adr-refresh/risk-paths/detail AND stderr starts axis: usage:, exit 2) -> stop, report exact command + stderr, load ax-init.
 - Update notice (boundary only; once per chat per `<axisRoot>` via in-memory `update-notice-issued` flag, same scope shape as `sync-warn-issued`): applies after this sync gate in ax-plan/ax-resolve/ax-code/ax-review only; never mid-stage, in ax-fix, or in ax-grill.
 - Preference `axis-update` from loaded context (`## Preferences`; absent = ask; stored `ask` announces nothing at boundary; `off` silences all update notices, boundary and review DONE). Decision fields read by the agent from `<axisRoot>/.axis/update-check.json` (`dismissedVersion`, `snoozeUntil`).
 - Check: resolve `<canonical>` by §Sync gate candidate order and run `node "<canonical>" doctor --check-upstream --json "<axisRoot>"`; canonical missing the flag (exit 2) or core doctor fail -> silent no-notice.

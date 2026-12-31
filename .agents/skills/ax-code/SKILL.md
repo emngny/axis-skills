@@ -10,14 +10,14 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 - Locate per `../ax-init/shared.md` §Locate; when shared.md is missing/unreadable or §Locate absent: warn and use compact fallback.
 - Fallback warn strings: `shared.md missing; using compact fallback`; `shared.md §Locate absent; using compact fallback`.
 - Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos; 1 -> `<axis_root>`; multiple -> ask exact path nearest `(Recommended)`; 0 -> load `ax-init` (§Skill loading); read Preferences; stored Preferences apply unasked (announce); cancel -> stop, modify no files.
-- Compact fallback rules: ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all); `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary/adr-refresh/risk-paths command absent -> stop per §Sync gate.
+- Compact fallback rules: ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all); `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent -> stop per §Sync gate.
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
 - Selection: run `node "<canonical>" select --json ax-code "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate.
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>` (single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`); `ask` -> ask `pool` exact paths (+ `None—provide an exact path (Recommended)`);
   `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
@@ -29,7 +29,7 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 - No records at all (select `route:empty-records`) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
 - DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; returns failing names + root causes. Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
@@ -39,7 +39,7 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 - Script missing -> ../ax-init/shared.md §Sync gate.
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
 - Objective: implement the selected READY plan or S brief exactly, including tests and verification.

@@ -10,14 +10,14 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - Locate per `../ax-init/shared.md` §Locate; when shared.md is missing/unreadable or §Locate absent: warn and use compact fallback.
 - Fallback warn strings: `shared.md missing; using compact fallback`; `shared.md §Locate absent; using compact fallback`.
 - Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos; 1 -> `<axis_root>`; multiple -> ask exact path nearest `(Recommended)`; 0 -> load `ax-init` (§Skill loading); read Preferences; stored Preferences apply unasked (announce); cancel -> stop, modify no files.
-- Compact fallback rules: ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all); `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary/adr-refresh/risk-paths command absent -> stop per §Sync gate.
+- Compact fallback rules: ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all); `Work Dir:` preserve; Brief/Plan links are filenames only in `<work_dir>` root; locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent -> stop per §Sync gate.
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
 - Brief selection: run `node "<canonical>" select --json ax-plan "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
 - `[explicit]`: bare filename or relative path inside `<work_dir>`, absolute path, or cwd-relative path inside `<work_dir>`; prefer locate's absolute `<work_dir>`.
 - `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths names-only, cancel -> stop; `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim.
@@ -28,7 +28,7 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - `action:route`: `route:list-planned` -> `planned[]` empty -> direct `/ax-grill`; non-empty -> list each linked `**Plan:**` path, direct to its next step (status read from linked Plan file); entry without `**Plan:**` -> list brief path, note unlinked, direct to explicit `/ax-plan`.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to subagent if host supports it; subagent returns only concise summary (file paths, symbols, findings). Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
@@ -38,10 +38,10 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - Script missing -> ../ax-init/shared.md §Sync gate.
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
 
 ## Output Template (`<selected_plan_path>`)
-- Detail: references/detail.md §Output Template (`<selected_plan_path>`) — read on first need this stage; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Output Template (`<selected_plan_path>`) — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Output Template"`; missing -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
 - Objective: produce a self-contained dated plan a zero-context developer executes without the brief.

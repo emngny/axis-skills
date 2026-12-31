@@ -11,9 +11,9 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.2.4';
+const AXIS_VERSION = '0.2.5';
 
-const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
+const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | detail <path> <heading> | doctor [--json] [--check-upstream] [startDir]';
 
 const DATED_PLAN_RE = /^02-\d{4}-\d{2}-\d{2}-.+\.md$/;
 
@@ -836,6 +836,35 @@ function glossarySearch(axisRoot, terms) {
   return { matches, found: matches.length > 0 };
 }
 
+function detailSection(filePath, heading) {
+  let text;
+  try { text = fs.readFileSync(filePath, 'utf8'); } catch (err) { fail(`detail: ${filePath}: ${(err && err.message) || 'unreadable'}`, 1); }
+  const lines = text.split(/\r?\n/);
+  const isTemplate = heading === 'Output Template' || heading.startsWith('Output Template (');
+  const matches = (t) => t === `## ${heading}` || (isTemplate && t.startsWith('## Output Template ('));
+  let start = -1;
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (t.startsWith('```')) { fence = !fence; continue; }
+    if (!fence && matches(t)) { start = i; break; }
+  }
+  if (start < 0) fail(`detail: ${filePath}: heading not found: ${heading}`, 1);
+  let end = lines.length;
+  // shortcut: Output Template extracts to EOF (terminal in both real detail files); upgrade to heading-aware parsing if a section is ever appended after it.
+  if (!isTemplate) {
+    fence = false;
+    for (let i = start + 1; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (t.startsWith('```')) { fence = !fence; continue; }
+      if (!fence && t.startsWith('## ')) { end = i; break; }
+    }
+  }
+  const section = lines.slice(start, end);
+  while (section.length && section[section.length - 1] === '') section.pop();
+  return section.join('\n');
+}
+
 const SELECT_POOLS = {
   plan: (r) => r.kind === 'LOCKED_BRIEF' && r.eligible === true,
   resolve: (r) => r.kind === 'DRAFT_PLAN' && r.eligible === true,
@@ -1450,8 +1479,8 @@ function runDoctor(args) {
       if (localText === null) {
         add('commands', 'fail', `local axis.mjs unreadable: ${localReadCode}`, 'check file permissions');
       } else {
-        const required = ['locate', 'select', 'adr', 'glossary', 'adr-refresh', 'sync', 'risk-paths', 'doctor'];
-        const missing = required.filter((name) => !localText.includes(`cmd === '${name}'`));
+        const required = ['locate', 'select', 'adr', 'glossary', 'adr-refresh', 'sync', 'risk-paths', 'doctor', 'detail'];
+        const missing = required.filter((name) => !new RegExp(`^\\s*\\} else if \\(cmd === '${name}'\\)`, 'm').test(localText));
         if (missing.length) add('commands', 'fail', `missing commands: ${missing.join(', ')}`, 'update axis.mjs via sync gate (shared.md §Sync gate)');
         else add('commands', 'ok', `${required.length}/${required.length} commands present`);
       }
@@ -1638,6 +1667,11 @@ if (cmd === 'status') {
   if (args.slice(1).some((arg) => arg.startsWith('-'))) fail(USAGE, 2);
   const axisRoot = path.resolve(args[1]);
   console.log(JSON.stringify(glossarySearch(axisRoot, args.slice(2))));
+} else if (cmd === 'detail') {
+  if (args.length !== 2 || args[0].startsWith('-') || args[1].startsWith('-')) fail(USAGE, 2);
+  const heading = args[1].trim();
+  if (!heading) fail(USAGE, 2);
+  console.log(detailSection(path.resolve(args[0]), heading));
 } else if (cmd === 'discover') {
   if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
   const json = args[0] === '--json';

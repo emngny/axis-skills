@@ -69,7 +69,7 @@ test('each skill keeps detail pointers and a references/detail.md file', () => {
     const detail = fs.readFileSync(detailPath, 'utf8');
     const headings = DETAIL_HEADINGS[name];
     for (const heading of headings) {
-      assert.ok(skillLines.some((line) => line.startsWith('- Detail:') && line.includes('references/detail.md') && line.includes(heading)), `${name}: detail pointer token missing for ${heading}`);
+      assert.ok(skillLines.some((line) => line.startsWith('- Detail:') && line.includes('references/detail.md') && line.includes(heading) && line.includes('read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md"') && line.includes(`"${heading.split(' (')[0]}"`)), `${name}: detail pointer token missing for ${heading}`);
       assert.ok(detail.includes(`## ${heading}\n`), `${name}: detail.md missing section ${heading}`);
     }
     const pointerCount = skillLines.filter((line) => line.startsWith('- Detail:')).length;
@@ -454,18 +454,18 @@ test('shared Locate block and compact fallback stay consistent across skills', (
   }
 });
 test('locate/select consumption: pointer, shared lines, sync-gate absent rule, selection actions', () => {
-  const ptrTokens = ['Locate per `../ax-init/shared.md` §Locate', 'locate/select/adr/glossary/adr-refresh/risk-paths command absent', 'stop per §Sync gate.'];
+  const ptrTokens = ['Locate per `../ax-init/shared.md` §Locate', 'locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent', 'stop per §Sync gate.'];
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assertTokens(content, ptrTokens, `${name}: shared Locate pointer tokens missing`);
-    assert.ok(content.includes('locate/select/adr/glossary/adr-refresh/risk-paths command absent') && content.includes('shared.md missing; using compact fallback') && content.includes('shared.md §Locate absent; using compact fallback'), `${name}: locate/select + warn tokens missing`);
+    assert.ok(content.includes('locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent') && content.includes('shared.md missing; using compact fallback') && content.includes('shared.md §Locate absent; using compact fallback'), `${name}: locate/select + warn tokens missing`);
   }
   const sharedLines = sharedText().split(/\r?\n/);
   assertTokens(sharedText(), ['Locate: node "<canonical>" locate --json', 'candidate order §Sync gate'], 'shared Locate locate-command tokens missing');
   assertTokens(sharedText(), ['1 match -> axisRoot from locate output', 'Multiple -> ask exact path'], 'shared Locate match-resolution tokens missing');
   assertTokens(sharedText(), ['Preferences from locate output', 'stored key applies unasked'], 'shared Locate preferences tokens missing');
   assertTokens(sharedText(), ['`Work Dir:` from locate output', 'absent -> `<axis_root>/.axis/work`'], 'shared Locate work-dir tokens missing');
-  assertTokens(sharedSection('Sync gate').join('\n'), ['locate/select/adr/glossary/adr-refresh/risk-paths command absent', 'axis: usage:', 'exit 2', 'load ax-init'], 'shared Sync gate: locate/select absent extension missing');
+  assertTokens(sharedSection('Sync gate').join('\n'), ['locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent', 'first arg locate/select/adr/glossary/adr-refresh/risk-paths/detail AND', 'axis: usage:', 'exit 2', 'load ax-init'], 'shared Sync gate: locate/select absent extension missing');
   const sel = (name) => fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     assert.ok(sel(name).includes(`node "<canonical>" select --json ${name} "<work_dir>" [explicit]`), `${name}: select invocation missing`);
@@ -591,7 +591,7 @@ test('compact fallback and shared pointer are identical across the five Locate s
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const section = blocks[i].join('\n');
-    assertTokens(section, ['../ax-init/shared.md', 'locate/select/adr/glossary/adr-refresh/risk-paths command absent', 'stop per §Sync gate.'], `${name}: shared Locate pointer missing`);
+    assertTokens(section, ['../ax-init/shared.md', 'locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent', 'stop per §Sync gate.'], `${name}: shared Locate pointer missing`);
     assert.ok(section.includes('shared.md missing; using compact fallback') && section.includes('shared.md §Locate absent; using compact fallback'), `${name}: compact fallback warn strings missing`);
     assert.ok(!section.includes('### Mini-Locate'), `${name}: Mini-Locate heading must be removed`);
     for (const token of tokens) assert.match(section, token, `${name}: compact fallback missing ${token}`);

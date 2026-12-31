@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+
+- `axis.mjs` `detail <path> <heading>`: prints one `##` section of a detail.md file (plain text, stops at the next heading; `Output Template` extracts through EOF and matches placeholder-variant headings). Missing file/heading exits 1 with `detail: ...` stderr; bad args exit 2 with USAGE.
+- `axis.mjs` doctor required-command list (now 9) and the shared.md sync-gate absent-command string include `detail`; skills stop per §Sync gate when an installed copy lacks it.
+- Skill detail pointers now read the needed section via the `detail` command instead of the whole detail.md file; missing detail still warns and continues with compact rules.
+
 ## 0.2.4
 
 - `axis.mjs` `sync --diff`: large files are now anchored on shared line blocks instead of degrading to whole-file delete/add when the changed middle exceeds the diff size ceiling. Outputs at/under the ceiling unchanged.
