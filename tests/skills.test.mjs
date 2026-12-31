@@ -196,6 +196,13 @@ test('each skill has valid frontmatter', () => {
     for (const pin of negativePins[name]) {
       assert.ok(description.includes(pin), `${name}: description token missing: ${pin}`);
     }
+    for (const line of frontmatter) {
+      assert.ok(!line.includes('\t'), `${name}: frontmatter line contains tab (invalid YAML)`);
+      const sep = line.indexOf(': ');
+      assert.ok(sep > 0, `${name}: frontmatter line is not key: value: ${line.slice(0, 40)}`);
+      const value = line.slice(sep + 2);
+      assert.ok(!value.includes(': ') && !value.endsWith(':') && !value.includes(' #'), `${name}: frontmatter value is not a valid YAML plain scalar: ${line.slice(0, 60)}`);
+    }
   }
 });
 test('ax-code resumes only a READY-origin implementation', () => {
