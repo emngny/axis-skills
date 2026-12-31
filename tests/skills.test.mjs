@@ -75,7 +75,7 @@ test('each skill keeps detail pointers and a references/detail.md file', () => {
     const pointerCount = skillLines.filter((line) => line.startsWith('- Detail:')).length;
     assert.equal(pointerCount, headings.length, `${name}: pointer count differs from headings map`);
     for (const line of skillLines.filter((l) => l.startsWith('- Detail:'))) {
-      assert.ok(line.includes('missing/unreadable -> warn detail.md missing; using compact rules'), `${name}: detail pointer warn suffix missing`);
+      assert.ok(line.includes('missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops)'), `${name}: detail pointer warn suffix missing`);
     }
     assert.ok(!skill.includes('missing -> stop'), `${name}: missing-detail hard-stop clause must be absent`);
     const compactIdx = skillLines.findIndex((l) => l.trim() === '## Compact Rules');
@@ -117,7 +117,7 @@ test('missing detail warns and compact rules survive without detail body', () =>
       assert.ok(!skill.includes('missing -> stop'), `${name}: missing-detail hard-stop clause remains`);
       assert.ok(!skill.includes(`<skills_dir>/${name}/references/detail.md`), `${name}: absolute detail stop path remains`);
       assert.ok(skill.includes('## Compact Rules') && skill.includes('detail.md missing; using compact rules'), `${name}: compact rules section tokens missing`);
-      assertTokens(skill, ['Missing/unreadable detail.md -> warn', '`detail.md missing; using compact rules` and continue.'], `${name}: compact rules continue wording missing`);
+      assertTokens(skill, ['Missing/unreadable detail.md -> warn', '`detail.md missing; using compact rules` and continue (heading-not-found stops).'], `${name}: compact rules continue wording missing`);
       for (const heading of DETAIL_HEADINGS[name]) {
         const body = detailSectionBody(detailText, DETAIL_HEADINGS[name], heading);
         assert.ok(body.length > 0, `${name}: fixture detail body empty for ${heading}`);
@@ -513,7 +513,7 @@ test('Skill loading chain canonical contract lives in shared.md', () => {
   for (const token of [/native question tool/, /\(Recommended\)/, /plain text/]) {
     assert.match(loading, token, `shared Skill loading: ask-user token missing ${token}`);
   }
-  assertTokens(loading, ['ax-fix exempt: no detail.md, no warn'], 'shared Skill loading: ax-fix exemption missing');
+  assertTokens(loading, ['ax-fix exempt: no detail.md, no warn', 'continue (heading-not-found stops) (ax-fix exempt:'], 'shared Skill loading: ax-fix exemption missing');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assertTokens(content, ['ALWAYS ask user questions per', '../ax-init/shared.md'], `${name}: ask-user shared pointer missing`);
@@ -1408,7 +1408,7 @@ test('skills auto-invoke ax-init on missing context or axis.mjs and ax-init sync
   assert.ok(locate.match(/load `ax-init` via §Skill loading and initialize/), 'shared Locate: missing auto ax-init rule');
   const sync = sharedSection('Sync gate').join('\n');
   assert.match(sharedSection('Skill loading').join('\n'), /missing\/unreadable detail\.md -> warn/, 'shared Skill loading: unreadable degrade missing');
-  for (const token of [/Script missing/, /create it/, /exit nonzero -> stop/, /report exact path\/command\/exit/, /edit nothing further/, /exception: detail read unreadable/, /`detail:` read error/, /heading-not-found still stops/]) {
+  for (const token of [/Script missing/, /create it/, /exit nonzero -> stop/, /report exact path\/command\/exit/, /edit nothing further/, /exception: detail read unreadable/, /`detail:` read error/, /heading-not-found still stops/, /stderr includes `heading not found`/]) {
     assert.match(sync, token, `shared Sync gate: missing ${token}`);
   }
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
@@ -1502,7 +1502,7 @@ test('ax-review guards Commit & Push on default branch', () => {
   assert.ok(review.match(/Default\-branch.*precedes.*push\-default\-branch/), 'ax-review: guard precedence missing');
   assert.ok(review.match(/`main`, `master`, or matches `origin\/HEAD`/), 'ax-review: default-branch check missing');
   assert.ok(review.match(/blocked.*push=skipped:/), 'ax-review: blocked skip missing');
-  assertTokens(review, ['legacy `allowed`', 'ask row below', 'never pushes unasked'], 'ax-review: allowed must ask missing');
+  assertTokens(review, ['legacy `allowed`', 'unknown/legacy', 'ask row below', 'never pushes unasked'], 'ax-review: allowed must ask missing');
   assert.ok(!review.includes('Push anyway and remember'), 'ax-review: placebo push-remember option remains');
   assert.ok(review.match(/Keep local commit only \(Recommended\)/), 'ax-review: keep local commit option missing');
   assert.ok(review.match(/Push to <branch> anyway/), 'ax-review: push override option missing');
@@ -1558,11 +1558,12 @@ test('ax-review inspection mode is explicit-READY-only', () => {
 });
 test('ax-fix defines the trivial fast path and escalation', () => {
   const fix = skillFullText('ax-fix');
-  assertTokens(fix, ['Tier A iff files<=1 AND steps<=2', 'Tier B iff (files<=3 AND steps<=4) AND NOT Tier A', 'Else (files>3 OR steps>4) -> `ax-grill`', 'files>=1 required', '0 files -> `ax-grill`', 'verification retries (step 3, at most 3 fix attempts) do NOT count toward the step ceiling', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', 'Tier B requires a runnable verification command', 'make no commit and no push', 'commit preferences apply only after successful verification', 'self-reviewed', '`commit-push` -> commit and push', 'push-default-branch=ask', 'skip push on default branch, keep commit', 'push=skipped: default branch preference', 'legacy `allowed`', 'detached HEAD -> skip push, keep commit', 'Only when a push would otherwise occur', 'unknown', 'Keep local commit only (Recommended)', 'Push to <branch> anyway (this once)', 'trivial fix per Hard Gates scope', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
+  assertTokens(fix, ['Tier A iff files<=1 AND steps<=2', 'Tier B iff (files<=3 AND steps<=4) AND NOT Tier A', 'Else (files>3 OR steps>4) -> `ax-grill`', 'files>=1 required', '0 files -> `ax-grill`', 'verification retries (step 3, at most 3 fix attempts) do NOT count toward the step ceiling', 'no new test needed', 'security, auth, data-loss/schema, or public-API impact', 'load `ax-grill` per `../ax-init/shared.md` §Skill loading', 'Explicit `/ax-fix` call is consent', 'at most 3 fix attempts total', 'no verification command found', 'Tier B requires a runnable verification command', 'make no commit and no push', 'commit preferences apply only after successful verification', 'self-reviewed', '`commit-push` -> commit and push', 'push-default-branch=ask', 'skip push on default branch, keep commit', 'push=skipped: default branch preference', 'legacy `allowed`', 'detached HEAD -> skip push, keep commit', 'Only when a push would otherwise occur', 'unknown', 'Keep local commit only (Recommended)', 'Push to <branch> anyway (this once)', 'push=skipped: no origin/detached', 'push=<ok|skipped|failed: reason>', 'plain-text options', 'trivial fix per Hard Gates scope', 'without brief, plan, review artifact, or `axis.mjs` writes'], 'ax-fix: trivial fast path tokens missing');
   assert.ok(!fix.includes('and remember'), 'ax-fix: remember variant must stay absent');
   const fixLines = fix.split(/\r?\n/);
   assert.ok(fixLines.some((l) => l.startsWith('7. Only when a push would otherwise occur')), 'ax-fix: gate must sit on step 7 header line');
   assert.ok(fixLines.some((l) => l.includes('report `push=skipped: default branch`.')), 'ax-fix: ask-row skip report missing');
+  assert.ok(fixLines.some((l) => l.includes('plain-text options') && l.includes('report `push=skipped: default branch`')), 'ax-fix: plain-text fallback report missing');
 });
 test('skills honor persistent preferences from context.md', () => {
   const texts = Object.fromEntries(EXPECTED_SKILLS.map((name) => [name, skillFullText(name)]));

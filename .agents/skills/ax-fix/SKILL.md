@@ -30,12 +30,13 @@ description: Apply a trivial fix (<=3 files, <=4 steps) with verification and no
 2. Edit within tier ceilings: Tier A one file and at most two discrete edit steps; Tier B at most three files and at most four discrete edit steps.
 3. Verify with the targeted test/lint command; on failure retry with at most 3 fix attempts total, then stop (make no commit and no push) and report error output + diff.
 4. Tier A no runnable check command -> inspect the diff and report `no verification command found`; Tier B never reaches this step (no command -> ax-grill at scope gate).
-5. Completion: summarize changed files, verification command + exit status, and commit result. Tier B summary also states the diff was self-reviewed (checked against intent). Summary target: <=120 words (soft).
+5. Completion: summarize changed files, verification command + exit status, commit result, and `push=<ok|skipped|failed: reason>` when a push was attempted or guard-skipped. Tier B summary also states the diff was self-reviewed (checked against intent). Summary target: <=120 words (soft).
 6. Stored `commit` preference applies only after successful verification and when present: `never` -> no commit; `commit` -> commit; `commit-push` -> commit and push; absent/ask -> leave working tree, no prompt.
 7. Only when a push would otherwise occur (commit-push): default-branch guard precedes stored `push-default-branch`: default branch = `main`, `master`, or matches `origin/HEAD`.
    Stored `blocked` -> skip push on default branch, keep commit, report `push=skipped: default branch preference`.
    Absent/`ask` (`push-default-branch=ask`)/unknown/legacy `allowed` on default branch -> ask `Keep local commit only (Recommended)` / `Push to <branch> anyway (this once)`; keep/unanswered -> skip push, report `push=skipped: default branch`.
-   No `origin` or detached HEAD -> skip push, keep commit.
+   No question tool -> plain-text options; unanswered -> keep local, report `push=skipped: default branch`.
+   No `origin` or detached HEAD -> skip push, keep commit, report `push=skipped: no origin/detached`.
 
 ## Subagents
 - DELEGATE token-heavy read/search/verification tasks (broad exploration, verbose test/diff analysis) to a subagent if the host supports it.

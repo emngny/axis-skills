@@ -2996,6 +2996,7 @@ test('axis.mjs select --json covers zero-pool routes and recovery', () => {
     const out = JSON.parse(r.stdout);
     assert.equal(out.action, 'route');
     assert.equal(out.route, '/ax-plan');
+    assert.deepEqual(out.repair, []);
   });
   withAxisDir({ '02-2026-01-01-draft-plan.md': '# Plan\n**Status:** DRAFT\n' }, (dir, axis) => {
     const codeRun = axis(['select', '--json', 'code', dir]);

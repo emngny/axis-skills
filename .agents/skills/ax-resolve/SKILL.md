@@ -15,10 +15,10 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when checking rea
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 - Selection skeleton: shared §Artifact writing ### Selection; specifics below.
 - `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`).
 - `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
@@ -36,7 +36,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when checking rea
 - Cancel/unresolved -> stop, modify no files.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked on same-chat-Recommended handoffs only).
 - Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.
 - Compact sync fallback: `<canonical>` = first candidate for `<file>` (degrade: sibling, project .agents, global .agents; full order in shared §Sync gate); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
@@ -59,7 +59,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when checking rea
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 
 ## Compact Rules
 - Objective: audit the DRAFT plan (or re-audit a READY plan) as a zero-context implementer, patch gaps, and set READY.
@@ -67,4 +67,4 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when checking rea
 - Gates: no implementation code; never READY with critical ambiguity; no inline audit when a subagent tool exists; mandatory inspection record; keep DRAFT on incomplete; Audit again stays inline.
 - UNREADABLE_ENTRY -> report reason verbatim, instruct manual removal of duplicate Status lines, agent edits no file content, rerun discover/select.
 - route:repair-only -> list repair paths, ask explicit pick, then admitted-repair-only flow for the picked record (STALE: step 5 search; BLOCKED: Depends-On repair; UNREADABLE: manual Status fix, rerun discover/select).
-- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.
+- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue (heading-not-found stops).

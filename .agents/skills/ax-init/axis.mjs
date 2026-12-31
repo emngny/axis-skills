@@ -893,6 +893,7 @@ function selectDecision(skill, workDir, explicit) {
     planned: [],
     recovery: [],
     candidates: [],
+    repair: [],
     explicit: null,
     explicitError: null,
     reason: null,

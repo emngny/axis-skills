@@ -15,10 +15,10 @@ description: Implement a READY plan or locked S brief with its required tests an
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 - Selection skeleton: shared §Artifact writing ### Selection; specifics below.
 - `auto-select` note: single `LOCKED_S_BRIEF` auto-selects like `READY_PLAN`; `ask` -> ask `pool` exact paths (+ `None—provide an exact path (Recommended)`).
 - `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
@@ -29,7 +29,7 @@ description: Implement a READY plan or locked S brief with its required tests an
 - No records at all (select `route:empty-records`) -> dated brief `candidates` first (filter `01-` + eligible); none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 - DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; returns failing names + root causes. Caveman-style per shared §Subagent sessions. Prompt per §Subagent sessions contract.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
@@ -39,11 +39,11 @@ description: Implement a READY plan or locked S brief with its required tests an
 - Script missing -> ../ax-init/shared.md §Sync gate.
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
 
 ## Compact Rules
 - Objective: implement the selected READY plan or S brief exactly, including tests and verification.
 - Steps: select; run check-deps and verify READY/marker; set IN_PROGRESS --marker-ready; reuse baseline; execute Atomic Steps in order; run verification commands; cap fixes at 3 per round (resettable); set READY_FOR_REVIEW; report and handoff.
 - S brief Steps: set-status "<selected brief path>" IN_PROGRESS before edits; READY_FOR_REVIEW on pass; fix-first -> IN_PROGRESS before fix edit; READY_FOR_REVIEW stop/fail -> IN_PROGRESS recovery prompt.
 - Gates: no scope creep, branches, or commits during implementation; never mark DONE; stop on blocker or contradiction; unit tests or Test Waiver required; S bounds trigger partial-code stop.
-- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.
+- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue (heading-not-found stops).
