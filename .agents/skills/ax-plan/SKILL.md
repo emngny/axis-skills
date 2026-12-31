@@ -34,7 +34,7 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to subagent if host supports it; subagent returns only concise summary (file paths, symbols, findings). Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.
-- Compact sync fallback (minimum): `<canonical>` = first existing candidate per `<file>` (`../ax-init/<file>`, `<axis_root>/.agents/skills/ax-init/<file>`, `~/.agents/skills/ax-init/<file>`); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
+- Compact sync fallback: `<canonical>` = first candidate for `<file>` (degrade: sibling, project .agents, global .agents; full order in shared §Sync gate); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
 - Compact sync fallback rules: drift prompt: Update axis.mjs (Recommended), Show diff, Keep existing; update -> `Preference applied: axis-sync=update`; remember via always-wording -> `Preference saved: <key>=<value>`; keep/unanswered -> local copy; update error -> stop, report path/error.
 - Script missing -> ../ax-init/shared.md §Sync gate.
 

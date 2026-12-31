@@ -899,7 +899,7 @@ test('shared.md canonical resolution defines candidate order and sync check skip
 test('sync invocation lines use canonical resolution token', () => {
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    for (const token of [/<canonical>.*\-\-diff.*<axis_root>/, /`<canonical>` = first existing candidate/, /§Sync gate/, /Compact sync fallback/, /using embedded sync gate/, /Script missing/, /Preference applied: axis-sync=update/, /Preference saved: <key>=<value>/, /keep\/unanswered -> local copy/, /update error -> stop, report path\/error/]) {
+    for (const token of [/<canonical>.*\-\-diff.*<axis_root>/, /`<canonical>` = first candidate for/, /§Sync gate/, /Compact sync fallback/, /using embedded sync gate/, /Script missing/, /Preference applied: axis-sync=update/, /Preference saved: <key>=<value>/, /keep\/unanswered -> local copy/, /update error -> stop, report path\/error/]) {
       assert.match(content, token, `${name}: missing ${token}`);
     }
     assert.ok(content.indexOf('Update axis.mjs (Recommended), Show diff, Keep existing') >= 0, `${name}: joined sync options missing`);
@@ -908,10 +908,25 @@ test('sync invocation lines use canonical resolution token', () => {
   }
   const syncLines = ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review'].map((name) =>
     fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/).filter((line) => line.startsWith('- Compact sync fallback')));
-  assert.equal(syncLines[0].length, 2, 'ax-plan: minimum sync fallback must be exactly 2 lines');
-  assert.ok(syncLines[0][0].includes('Compact sync fallback (minimum)'), 'ax-plan: sync (minimum) label missing');
-  assert.ok(syncLines[0][0].indexOf('../ax-init/<file>') < syncLines[0][0].indexOf('<axis_root>/.agents/skills/ax-init/<file>') && syncLines[0][0].indexOf('<axis_root>/.agents/skills/ax-init/<file>') < syncLines[0][0].indexOf('~/.agents/skills/ax-init/<file>'), 'ax-plan: sync candidate order missing');
-  for (let i = 1; i < syncLines.length; i++) assert.deepEqual(syncLines[i], syncLines[0], 'minimum sync fallback lines differ across sync skills');
+  assert.equal(syncLines[0].length, 2, 'ax-plan: compact sync fallback must be exactly 2 lines');
+  assert.ok(syncLines[0][0].includes('degrade: sibling, project .agents, global .agents'), 'ax-plan: sync degrade shorthand missing');
+  assert.ok(syncLines[0][0].includes('full order in shared §Sync gate'), 'ax-plan: sync full-order pointer missing');
+  for (let i = 1; i < syncLines.length; i++) assert.deepEqual(syncLines[i], syncLines[0], 'compact sync fallback lines differ across sync skills');
+  const syncSection = sharedSection('Sync gate').join('\n');
+  let prev = -1;
+  for (const p of [
+    '../ax-init/<file>', '<axis_root>/.agents/skills/ax-init/<file>', '<axis_root>/.opencode/skills/ax-init/<file>',
+    '<axis_root>/.claude/skills/ax-init/<file>', '<axis_root>/.cursor/skills/ax-init/<file>', '<axis_root>/.codex/skills/ax-init/<file>',
+    '<axis_root>/.gemini/skills/ax-init/<file>', '<axis_root>/.agent/skills/ax-init/<file>', '~/.agents/skills/ax-init/<file>',
+    '~/.config/opencode/skills/ax-init/<file>', '~/.claude/skills/ax-init/<file>', '~/.cursor/skills/ax-init/<file>',
+    '~/.codex/skills/ax-init/<file>', '~/.gemini/skills/ax-init/<file>', '~/.gemini/config/skills/ax-init/<file>',
+  ]) {
+    const idx = syncSection.indexOf(p);
+    assert.ok(idx > prev, `shared Sync gate: candidate path missing or out of order ${p}`);
+    prev = idx;
+  }
+  assert.ok(syncSection.includes('candidates (1) and (9)-(15) only'), 'shared Sync gate: unresolved-candidate rule missing');
+  assert.ok(syncSection.includes('candidates (2)-(15) winner announced'), 'shared Sync gate: winner announcement range missing');
 });
 test('ax-grill asks one frontier question at a time until zero open points', () => {
   const grill = skillFullText('ax-grill');
