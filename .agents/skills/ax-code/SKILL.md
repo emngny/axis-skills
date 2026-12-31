@@ -1,6 +1,6 @@
 ---
 name: ax-code
-description: Implement a READY plan or S brief with tests. Use when asked to execute a plan or code. Do NOT use when plan is DRAFT (ax-resolve) or absent (ax-plan; LOCKED S briefs excepted) or READY_FOR_REVIEW or DONE (ax-review).
+description: Implement a READY plan or locked S brief with its required tests and verification. Use when executing a plan. Do NOT use when plan is DRAFT (ax-resolve) or absent (ax-plan; LOCKED S briefs excepted) or IN_PROGRESS except recovery/resume prompts or READY_FOR_REVIEW or DONE (ax-review).
 ---
 
 # Skill: ax-code (Strict Plan Execution)
@@ -43,7 +43,7 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 
 ## Compact Rules
 - Objective: implement the selected READY plan or S brief exactly, including tests and verification.
-- Steps: select; run check-deps and verify READY/marker; set IN_PROGRESS --marker-ready; reuse baseline; execute Atomic Steps in order; run verification commands; cap fixes at 3; set READY_FOR_REVIEW; report and handoff.
+- Steps: select; run check-deps and verify READY/marker; set IN_PROGRESS --marker-ready; reuse baseline; execute Atomic Steps in order; run verification commands; cap fixes at 3 per round (resettable); set READY_FOR_REVIEW; report and handoff.
 - S brief Steps: set-status "<selected brief path>" IN_PROGRESS before edits; READY_FOR_REVIEW on pass; fix-first -> IN_PROGRESS before fix edit; READY_FOR_REVIEW stop/fail -> IN_PROGRESS recovery prompt.
 - Gates: no scope creep, branches, or commits during implementation; never mark DONE; stop on blocker or contradiction; unit tests or Test Waiver required; S bounds trigger partial-code stop.
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.

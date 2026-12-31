@@ -6,6 +6,7 @@
 - Host-subagents bypass at code->review restricted to selected S briefs; plans fall through to the fresh-chat gate (ADR-0033 alignment).
 - `axis.mjs`: brief `PLANNED` status is terminal for `set-status` (no exit to `LOCKED`); `complete` rollup exception documented.
 - ADR-0051 amends stale clauses in ADR-0022, ADR-0035, ADR-0040, ADR-0045, and ADR-0046 (ax-fix tiers, routing consumption, missing-detail warn-and-continue, 13-task eval pack).
+- Prose consistency: canonical skill titles/frontmatter, glossary definition fixes, README/guide M-path and zero-pool wording harmonized.
 
 ## 0.2.6
 

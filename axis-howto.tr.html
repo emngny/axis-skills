@@ -334,7 +334,7 @@
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). L planlar için <code>/ax-resolve</code> sonrasında ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-resolve ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir. S brief'ler /ax-review'a kadar aynı sohbette kalır.</p>
+        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). L planlar için <code>/ax-resolve</code> sonrasında ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-plan ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir. S brief'ler /ax-review'a kadar aynı sohbette kalır.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
@@ -425,7 +425,7 @@
 
       <div id="sc-review" class="scenario-panel" role="tabpanel" aria-labelledby="tab-sc-review" tabindex="0">
         <div class="scenario-title">Mevcut Değişiklikleri veya PR'ı Denetleme</div>
-        <div class="scenario-desc">Mevcut değişiklikleri veya PR'ı incelemek için AXIS kurulumu gereklidir. Kurulum yoksa <code>/ax-init</code> çalıştır. İncelenebilir iş READY_FOR_REVIEW plan veya READY_FOR_REVIEW S brief'tir; ikisi de yoksa brief'i kontrol et: adımları eksik S brief /ax-grill'e yönlendirilir (durum değişmez); brief de yoksa önce <code>/ax-grill</code> çalıştır; aksi halde planı <code>/ax-plan</code> ile oluştur. Durum değiştiren bir review için plan <code>READY_FOR_REVIEW</code> olmalıdır; durumu değiştirmeden <code>READY</code> planı incelemek için o planın tam yolunu <code>/ax-review</code> ile açıkça seçin.</div>
+        <div class="scenario-desc">Mevcut değişiklikleri veya PR'ı incelemek için AXIS kurulumu gereklidir. Kurulum yoksa <code>/ax-init</code> çalıştır. İncelenebilir iş READY_FOR_REVIEW plan veya READY_FOR_REVIEW S brief'tir; ikisi de yoksa brief'i kontrol et: adımları eksik S brief /ax-grill'e yönlendirilir (durum değişmez); brief de yoksa önce <code>/ax-grill</code> çalıştır; aksi halde kilitli S brief <code>/ax-code</code>'a yönlendirilir, değilse planı <code>/ax-plan</code> ile oluştur. Durum değiştiren bir review için plan <code>READY_FOR_REVIEW</code> olmalıdır; durumu değiştirmeden <code>READY</code> planı incelemek için o planın tam yolunu <code>/ax-review</code> ile açıkça seçin.</div>
         <div class="scenario-flow">
           <span class="flow-chip">/ax-review</span>
         </div>

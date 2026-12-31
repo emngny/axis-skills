@@ -403,7 +403,7 @@ test('ax-review missing-steps route, ax-init subdirectory root ask, and README b
   assert.ok(readme.includes('/ax-fix'), 'README: /ax-fix missing');
   assert.ok(readme.includes('skills-7'), 'README: skills-7 badge missing');
   assert.ok(fs.readFileSync(path.join(ROOT, 'assets', 'axis-workflow.svg'), 'utf8').includes('/ax-fix'), 'SVG: /ax-fix missing');
-  for (const name of ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-review', 'ax-fix']) {
+  for (const name of ['ax-init', 'ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review', 'ax-fix']) {
     const skill = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     const descriptionLine = skill.split(/\r?\n/).find((line) => line.startsWith('description: '));
     assert.ok(descriptionLine, `${name}: SKILL.md description line missing`);

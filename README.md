@@ -61,7 +61,7 @@ npx skills update --source emngny/axis-skills -g
 
 `--source emngny/axis-skills` limits the update to AXIS skills. `-p` updates project-scoped skills; `-g` updates global skills. Updates only work for skills installed with `npx skills add emngny/axis-skills`; manually copied files are not tracked and will not update.
 
-Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer release exists. Boundary update notices use the same check with the 24h cache and ask before showing the exact update command; `axis-update: off` silences them.
+Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer release exists. Boundary update notices use the same check with the 24h cache and ask once; choosing Update now shows the exact update command first, then runs it; `axis-update: off` silences them.
 
 ## Supported environments
 
@@ -111,7 +111,7 @@ There are great agent skill packs out there. Here is where AXIS intentionally dr
 | **Multi-repo Git review** | Explicit `Repository Review Bases`, ref/commit verification & source separation | Branch/PR-oriented review | General code review skills |
 | **Footprint & setup** | **7 standalone skills**, zero dependencies (`npx skills add`) | Larger ecosystem with plugins & broader skill catalog | Popular, lightweight standalone skills |
 | **Token & chat hygiene** | Size-based fresh-chat handoffs (S same-chat; M before review; L before code & review) + lazy `ADR Index` + compact self-sufficient skills + soft word budgets | Thorough multi-stage flow (heavier on tokens for small tasks) | Lightweight by design |
-| **Small-task escape hatch** | `/ax-fix` (<=3 files, <=4 steps, no brief/plan/review) + `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve merged in one chat) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
+| **Small-task escape hatch** | `/ax-fix` (<=3 files, <=4 steps, no brief/plan/review) + `S short path` (<=2 files, <=4 steps) + `M path` (<=5 files, <=8 steps, plan+resolve+code in one chat, fresh chat before review) + explicit `S exception` | Full workflow unless trimmed manually | Built for fast individual steps |
 | **Best fit** | Teams & builders who want strict gates, clean artifacts, and serious Git review | Developers who want a full opinionated TDD ecosystem | Developers who want speed with minimal structure |
 
 *Projects evolve fast — this compares each repo's primary design focus as of December 2026.*

@@ -3,7 +3,7 @@ name: ax-review
 description: Review changes against plan and brief. Use when asked to review changes. Do NOT use when plan is DRAFT (ax-resolve) or nothing else is READY_FOR_REVIEW (zero-pool routes follow select next); a READY plan is inspection-only (ax-review).
 ---
 
-# Skill: ax-review (Diff & Plan Audit)
+# Skill: ax-review (Diff & Plan Inspection)
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
@@ -26,7 +26,7 @@ description: Review changes against plan and brief. Use when asked to review cha
 - For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.
 - Explicit READY plan (`READY_PLAN`) -> inspection mode: audit diff+brief, no status change/DONE/archive/fix-loop; `READY_FOR_REVIEW` stays pool.
 - Non-reviewable explicit -> route by kind/status to owner, stop.
-- `action:route`: `route:review-zero-pool` -> specific records first: `READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS` -> `/ax-grill <name>`; `BLOCKED_READY_PLAN` -> stop+reason verbatim; else plan/status/IN_PROGRESS-brief -> list exact paths with kinds, follow its `next` verbatim (next-tier order).
+- `action:route`: `route:review-zero-pool` -> specific records first: `READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS` -> `/ax-grill <name>`; `BLOCKED_READY_PLAN` -> stop+reason verbatim; else plan/status/IN_PROGRESS-brief -> list exact paths with kinds, follow its `next` verbatim.
 - Only brief-kind records remain -> follow first brief record's `next` verbatim (`PLANNED_BRIEF`/`LOCKED_BRIEF` -> `/ax-plan`, `LOCKED_S_BRIEF` -> `/ax-code`); `recovery[]` empty -> `/ax-grill`.
 
 ## Hard Gates

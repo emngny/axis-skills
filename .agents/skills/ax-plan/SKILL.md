@@ -3,7 +3,7 @@ name: ax-plan
 description: Turn an approved brief into a self-contained execution plan. Use when asked to plan approved work. Do NOT use when no eligible brief exists (ax-grill) or its plan is DRAFT (ax-resolve), except PLANNED sub-plans stay plan work (ax-plan).
 ---
 
-# Skill: ax-plan (Zero-Context Technical Spec)
+# Skill: ax-plan (Zero-Context Execution Plan)
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS

@@ -49,7 +49,7 @@ Unattended evaluation environment: never call the question tool or wait for user
 const AXIS_GLOSSARY_SEED = `# Glossary
 
 - **ADR index:** One-line-per-ADR index in context.md used to select relevant ADRs. *Avoid: ADR list, ADR catalog*
-- **Explicit selection:** User-named resolved path in this chat or a selection-question pick. *Avoid: mentioned path, implied selection*
+- **Explicit selection:** User-named resolved path in this chat (handoff block's bare \`/ax-code\` + path line counts) or a selection-question pick. *Avoid: mentioned path, implied selection*
 `;
 
 const EVAL_OPENCODE_CONFIG = JSON.stringify({

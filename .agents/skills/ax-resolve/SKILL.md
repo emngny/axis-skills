@@ -1,9 +1,9 @@
 ---
 name: ax-resolve
-description: Audit a draft plan, resolve gaps, mark READY. Use when asked to check draft readiness. Do NOT use when no DRAFT or READY plan exists (ax-plan; BLOCKED/STALE repair-only excepted), it is READY_FOR_REVIEW (ax-review), or IN_PROGRESS or DONE (ax-code, ax-review).
+description: Audit a draft plan, resolve gaps, mark READY. Use when asked to check draft readiness. Do NOT use when no DRAFT or READY plan exists (ax-plan; BLOCKED_READY_PLAN/STALE_READY_PLAN repair-only excepted), it is READY_FOR_REVIEW (ax-review), or IN_PROGRESS or DONE (ax-code, ax-review).
 ---
 
-# Skill: ax-resolve (Plan Audit & Resolution)
+# Skill: ax-resolve (Plan Inspection & Resolution)
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Locate AXIS
@@ -60,7 +60,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
-- Objective: audit the DRAFT plan as a zero-context implementer, patch gaps, and set READY.
+- Objective: audit the DRAFT plan (or re-audit a READY plan) as a zero-context implementer, patch gaps, and set READY.
 - Steps: select/pair plan and brief; spawn fresh audit groups per brief (2 groups, merged record); check zero-context, scope/AC, codebase reality, tests/ADR/review bases; patch objective gaps; escalate trade-offs; verify brief link; set READY; handoff.
 - Gates: no implementation code; never READY with critical ambiguity; no inline audit when a subagent tool exists; mandatory inspection record; keep DRAFT on incomplete; Audit again stays inline.
 - Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
