@@ -492,7 +492,9 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
   assert.ok(sel('ax-plan').includes('`route:list-planned`') && sel('ax-plan').includes('status read from linked Plan file') && !sel('ax-plan').includes('`route:empty-records`'), 'ax-plan: route actions missing');
   assert.ok(selection.includes('+ `route` verbatim') && sel('ax-resolve').includes('(follow `route`)'), 'ax-resolve: route verbatim follow missing');
   assert.ok(sel('ax-resolve').includes('`action:admitted-repair-only`') && sel('ax-resolve').includes('`route:/ax-review`') && sel('ax-resolve').includes('`route:/ax-plan`') && !sel('ax-resolve').includes('`route:review-zero-pool`') && !sel('ax-resolve').includes('`route:empty-records`'), 'ax-resolve: repair/route actions missing');
-  assert.ok(sel('ax-review').includes('`route:review-zero-pool`') && sel('ax-review').includes('READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS') && sel('ax-review').includes('specific records first') && sel('ax-review').includes('BLOCKED_READY_PLAN') && sel('ax-review').includes('follow its `next` verbatim') && !sel('ax-review').includes('`route:empty-records`') && sel('ax-review').includes(`reason:'inspection-mode'`), 'ax-review: route/inspection-mode actions missing');
+  assert.ok(sel('ax-resolve').includes('UNREADABLE_ENTRY'), 'ax-resolve: UNREADABLE_ENTRY admission missing');
+  assertTokens(fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'references', 'detail.md'), 'utf8'), ['UNREADABLE_ENTRY repair', 'instruct manual removal keeping the preamble Status only', 'agent edits no file content', 'rerun discover/select'], 'ax-resolve: UNREADABLE detail branch pin missing');
+  assert.ok(sel('ax-review').includes('`route:review-zero-pool`') && sel('ax-review').includes('READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS') && sel('ax-review').includes('specific records first') && sel('ax-review').includes('BLOCKED_READY_PLAN') && sel('ax-review').includes('follow its `next` verbatim') && sel('ax-review').includes('(next-tier order)') && !sel('ax-review').includes('`route:empty-records`') && sel('ax-review').includes(`reason:'inspection-mode'`), 'ax-review: route/inspection-mode actions missing');
   const code = sel('ax-code');
   assert.ok(code.includes('`recovery[]` feeds only `MARKERLESS_IN_PROGRESS`') && code.includes('`IN_PROGRESS_PLAN` own branch') && code.includes('needsGitCheck:true'), 'ax-code: recovery[] needsGitCheck tokens missing');
   assert.ok(selection.includes('+ `route` verbatim') && code.includes('(follow `route`)'), 'ax-code: route verbatim follow missing');
@@ -1319,7 +1321,7 @@ test('M-bounds escalation notifies and switches to L without hard-stopping', () 
   assertTokens(planLine ?? '', ['1-line note', 'write `**Size:** L`', 'do not stop or ask'], 'ax-plan: M-bounds L-switch note/do-not-stop missing');
   assert.ok(planLine && !planLine.match(/Continue as full flow/));
   assertTokens(resolveLine ?? '', ['1-line note', 'update `**Size:** L`', '`L` handoff', 'do not stop or ask'], 'ax-resolve: M-bounds L-switch note/handoff/do-not-stop missing');
-  assertTokens(codeLine ?? '', ['M criteria exceeded mid-flight', 'continue under `L` handoff', 'do not stop or ask'], 'ax-code: M-bounds L-continue/do-not-stop missing');
+  assertTokens(codeLine ?? '', ['M criteria exceeded mid-flight', 'write `**Size:** L` in the plan header', 'continue under `L` handoff', 'do not stop or ask'], 'ax-code: M-bounds L-continue/do-not-stop missing');
   assert.ok(codeLine && !codeLine.match(/ask full-flow/));
   for (const line of [grillLine, planLine, resolveLine, codeLine]) {
     assert.ok(line.match(/\(>5 files or >8 steps\)/), 'M-bounds: canonical exceed form missing');

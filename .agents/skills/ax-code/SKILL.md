@@ -26,7 +26,7 @@ description: Implement a READY plan or locked S brief with its required tests an
 - `eligible:false` exception: code recovery kinds routed with `route:recovery-only` (explicit record feeds its detail branch).
 - `recovery[]` feeds only `MARKERLESS_IN_PROGRESS`/`IN_PROGRESS_*_BRIEF` branches below (`needsGitCheck:true` -> branches below); `IN_PROGRESS_PLAN` own branch; explicit recovery record -> enter that kind's detail branch directly (path already selected).
 - `route:recovery-only` -> detail Artifact Identity recovery branches in order (listing/recovery prompts and BLOCKED_READY_PLAN first, then IN_PROGRESS_PLAN resume prompt); explicit record present -> skip listing/which-path steps for that kind; action prompts unchanged.
-- No records at all (select `route:empty-records`) -> dated brief candidates first; none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
+- No records at all (select `route:empty-records`) -> dated brief `candidates` first (filter `01-` + eligible); none -> `/ax-grill`; else `/ax-plan`; cancel -> stop, modify no files.
 
 ## Hard Gates
 - Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.

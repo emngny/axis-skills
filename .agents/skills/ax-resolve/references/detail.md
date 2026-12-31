@@ -8,11 +8,17 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - The resolved path must exist inside `<work_dir>`.
   - Both filenames dated -> date must match exactly and plan topic equals brief topic or starts with `<brief-topic>-` (sub-plan).
   - Dated plan without metadata, missing/out-of-directory link, identity mismatch, or conflicting current-job selection -> blocker: ask the user to select/correct the pair; never guess a path.
-  - PAIRING EXCEPTION: the pairing rules above do not stop a `STALE_READY_PLAN` bad-link repair entry (`next` starts with `/ax-resolve`); defer to the step 5 candidate search. Pairing rules still bind every other entry.
+  - PAIRING EXCEPTION: the pairing rules above do not stop a `STALE_READY_PLAN` bad-link repair entry (`next` starts with `/ax-resolve`); defer to the step 5 candidate search. Pairing rules still bind non-excepted entries. `UNREADABLE_ENTRY` defers to its repair subsection below.
 - Missing brief:
   - Selected plan's linked brief is missing -> stop and direct the user to `/ax-grill` (except PAIRING EXCEPTION entries above: step 5 candidate search instead).
   - Patch only the selected plan file (sole exception: step 5 brief-link repair); preserve its path and all other plans.
   - Never rename or delete artifacts.
+- **UNREADABLE_ENTRY repair:**
+- explicit UNREADABLE_ENTRY -> report record reason verbatim
+- duplicate **Status:** lines present -> instruct manual removal keeping the preamble Status only
+- manual fix needed -> agent edits no file content
+- user confirms manual fix -> rerun discover/select
+- still unreadable after fix -> stop and report
 
 ## Hard Gates
 - NEVER write implementation code.

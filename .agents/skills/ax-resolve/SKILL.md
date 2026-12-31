@@ -1,6 +1,6 @@
 ---
 name: ax-resolve
-description: Audit a draft plan, resolve gaps, mark READY. Use when asked to check draft readiness. Do NOT use when no DRAFT or READY plan exists (ax-plan; BLOCKED_READY_PLAN/STALE_READY_PLAN repair-only excepted), it is READY_FOR_REVIEW (ax-review), or IN_PROGRESS or DONE (ax-code, ax-review).
+description: Audit a draft plan, resolve gaps, mark READY. Use when checking readiness. Do NOT use when no DRAFT or READY plan exists (ax-plan; BLOCKED_READY_PLAN/STALE_READY_PLAN/UNREADABLE_ENTRY repair-only excepted), it is READY_FOR_REVIEW (ax-review), or IN_PROGRESS or DONE (ax-code, ax-review).
 ---
 
 # Skill: ax-resolve (Plan Inspection & Resolution)
@@ -26,6 +26,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - `action:admitted-repair-only`:
   explicit `BLOCKED_READY_PLAN` -> admitted repair-only (Depends-On repair per Hard Gates);
   explicit `STALE_READY_PLAN` next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search);
+  explicit `UNREADABLE_ENTRY` -> admitted repair-only (detail UNREADABLE_ENTRY branch);
 - Resolvable plans = `pool` paths (`DRAFT_PLAN` `eligible:true`).
 - `action:route`:
   explicit `STALE_READY_PLAN` next starts with `/ax-grill` -> stop, direct to `/ax-grill`;

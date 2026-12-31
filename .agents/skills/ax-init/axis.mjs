@@ -874,9 +874,10 @@ const SELECT_POOLS = {
 };
 
 const CODE_RECOVERY_KINDS = new Set(['MARKERLESS_IN_PROGRESS', 'IN_PROGRESS_PLAN', 'IN_PROGRESS_S_BRIEF', 'IN_PROGRESS_BRIEF']);
+const NEXT_TIER_ORDER = ['briefRecovery', 'markerlessInProgress', 'readyForReview', 'inProgress', 'readyToCode', 'resolveRepair', 'prereqResolve', 'prereqReview', 'prereqPlan', 'codePrereq', 'grillStale', 'sBriefMissingSteps', 'draftPlans', 'lockedBriefs'];
 
 function selectDecision(skill, workDir, explicit) {
-  const { decisionRecords, entries, recordsByName } = discoverEntries(workDir);
+  const { decisionRecords, nextBuckets, entries, recordsByName } = discoverEntries(workDir);
   const base = path.resolve(workDir);
   const withPath = (record) => ({ ...record, path: path.resolve(workDir, record.name) });
   const recoveryCopy = (record) => ({ ...withPath(record), needsGitCheck: true });
@@ -932,6 +933,10 @@ function selectDecision(skill, workDir, explicit) {
     result.explicit = withPath(record);
     if (skill === 'resolve') {
       if (record.kind === 'BLOCKED_READY_PLAN') {
+        result.action = 'admitted-repair-only';
+        return result;
+      }
+      if (record.kind === 'UNREADABLE_ENTRY') {
         result.action = 'admitted-repair-only';
         return result;
       }
@@ -1006,10 +1011,14 @@ function selectDecision(skill, workDir, explicit) {
   } else if (skill === 'code') {
     result.action = 'route';
     result.route = result.recovery.length ? 'recovery-only' : 'empty-records';
+    if (result.route === 'empty-records') result.candidates = buildCandidates();
   } else {
     result.action = 'route';
     result.route = 'review-zero-pool';
-    result.recovery = decisionRecords.filter((r) => !SELECT_POOLS.review(r)).map(recoveryCopy);
+    const tierRank = new Map();
+    NEXT_TIER_ORDER.forEach((key, idx) => { for (const name of nextBuckets[key] || []) if (!tierRank.has(name)) tierRank.set(name, idx); });
+    result.recovery = decisionRecords.filter((r) => !SELECT_POOLS.review(r)).map(recoveryCopy)
+      .sort((x, y) => (tierRank.get(x.name) ?? NEXT_TIER_ORDER.length) - (tierRank.get(y.name) ?? NEXT_TIER_ORDER.length));
   }
   return result;
 }

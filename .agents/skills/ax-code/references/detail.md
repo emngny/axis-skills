@@ -67,7 +67,7 @@ Implement the selected plan exactly as specified, including unit tests (unless w
      - Clean tracked -> `git checkout -- "<path>"`; recheck sub-bullet below applies; created -> show list, remove only approved (pre-existing untracked untouched); trim `**Partial code:**` header to survivors (delete if none); end.
        - Clean tracked recheck: run `git status --porcelain -- "<path>"` immediately before revert; changed -> stop + report, do not revert that path; stop entire revert sequence (no `git checkout --` for that path or later paths).
    - Brief carrying `**Size:** S (approved exception)` -> skip the S-boundary stop; execute as S regardless of file/step counts.
-   - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> print a 1-line note and continue under `L` handoff; do not stop or ask.
+   - M criteria exceeded mid-flight (plan `**Size:** M` grows past (>5 files or >8 steps)) -> write `**Size:** L` in the plan header, print a 1-line note, and continue under `L` handoff; `**Size:** L` stays if the plan later returns to DRAFT; do not stop or ask.
 2. **Execute Strictly:** Follow `Atomic Steps` in exact order. Reuse every helper in `Reuse & Patterns` and match all `Contracts & Error Behavior`.
 3. **Verify:** Run every `Verification` command (tests, lint, build); fix failures from your changes, re-run until green.
    - All verification commands pass -> run `node "<axis_root>/.axis/axis.mjs" set-status "<selected plan path>" READY_FOR_REVIEW` (never `DONE`).

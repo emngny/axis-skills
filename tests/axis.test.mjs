@@ -3016,6 +3016,44 @@ test('axis.mjs select --json covers zero-pool routes and recovery', () => {
   });
 });
 
+test('axis.mjs select code empty-records carries candidates, review recovery follows tier order, resolve admits UNREADABLE_ENTRY', () => {
+  withAxisDir({ '01-2026-01-01-locked-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'code', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.route, 'empty-records');
+    assert.equal(out.candidates.length, 1);
+    assert.equal(out.candidates[0].kind, 'LOCKED_BRIEF');
+  });
+  withAxisDir({
+    '01-2026-01-01-a-brief.md': '# Brief\n**Status:** IN_PROGRESS\n**Size:** L\n',
+    '02-2026-01-01-b-plan.md': '# Plan\n**Status:** DRAFT\n',
+    '01-2026-01-01-c-brief.md': '# Brief\n**Status:** LOCKED\n**Size:** L\n',
+  }, (dir, axis) => {
+    const r = axis(['select', '--json', 'review', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.route, 'review-zero-pool');
+    assert.deepEqual(out.recovery.map((x) => x.name), ['01-2026-01-01-a-brief.md', '02-2026-01-01-b-plan.md', '01-2026-01-01-c-brief.md']);
+  });
+  withAxisDir({ '01-2026-01-01-dup-brief.md': '# Brief\n\n**Status:** LOCKED\n**Status:** DRAFT\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'resolve', dir, '01-2026-01-01-dup-brief.md']);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.action, 'admitted-repair-only');
+    assert.equal(out.explicit.kind, 'UNREADABLE_ENTRY');
+  });
+});
+
+test('axis.mjs NEXT_TIER_ORDER mirrors next tiers bucket order', () => {
+  const src = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'axis.mjs'), 'utf8');
+  const declared = [...src.match(/const NEXT_TIER_ORDER = \[([^\]]+)\]/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]);
+  const tiersStart = src.indexOf('const tiers = [');
+  const tiersBlock = src.slice(tiersStart, src.indexOf('const hit =', tiersStart));
+  const tiered = [...tiersBlock.matchAll(/nextBuckets\.([A-Za-z]+)/g)].map((m) => m[1]);
+  assert.deepEqual(declared, tiered);
+});
+
 test('axis.mjs surfaces READY_FOR_REVIEW S brief missing Implementation Steps', () => {
   const sMissing = '01-2026-01-01-s-missing-steps-brief.md';
   const fixtures = {
