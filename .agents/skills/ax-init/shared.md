@@ -59,6 +59,12 @@
 - NEVER bury a branch outcome in a subordinate clause (`so`, `therefore`, `which means`). Write each outcome on its own line: `condition -> outcome`.
 - NEVER delete a condition, exception, or negation to shorten an item; split instead; each rule appears exactly once.
 
+### Selection
+- Selection: run `node "<canonical>" select --json <skill> "<work_dir>" [explicit]` once (`<skill>` = ax-plan/ax-resolve/ax-code/ax-review as applicable); nonzero/absent -> stop per §Sync gate (report command+stderr).
+- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` (per-skill content); `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim.
+- Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`.
+- Record `eligible:false` -> stop, report `reason` verbatim, never offer (per-skill exceptions below).
+
 ## Stage precedence
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 

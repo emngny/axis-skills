@@ -471,17 +471,24 @@ test('locate/select consumption: pointer, shared lines, sync-gate absent rule, s
   assertTokens(sharedText(), ['`Work Dir:` from locate output', 'absent -> `<axis_root>/.axis/work`'], 'shared Locate work-dir tokens missing');
   assertTokens(sharedSection('Sync gate').join('\n'), ['locate/select/adr/glossary/adr-refresh/risk-paths/detail command absent', 'first arg locate/select/adr/glossary/adr-refresh/risk-paths/detail AND', 'axis: usage:', 'exit 2', 'load ax-init'], 'shared Sync gate: locate/select absent extension missing');
   const sel = (name) => fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
-    assert.ok(sel(name).includes(`node "<canonical>" select --json ${name} "<work_dir>" [explicit]`), `${name}: select invocation missing`);
-    assert.ok(sel(name).includes('`auto-select`'), `${name}: auto-select action missing`);
+  const selection = sharedSection('Artifact writing').join('\n');
+  for (const token of [
+    '### Selection', 'select --json <skill>', 'Auto-selected only candidate: <exact path>',
+    'never candidate-listing fallback (ADR-0006)', 'no matching entry', 'Record `eligible:false`', 'never offer',
+  ]) {
+    assert.ok(selection.includes(token), `shared Selection skeleton: missing ${token}`);
   }
-  assert.ok(sel('ax-plan').includes('`route:list-planned`') && sel('ax-plan').includes('status read from linked Plan file') && sel('ax-plan').includes('+ `route` verbatim') && !sel('ax-plan').includes('`route:empty-records`'), 'ax-plan: route actions missing');
-  assert.ok(sel('ax-resolve').includes('+ `route` verbatim (follow `route`)'));
+  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    assert.ok(sel(name).includes('Selection skeleton: shared §Artifact writing ### Selection; specifics below.'), `${name}: selection skeleton pointer missing`);
+    assert.ok(!sel(name).includes(`select --json ${name}`), `${name}: select invocation must live in shared skeleton`);
+  }
+  assert.ok(sel('ax-plan').includes('`route:list-planned`') && sel('ax-plan').includes('status read from linked Plan file') && !sel('ax-plan').includes('`route:empty-records`'), 'ax-plan: route actions missing');
+  assert.ok(selection.includes('+ `route` verbatim') && sel('ax-resolve').includes('(follow `route`)'), 'ax-resolve: route verbatim follow missing');
   assert.ok(sel('ax-resolve').includes('`action:admitted-repair-only`') && sel('ax-resolve').includes('`route:/ax-review`') && sel('ax-resolve').includes('`route:/ax-plan`') && !sel('ax-resolve').includes('`route:review-zero-pool`') && !sel('ax-resolve').includes('`route:empty-records`'), 'ax-resolve: repair/route actions missing');
-  assert.ok(sel('ax-review').includes('`route:review-zero-pool`') && sel('ax-review').includes('READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS') && sel('ax-review').includes('specific records first') && sel('ax-review').includes('BLOCKED_READY_PLAN') && sel('ax-review').includes('follow its `next` verbatim') && sel('ax-review').includes('+ `route` verbatim') && !sel('ax-review').includes('`route:empty-records`') && sel('ax-review').includes(`reason:'inspection-mode'`), 'ax-review: route/inspection-mode actions missing');
+  assert.ok(sel('ax-review').includes('`route:review-zero-pool`') && sel('ax-review').includes('READY_FOR_REVIEW_S_BRIEF_MISSING_STEPS') && sel('ax-review').includes('specific records first') && sel('ax-review').includes('BLOCKED_READY_PLAN') && sel('ax-review').includes('follow its `next` verbatim') && !sel('ax-review').includes('`route:empty-records`') && sel('ax-review').includes(`reason:'inspection-mode'`), 'ax-review: route/inspection-mode actions missing');
   const code = sel('ax-code');
   assert.ok(code.includes('`recovery[]` feeds only `MARKERLESS_IN_PROGRESS`') && code.includes('`IN_PROGRESS_PLAN` own branch') && code.includes('needsGitCheck:true'), 'ax-code: recovery[] needsGitCheck tokens missing');
-  assert.ok(code.includes('+ `route` verbatim (follow `route`)'));
+  assert.ok(selection.includes('+ `route` verbatim') && code.includes('(follow `route`)'), 'ax-code: route verbatim follow missing');
   assert.ok(code.includes('`action:route`') && code.includes('BLOCKED -> `next` verbatim') && code.includes('`route:empty-records`') && code.includes('`route:recovery-only`') && code.includes('detail Artifact Identity recovery branches') && code.includes('No records at all (select `route:empty-records`)'), 'ax-code: route mapping missing');
   assert.ok(code.indexOf('- `route:recovery-only` -> detail') < code.indexOf('- No records at all (select `route:empty-records`)'), 'ax-code: recovery-only bullet must precede empty-records bullet');
   assertTokens(code, ['explicit recovery record -> enter that kind', 'skip listing/which-path steps for that kind'], 'ax-code: routed explicit recovery consumption missing');
@@ -853,8 +860,6 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const reviewFull = skillFullText('ax-review');
   for (const token of [
-    /\-\-json.*<work_dir>/,
-    /report name and `no matching entry`/,
     /no status change\/DONE\/archive\/fix-loop/,
     /exact.*paths.*kinds/,
     /still failing\/incomplete/,
@@ -869,11 +874,12 @@ test('ax-review preserves exact guard wording against byte-budget trims', () => 
     /correct.*rerun.*failed/,
   ]) assert.match(reviewFull, token, `ax-review: guard token missing ${token}`);
   for (const token of [
-    /\-\-json.*<work_dir>/,
-    /report name and `no matching entry`/,
     /no status change\/DONE\/archive\/fix-loop/,
     /exact.*paths.*kinds/,
   ]) assert.match(review, token, `ax-review: must-stay guard missing ${token}`);
+  const reviewSelection = sharedSection('Artifact writing').join('\n');
+  assert.match(reviewSelection, /\-\-json <skill>.*<work_dir>/, 'shared Selection: select invocation guard missing');
+  assert.match(reviewSelection, /report name and `no matching entry`/, 'shared Selection: no-matching-entry guard missing');
   assert.ok(sharedText().match(/sync-warn-issued/), 'shared Sync gate: sync-warn-issued warn-once flag missing');
   assert.ok(!sharedText().match(/skip silently/), 'shared Sync gate: silent skip wording remains');
 });
@@ -1255,9 +1261,9 @@ test('axis.mjs sync checks use normalized comparison and approval-gated updates'
   assert.ok(!/\bVERSION\b/.test(script), 'ax-init/axis.mjs: must not define VERSION constant');
   assert.ok(!script.match(/--version/), 'ax-init/axis.mjs: must not add --version flag');
 });
-test('ax-code and ax-review select via axis.mjs select --json records', () => {
+test('ax-code and ax-review reference shared selection skeleton', () => {
   const code = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'SKILL.md'), 'utf8');
-  assert.ok(code.match(/<canonical>.*\-\-json.*ax\-code/), 'ax-code: select --json invocation missing');
+  assert.ok(code.includes('Selection skeleton: shared §Artifact writing ### Selection; specifics below.'), 'ax-code: selection skeleton pointer missing');
   assert.ok(code.match(/LOCKED_S_BRIEF/) && code.match(/READY_PLAN/), 'ax-code: accepted kinds missing');
   assert.ok(code.match(/`pool` exact paths/) && code.match(/`recovery\[\]` feeds only/) && code.match(/needsGitCheck:true/), 'ax-code: select pool/recovery tokens missing');
   assert.ok(code.match(/LOCKED_S_BRIEF.*auto\-selects.*READY_PLAN/), 'ax-code: single LOCKED_S_BRIEF auto-select rule missing');
@@ -1272,7 +1278,7 @@ test('ax-code and ax-review select via axis.mjs select --json records', () => {
 
   const review = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
   const reviewFull = skillFullText('ax-review');
-  assert.ok(review.match(/<canonical>.*\-\-json.*ax\-review/), 'ax-review: select --json invocation missing');
+  assert.ok(review.includes('Selection skeleton: shared §Artifact writing ### Selection; specifics below.'), 'ax-review: selection skeleton pointer missing');
   assert.ok(review.match(/READY_FOR_REVIEW_PLAN/) && review.match(/READY_FOR_REVIEW_S_BRIEF/), 'ax-review: reviewable kinds missing');
   assert.ok(review.match(/explicit LOCKED S brief/) && review.match(/\/ax-code/), 'ax-review: explicit LOCKED S-brief route missing');
   assert.ok(reviewFull.indexOf('Inspection mode: skip this handoff entirely') < reviewFull.indexOf('Stale context facts flagged'), 'ax-review: inspection guard must precede stale-ask handoff');
@@ -1514,7 +1520,7 @@ test('ax-code excludes BLOCKED_READY_PLAN from candidate pool and ax-resolve rep
   assert.ok(code.match(/NEVER/) && code.match(/\*\*Depends-On:\*\*/) && code.match(/not DONE/), 'ax-code: Depends-On gate missing');
   assert.ok(code.match(/<axis_root>.*\/\.axis\/axis\.mjs.*check\-deps/), 'ax-code: check-deps command missing');
   assertTokens(code, ['Nonzero exit -> stop', 'report exact stderr output'], 'ax-code: check-deps nonzero gate missing');
-  assert.ok(codeSkill.match(/select --json ax-code/) && codeSkill.match(/`pool`/), 'ax-code: select pool missing');
+  assert.ok(codeSkill.includes('Selection skeleton: shared §Artifact writing ### Selection; specifics below.') && codeSkill.match(/`pool`/), 'ax-code: select pool missing');
   assert.ok(code.match(/IN_PROGRESS_PLAN/), 'ax-code: IN_PROGRESS_PLAN classification missing');
   assertTokens(resolve, ['Depends-On repair: on a', 'on a `DRAFT` or `READY` plan'], 'ax-resolve: Depends-On repair authority missing');
   assertTokens(resolve, ['repair only the selected plan file', "never set another plan's status"], 'ax-resolve: repair scope missing');
@@ -1651,9 +1657,10 @@ test('ax-init bundled init approval shows one combined diff and denies cleanly',
   assertTokens(init, ['Step 8 verification probes', 'after (5), before (6)'], 'ax-init: post-write probe ordering missing');
 });
 test('single-candidate auto-select announces only candidate in plan resolve code review', () => {
+  assert.ok(sharedSection('Artifact writing').join('\n').includes('Auto-selected only candidate: <exact path>'), 'shared Selection skeleton: single-candidate announcement missing');
   for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
-    assert.ok(content.match(/Auto-selected only candidate: <exact path>/), `${name}: single-candidate announcement missing`);
+    assert.ok(content.includes('Selection skeleton: shared §Artifact writing ### Selection; specifics below.'), `${name}: selection skeleton pointer missing`);
   }
   const planAsk = fs.readFileSync(path.join(SKILLS_DIR, 'ax-plan', 'SKILL.md'), 'utf8');
   assert.ok(planAsk.includes('names-only'), 'ax-plan: names-only ask form missing');

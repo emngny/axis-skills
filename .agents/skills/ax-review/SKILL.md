@@ -19,10 +19,8 @@ description: Review changes against plan and brief. Use when asked to review cha
 
 ## Artifact Identity
 - Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
-- Selection: run `node "<canonical>" select --json ax-review "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
-- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (`None—provide an exact path (Recommended)`);
-  `proceed` -> explicit accepted (`reason:'inspection-mode'` -> READY inspection below); `stop` -> report `reason`/`explicitError` + `route` verbatim.
-- Explicit path missing/outside -> stop, report; never candidate-listing fallback (ADR-0006). Filename unmatched -> stop, report name and `no matching entry`; `eligible:false` -> report `reason` verbatim, never offer.
+- Selection skeleton: shared §Artifact writing ### Selection; specifics below.
+- `ask` -> ask `pool` paths (`None—provide an exact path (Recommended)`); `proceed` with `reason:'inspection-mode'` -> READY inspection below.
 - Review pool = `pool` (`READY_FOR_REVIEW_PLAN`/`READY_FOR_REVIEW_S_BRIEF`); present paths.
 - An explicit LOCKED S brief -> stop, route to `/ax-code`.
 - For an explicit selection: explicit READY_FOR_REVIEW S brief missing ## Implementation Steps -> stop, report exact path and missing section, route to `/ax-grill` (no status change); invalid selection -> stop, report exact path.

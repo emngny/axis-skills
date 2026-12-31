@@ -19,12 +19,11 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 
 ## Artifact Identity
 - Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
-- Brief selection: run `node "<canonical>" select --json ax-plan "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
+- Selection skeleton: shared §Artifact writing ### Selection; specifics below.
 - `[explicit]`: bare filename or relative path inside `<work_dir>`, absolute path, or cwd-relative path inside `<work_dir>`; prefer locate's absolute `<work_dir>`.
-- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths names-only, cancel -> stop; `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim.
-- Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
-  record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans;
-  record `eligible:false` -> report `reason` verbatim, never offer.
+- `ask` -> ask `pool` paths names-only, cancel -> stop.
+- record `PLANNED_BRIEF` `eligible:true` -> explicit selection proceeds to gain missing sub-plans.
+- record `eligible:false` -> see shared §Artifact writing ### Selection (never offer).
 - Plannable briefs = `LOCKED_BRIEF` records in `pool`; `proceed`/`auto-select` picks one.
 - `action:route`: `route:list-planned` -> `planned[]` empty -> direct `/ax-grill`; non-empty -> list each linked `**Plan:**` path, direct to its next step (status read from linked Plan file); entry without `**Plan:**` -> list brief path, note unlinked, direct to explicit `/ax-plan`.
 

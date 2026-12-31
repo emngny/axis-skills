@@ -19,10 +19,10 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 
 ## Artifact Identity
 - Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
-- Plan selection: run `node "<canonical>" select --json ax-resolve "<work_dir>" [explicit]` once; nonzero/absent -> stop per §Sync gate (report command+stderr).
-- `action`: `auto-select` -> announce `Auto-selected only candidate: <exact path>`; `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`); `proceed` -> explicit accepted; `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
-- Explicit path missing/outside `<work_dir>` -> stop, report it; never candidate-listing fallback (ADR-0006). Explicit filename unmatched -> stop, report name and `no matching entry`;
-  record `eligible:false` -> report `reason` verbatim, never offer (except repair-only admission below).
+- Selection skeleton: shared §Artifact writing ### Selection; specifics below.
+- `ask` -> ask `pool` paths (include `None—provide an exact path (Recommended)`).
+- `stop` -> report `reason`/`explicitError` + `route` verbatim (follow `route`).
+- `eligible:false`: report `reason` verbatim, never offer (except repair-only admission below).
 - `action:admitted-repair-only`:
   explicit `BLOCKED_READY_PLAN` -> admitted repair-only (Depends-On repair per Hard Gates);
   explicit `STALE_READY_PLAN` next starts with `/ax-resolve` -> admitted repair-only (step 5 candidate search);
