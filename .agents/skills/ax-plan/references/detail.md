@@ -93,7 +93,7 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
 # Plan: <Title>
 **Status:** DRAFT
 **Brief:** <selected brief filename>
-**Size:** <value copied verbatim from the linked brief>
+**Size:** <brief Size verbatim; missing/unrecognized -> L; >5 files or >8 steps -> L; S (approved exception) marker stripped -> M within M bounds (<=5 files and <=8 steps), else L; never copy marker>
 **Depends-On:** <prerequisite plan filename — one line per prerequisite; omit when none>
 **Context:** <2 sentences: why this change exists and what is explicitly out of scope>
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- P1 prose: compact repair-only line names UNREADABLE flow; ax-plan template embeds Size copy rule.
+
 ## 0.2.8
 
 - Default-branch prose: README/guides state blocked exception; ax-fix mirrors review Default-ask options and skip report.

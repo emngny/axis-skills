@@ -66,5 +66,5 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when checking rea
 - Steps: select/pair plan and brief; spawn fresh audit groups per brief (2 groups, merged record); check zero-context, scope/AC, codebase reality, tests/ADR/review bases; patch objective gaps; escalate trade-offs; verify brief link; set READY; handoff.
 - Gates: no implementation code; never READY with critical ambiguity; no inline audit when a subagent tool exists; mandatory inspection record; keep DRAFT on incomplete; Audit again stays inline.
 - UNREADABLE_ENTRY -> report reason verbatim, instruct manual removal of duplicate Status lines, agent edits no file content, rerun discover/select.
-- route:repair-only -> list repair paths, ask explicit pick, then admitted-repair-only flow for the picked record (STALE: step 5 search; BLOCKED: Depends-On repair).
+- route:repair-only -> list repair paths, ask explicit pick, then admitted-repair-only flow for the picked record (STALE: step 5 search; BLOCKED: Depends-On repair; UNREADABLE: manual Status fix, rerun discover/select).
 - Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.
