@@ -37,8 +37,9 @@ test('axis.mjs rejects type-illegal transitions on dated briefs and plans', () =
     [plan, 'READY_FOR_REVIEW', 'LOCKED', 'IN_PROGRESS, DONE'],
     [plan, 'LOCKED', 'DONE', 'none'],
     [brief, 'LOCKED', 'DONE', 'PLANNED, READY_FOR_REVIEW, IN_PROGRESS'],
-    [brief, 'PLANNED', 'DONE', 'LOCKED'],
-    [brief, 'PLANNED', 'IN_PROGRESS', 'LOCKED'],
+    [brief, 'PLANNED', 'DONE', 'none'],
+    [brief, 'PLANNED', 'IN_PROGRESS', 'none'],
+    [brief, 'PLANNED', 'LOCKED', 'none'],
     [brief, 'DONE', 'LOCKED', 'none'],
     [brief, 'READY_FOR_REVIEW', 'PLANNED', 'LOCKED, DONE, IN_PROGRESS'],
     [brief, 'IN_PROGRESS', 'PLANNED', 'LOCKED, READY_FOR_REVIEW'],
@@ -55,6 +56,10 @@ test('axis.mjs rejects type-illegal transitions on dated briefs and plans', () =
     assert.ok(result.stderr.includes(`legal targets: ${legal}`), result.stderr);
     assert.equal(files[name], fixture);
   }
+  const plannedFixture = '# Brief\n**Status:** PLANNED\n';
+  const noop = runAxis(['set-status', brief, 'PLANNED'], { [brief]: plannedFixture });
+  assert.equal(noop.result.status, 0, noop.result.stderr);
+  assert.equal(noop.files[brief], plannedFixture);
 });
 test('axis.mjs allows brief IN_PROGRESS legal edges', () => {
   const name = '01-2026-01-01-in-progress-brief.md';

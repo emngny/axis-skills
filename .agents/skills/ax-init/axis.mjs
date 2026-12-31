@@ -7,7 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // --- config ---
 const ALLOWED = new Set(['LOCKED', 'PLANNED', 'DONE', 'DRAFT', 'READY', 'IN_PROGRESS', 'READY_FOR_REVIEW']);
 
-const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS'], IN_PROGRESS: ['LOCKED', 'READY_FOR_REVIEW'], READY_FOR_REVIEW: ['LOCKED', 'DONE', 'IN_PROGRESS'], PLANNED: ['LOCKED'] };
+// complete rollup writes a PLANNED brief -> DONE directly (computeCompletePlan), bypassing BRIEF_TRANSITIONS by design.
+const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS'], IN_PROGRESS: ['LOCKED', 'READY_FOR_REVIEW'], READY_FOR_REVIEW: ['LOCKED', 'DONE', 'IN_PROGRESS'] };
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
@@ -1572,7 +1573,7 @@ if (cmd === 'status') {
   }
   if (!ALLOWED.has(status)) fail(`axis: invalid status: ${status}`, 2);
   const { text, status: currentStatus } = readStatus(file);
-  const legal = transitions && transitions[currentStatus];
+  const legal = transitions && Object.hasOwn(transitions, currentStatus) ? transitions[currentStatus] : undefined;
   if (status !== currentStatus && !(legal && legal.includes(status))) {
     fail(`axis: illegal transition ${currentStatus} -> ${status} for ${file}; legal targets: ${legal ? legal.join(', ') : 'none'}`, 2);
   }
