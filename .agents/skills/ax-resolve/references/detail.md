@@ -14,11 +14,11 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
   - Patch only the selected plan file (sole exception: step 5 brief-link repair); preserve its path and all other plans.
   - Never rename or delete artifacts.
 - **UNREADABLE_ENTRY repair:**
-- explicit UNREADABLE_ENTRY -> report record reason verbatim
-- duplicate **Status:** lines present -> instruct manual removal keeping the preamble Status only
-- manual fix needed -> agent edits no file content
-- user confirms manual fix -> rerun discover/select
-- still unreadable after fix -> stop and report
+  - explicit UNREADABLE_ENTRY -> report record reason verbatim
+  - duplicate **Status:** lines present -> instruct manual removal keeping the preamble Status only
+  - manual fix needed -> agent edits no file content
+  - user confirms manual fix -> rerun discover/select
+  - still unreadable after fix -> stop and report
 
 ## Hard Gates
 - NEVER write implementation code.

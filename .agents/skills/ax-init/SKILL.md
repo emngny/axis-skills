@@ -7,17 +7,17 @@ description: Set up AXIS in a chosen root. Use when setting up. Do NOT use when 
 - Stage precedence: active skill supersedes same-chat earlier-stage rules; its gates expire when the next skill loads. Safety stops of the active skill always apply.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy repository exploration to a subagent if supported.
   - Request only a concise summary. Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules.
    - Shared Locate: first need this chat -> read `../ax-init/shared.md` §Locate once; reuse in chain, never re-read; missing/unreadable/§Locate absent -> ax-init's own steps in references/detail.md §Workflow (no mini-Locate).
 
 ## Templates
@@ -47,4 +47,4 @@ Use `<axis_path>` as the chosen AXIS location relative to the AGENTS.md being up
 - Steps: scan depth-2; choose root; validate AGENTS markers; compute missing set; show one combined diff; ask bundled approval.
 - After approval write context.md (new: `axis-sync: update`, `auto-continue: on`), GLOSSARY.md (always incl. **ADR index:** + **Explicit selection:**), ADR README, axis.mjs, work dir, gitignore exceptions, AGENTS.md, host pointers.
 - Gates: no writes before bundle approval except approved Step 3 malformed repair (applies immediately); malformed markers stop; denial -> `CANCELLED`; existing user content untouched except approved diffs; missing sibling axis.mjs -> stop.
-- Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
+- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.

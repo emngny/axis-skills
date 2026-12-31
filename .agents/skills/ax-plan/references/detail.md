@@ -65,11 +65,11 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Rejected split proposal -> exactly one plan.
    - Accepted split writes every sub-plan file in this run (step 4).
 4. **Write Plan:**
-   - While drafting, if an M brief's steps or files exceed M bounds (>5 files or >8 steps) -> print a 1-line note and write `**Size:** L` (full-flow handoff, after the copy); do not stop or ask.
+   - M-bounds Size upgrade: see branch (a) copy rule below.
    - Check target existence and resolve any collision per `Artifact Identity`.
    - Branch on collision outcome:
      - (a) new plan -> save to exact destination(s) using template below (`Status: DRAFT`), one file per accepted sub-plan, filename-only `**Brief:**` metadata.
-       - Copy `**Size:**` verbatim from the linked brief into the plan header; missing or unrecognized value -> write `**Size:** L`; after copying, if M bounds are exceeded change `**Size:**` to L.
+       - Copy `**Size:**` verbatim from brief; missing/unrecognized -> `**Size:** L`; after copying, if steps/files exceed M bounds (>5 files or >8 steps) -> 1-line note, write `**Size:** L`, do not stop or ask (resume (b) no rewrite).
        - Linked brief `**Size:** S (approved exception)` -> strip the marker before the copy check: write `**Size:** M` when the brief's work is within M bounds (<=5 files and <=8 steps), otherwise `**Size:** L`; never copy the marker into a plan header.
      - (b) resume or crash-repair of existing plan -> do NOT rewrite the plan file (preserve valid content/edits).
        - Resumed plan without `**Size:**`, or with an unrecognized value -> treat as `**Size:** L` for every M check in this run; do not rewrite the resumed plan file.

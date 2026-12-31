@@ -15,10 +15,10 @@ description: Review changes against plan and brief. Use when asked to review cha
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules.
 - Selection skeleton: shared §Artifact writing ### Selection; specifics below.
 - `ask` -> ask `pool` paths (`None—provide an exact path (Recommended)`); `proceed` with `reason:'inspection-mode'` -> READY inspection below.
 - Review pool = `pool` (`READY_FOR_REVIEW_PLAN`/`READY_FOR_REVIEW_S_BRIEF`); present paths.
@@ -30,7 +30,7 @@ description: Review changes against plan and brief. Use when asked to review cha
 - Only brief-kind records remain -> follow first brief record's `next` verbatim (`PLANNED_BRIEF`/`LOCKED_BRIEF` -> `/ax-plan`, `LOCKED_S_BRIEF` -> `/ax-code`); `recovery[]` empty -> `/ax-grill`.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules.
 | Condition | Outcome |
 | :--- | :--- |
 | Round 1 plan | DELEGATE step 3 to a subagent; never inline or waive |
@@ -57,7 +57,7 @@ description: Review changes against plan and brief. Use when asked to review cha
 - Script missing -> ../ax-init/shared.md §Sync gate.
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
 - Objective: audit changes against plan and brief, report actionable findings, and report PASSED and complete when eligible.
@@ -66,4 +66,4 @@ description: Review changes against plan and brief. Use when asked to review cha
 - Gates: no style or formatting noise; no code edits during review except approved handoff/context/learning-loop writes (detail); no PASSED/DONE without inspection record; CRITICAL never DONE; waive rules; commit and push guards apply.
 - Learning loop: on PASSED/Finish review, scan current findings + last 10 archived Decisions rows; >=2 repeats -> max 2 approval-only glossary/ADR proposals (`learning-loop: ask|on|off`).
 - Budget: review report <=500 words (soft).
-- Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
+- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.

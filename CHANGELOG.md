@@ -4,6 +4,7 @@
 
 - Default-branch prose: README/guides state blocked exception; ax-fix mirrors review Default-ask options and skip report.
 - ADR-0052 amends ADR-0024 brief transitions table (IN_PROGRESS edges, PLANNED terminal, complete exception).
+- Resolve zero-pool repair-only route; unreadable detail.md degrades to compact rules; prototype-status pins; UNREADABLE_ENTRY polish.
 
 ## 0.2.7
 

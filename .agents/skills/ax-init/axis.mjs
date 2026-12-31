@@ -1007,7 +1007,10 @@ function selectDecision(skill, workDir, explicit) {
   } else if (skill === 'resolve') {
     result.action = 'route';
     const hasReview = decisionRecords.some((r) => r.kind === 'READY_FOR_REVIEW_PLAN' || r.kind === 'READY_FOR_REVIEW_S_BRIEF');
-    result.route = hasReview ? '/ax-review' : '/ax-plan';
+    const repairRecords = (nextBuckets.resolveRepair || []).map((name) => decisionRecords.find((r) => r.name === name)).filter(Boolean).map(withPath);
+    if (hasReview) result.route = '/ax-review';
+    else if (repairRecords.length) { result.route = 'repair-only'; result.repair = repairRecords; }
+    else result.route = '/ax-plan';
   } else if (skill === 'code') {
     result.action = 'route';
     result.route = result.recovery.length ? 'recovery-only' : 'empty-records';

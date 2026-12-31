@@ -15,23 +15,23 @@ description: Clarify a brief from requirements. Use when asked to grill or scope
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to a subagent if the host supports it. Prompt per §Subagent sessions contract.
   - Instruct the subagent to return only a concise summary (file paths, symbols, findings). Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Output Template (`<selected_brief_path>`)
-- Detail: references/detail.md §Output Template (`<selected_brief_path>`) — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Output Template"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Output Template (`<selected_brief_path>`) — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Output Template"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
 - Objective: eliminate ambiguity and write a dated brief; never write code or an execution plan.
@@ -42,4 +42,4 @@ description: Clarify a brief from requirements. Use when asked to grill or scope
 - Host record: write **Host subagents:** supported/unsupported by tool presence (new briefs only; resume keeps existing record).
 - Gates: no brief while ambiguity remains unless locked; one assertion per Acceptance Criteria item; no buried branch outcomes; preserve existing artifact metadata on resume; no architectural assumptions.
 - Budget: brief <=700 words (soft; status flags over brief target).
-- Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
+- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.

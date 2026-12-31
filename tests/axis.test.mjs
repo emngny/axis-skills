@@ -3054,6 +3054,37 @@ test('axis.mjs NEXT_TIER_ORDER mirrors next tiers bucket order', () => {
   assert.deepEqual(declared, tiered);
 });
 
+test('axis.mjs prototype status names fail cleanly and resolve zero-pool routes repair-only', () => {
+  const brief = '01-2026-01-01-proto-brief.md';
+  const fixture = '# Brief\n**Status:** constructor\n';
+  const bad = runAxis(['set-status', brief, 'LOCKED'], { [brief]: fixture });
+  assert.equal(bad.result.status, 2, bad.result.stderr);
+  assert.ok(bad.result.stderr.includes('legal targets: none'), bad.result.stderr);
+  assert.equal(bad.files[brief], fixture);
+  withAxisDir({}, (dir, axis) => {
+    const usage = axis(['select', '--json', 'toString', dir]);
+    assert.equal(usage.status, 2);
+    assert.ok(usage.stderr.startsWith('axis: usage:'), usage.stderr);
+  });
+  withAxisDir({ '01-2026-01-01-dup-brief.md': '# Brief\n\n**Status:** LOCKED\n**Status:** DRAFT\n' }, (dir, axis) => {
+    const r = axis(['select', '--json', 'resolve', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.route, 'repair-only');
+    assert.equal(out.repair.length, 1);
+    assert.equal(out.repair[0].kind, 'UNREADABLE_ENTRY');
+    assert.equal(out.repair[0].path, path.resolve(dir, '01-2026-01-01-dup-brief.md'));
+  });
+  withAxisDir({
+    '01-2026-01-01-dup-brief.md': '# Brief\n\n**Status:** LOCKED\n**Status:** DRAFT\n',
+    '02-2026-01-01-rfr-plan.md': '# Plan\n**Status:** READY_FOR_REVIEW\n',
+  }, (dir, axis) => {
+    const r = axis(['select', '--json', 'resolve', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).route, '/ax-review');
+  });
+});
+
 test('axis.mjs surfaces READY_FOR_REVIEW S brief missing Implementation Steps', () => {
   const sMissing = '01-2026-01-01-s-missing-steps-brief.md';
   const fixtures = {

@@ -15,10 +15,10 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - After any verbatim stop report (reason/route/warn), add exactly one plain-language sentence: what happened + next action. The verbatim text stays byte-unchanged and comes first.
 
 ## Objective
-- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Objective — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Objective"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Artifact Identity
-- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Artifact Identity — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Artifact Identity"`; missing/unreadable -> warn detail.md missing; using compact rules.
 - Selection skeleton: shared §Artifact writing ### Selection; specifics below.
 - `[explicit]`: bare filename or relative path inside `<work_dir>`, absolute path, or cwd-relative path inside `<work_dir>`; prefer locate's absolute `<work_dir>`.
 - `ask` -> ask `pool` paths names-only, cancel -> stop.
@@ -28,7 +28,7 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - `action:route`: `route:list-planned` -> `planned[]` empty -> direct `/ax-grill`; non-empty -> list each linked `**Plan:**` path, direct to its next step (status read from linked Plan file); entry without `**Plan:**` -> list brief path, note unlinked, direct to explicit `/ax-plan`.
 
 ## Hard Gates
-- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules.
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - DELEGATE token-heavy read/search/verification tasks (codebase exploration, symbol/call-site checks, verbose test/diff analysis) to subagent if host supports it; subagent returns only concise summary (file paths, symbols, findings). Caveman-style per shared §Subagent sessions.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
@@ -38,14 +38,14 @@ description: Turn an approved brief into a self-contained execution plan. Use wh
 - Script missing -> ../ax-init/shared.md §Sync gate.
 
 ## Workflow
-- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Workflow — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Workflow"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Output Template (`<selected_plan_path>`)
-- Detail: references/detail.md §Output Template (`<selected_plan_path>`) — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Output Template"`; missing -> warn detail.md missing; using compact rules.
+- Detail: references/detail.md §Output Template (`<selected_plan_path>`) — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Output Template"`; missing/unreadable -> warn detail.md missing; using compact rules.
 
 ## Compact Rules
 - Objective: produce a self-contained dated plan a zero-context developer executes without the brief.
 - Steps: select brief; verify symbols/helpers; write contracts, error behavior, file map, repository bases, atomic steps (unit tests first); write DRAFT plan with `**Brief:**` and `**Size:**`; set brief PLANNED and add `**Plan:**` lines; handoff.
 - Gates: no implementation code; exact paths, symbols, and commands; no vague directives; unit-test step unless waived; split compound changes; `**Context:**` <=2 sentences; preserve existing artifacts on resume; planned ADR -> File Map create + Atomic Steps ADR Index append.
 - Budget: plan <=1800 words (soft; status flags over plan target).
-- Missing detail.md -> warn `detail.md missing; using compact rules` and continue.
+- Missing/unreadable detail.md -> warn `detail.md missing; using compact rules` and continue.
