@@ -32,7 +32,10 @@ description: Apply a trivial fix (<=3 files, <=4 steps) with verification and no
 4. Tier A no runnable check command -> inspect the diff and report `no verification command found`; Tier B never reaches this step (no command -> ax-grill at scope gate).
 5. Completion: summarize changed files, verification command + exit status, and commit result. Tier B summary also states the diff was self-reviewed (checked against intent). Summary target: <=120 words (soft).
 6. Stored `commit` preference applies only after successful verification and when present: `never` -> no commit; `commit` -> commit; `commit-push` -> commit and push; absent/ask -> leave working tree, no prompt.
-7. Default-branch guard precedes stored `push-default-branch`: default branch = `main`, `master`, or matches `origin/HEAD`. Stored `blocked` -> skip push on default branch, keep commit, report `push=skipped: default branch preference`; absent/`ask` (`push-default-branch=ask`)/legacy `allowed` -> ask before pushing the default branch; no `origin` or detached HEAD -> skip push, keep commit.
+7. Default-branch guard precedes stored `push-default-branch`: default branch = `main`, `master`, or matches `origin/HEAD`.
+   Stored `blocked` -> skip push on default branch, keep commit, report `push=skipped: default branch preference`.
+   Absent/`ask` (`push-default-branch=ask`)/legacy `allowed` -> ask before pushing the default branch.
+   No `origin` or detached HEAD -> skip push, keep commit.
 
 ## Subagents
 - DELEGATE token-heavy read/search/verification tasks (broad exploration, verbose test/diff analysis) to a subagent if the host supports it.
