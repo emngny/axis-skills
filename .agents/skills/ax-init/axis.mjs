@@ -11,7 +11,7 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.2.3';
+const AXIS_VERSION = '0.2.4';
 
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | doctor [--json] [--check-upstream] [startDir]';
 
@@ -1033,25 +1033,86 @@ function buildUnifiedDiff(localText, canonicalText, localLabel, canonicalLabel) 
   const n = bm.length;
   const ops = [];
   for (let i = 0; i < prefix; i++) ops.push([' ', a[i], i + 1, i + 1]);
-  if (m * n <= 250000) {
-    const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
-    for (let i = m - 1; i >= 0; i--) {
-      for (let j = n - 1; j >= 0; j--) {
-        dp[i][j] = am[i] === bm[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const emitChunk = (a0, a1, b0, b1) => {
+    const mm = a1 - a0;
+    const nn = b1 - b0;
+    const dp = Array.from({ length: mm + 1 }, () => new Uint32Array(nn + 1));
+    for (let i = mm - 1; i >= 0; i--) {
+      for (let j = nn - 1; j >= 0; j--) {
+        dp[i][j] = am[a0 + i] === bm[b0 + j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
       }
     }
     let i = 0;
     let j = 0;
-    while (i < m && j < n) {
-      if (am[i] === bm[j]) { ops.push([' ', am[i], prefix + i + 1, prefix + j + 1]); i++; j++; }
-      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push(['-', am[i], prefix + i + 1, prefix + j + 1]); i++; }
-      else { ops.push(['+', bm[j], prefix + i + 1, prefix + j + 1]); j++; }
+    while (i < mm && j < nn) {
+      if (am[a0 + i] === bm[b0 + j]) { ops.push([' ', am[a0 + i], prefix + a0 + i + 1, prefix + b0 + j + 1]); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push(['-', am[a0 + i], prefix + a0 + i + 1, prefix + b0 + j + 1]); i++; }
+      else { ops.push(['+', bm[b0 + j], prefix + a0 + i + 1, prefix + b0 + j + 1]); j++; }
     }
-    while (i < m) { ops.push(['-', am[i], prefix + i + 1, prefix + j + 1]); i++; }
-    while (j < n) { ops.push(['+', bm[j], prefix + i + 1, prefix + j + 1]); j++; }
-  } else {
-    for (let i = 0; i < m; i++) ops.push(['-', am[i], prefix + i + 1, prefix + 1]);
-    for (let j = 0; j < n; j++) ops.push(['+', bm[j], prefix + m + 1, prefix + j + 1]);
+    while (i < mm) { ops.push(['-', am[a0 + i], prefix + a0 + i + 1, prefix + b0 + j + 1]); i++; }
+    while (j < nn) { ops.push(['+', bm[b0 + j], prefix + a0 + i + 1, prefix + b0 + j + 1]); j++; }
+  };
+  const stack = [{ anchor: false, a0: 0, a1: m, b0: 0, b1: n }];
+  while (stack.length) {
+    const item = stack.pop();
+    if (item.anchor) {
+      for (let k = 0; k < item.len; k++) ops.push([' ', am[item.a0 + k], prefix + item.a0 + k + 1, prefix + item.b0 + k + 1]);
+      continue;
+    }
+    const { a0, a1, b0, b1 } = item;
+    const mm = a1 - a0;
+    const nn = b1 - b0;
+    if (mm * nn <= 250000) { emitChunk(a0, a1, b0, b1); continue; }
+    const lineHash = (s) => { let h = 2166136261; for (let c = 0; c < s.length; c++) { h ^= s.charCodeAt(c); h = Math.imul(h, 16777619); } return h >>> 0; };
+    const ha = [];
+    for (let i = a0; i < a1; i++) ha.push(lineHash(am[i]));
+    const hb = [];
+    for (let j = b0; j < b1; j++) hb.push(lineHash(bm[j]));
+    const BASE = 1000003;
+    const powB = [1];
+    for (let i = 1; i <= Math.min(mm, nn); i++) powB.push(Math.imul(powB[i - 1], BASE));
+    const rolling = (arr) => { const pref = [0]; for (const h of arr) pref.push((Math.imul(pref[pref.length - 1], BASE) + h + 1) >>> 0); return pref; };
+    const prefA = rolling(ha);
+    const prefB = rolling(hb);
+    const winHash = (pref, start, len) => (pref[start + len] - Math.imul(pref[start], powB[len])) >>> 0;
+    const findAtLen = (len) => {
+      if (len === 0) return [0, 0];
+      const byHash = new Map();
+      for (let j = 0; j + len <= nn; j++) {
+        const h = winHash(prefB, j, len);
+        const arr = byHash.get(h);
+        if (arr) arr.push(j); else byHash.set(h, [j]);
+      }
+      for (let i = 0; i + len <= mm; i++) {
+        const hits = byHash.get(winHash(prefA, i, len));
+        if (!hits) continue;
+        for (const bj of hits) {
+          let ok = true;
+          for (let k = 0; k < len; k++) if (am[a0 + i + k] !== bm[b0 + bj + k]) { ok = false; break; }
+          if (ok) return [i, bj];
+        }
+      }
+      return null;
+    };
+    let lo = 0;
+    let hi = Math.min(mm, nn);
+    let bestPair = null;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi + 1) / 2);
+      const hit = findAtLen(mid);
+      if (hit) { lo = mid; bestPair = hit; } else hi = mid - 1;
+    }
+    const bestLen = lo;
+    const bestA = bestPair ? a0 + bestPair[0] : -1;
+    const bestB = bestPair ? b0 + bestPair[1] : -1;
+    if (bestLen === 0) {
+      for (let i = a0; i < a1; i++) ops.push(['-', am[i], prefix + i + 1, prefix + b0 + 1]);
+      for (let j = b0; j < b1; j++) ops.push(['+', bm[j], prefix + a1 + 1, prefix + j + 1]);
+      continue;
+    }
+    stack.push({ anchor: false, a0: bestA + bestLen, a1, b0: bestB + bestLen, b1 });
+    stack.push({ anchor: true, a0: bestA, b0: bestB, len: bestLen });
+    stack.push({ anchor: false, a0, a1: bestA, b0, b1: bestB });
   }
   for (let k = 0; k < a.length - aEnd; k++) ops.push([' ', a[aEnd + k], aEnd + k + 1, bEnd + k + 1]);
   const changed = [];

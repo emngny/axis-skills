@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- `axis.mjs` `sync --diff`: large files are now anchored on shared line blocks instead of degrading to whole-file delete/add when the changed middle exceeds the diff size ceiling. Outputs at/under the ceiling unchanged.
+
 ## 0.2.3
 
 - `axis.mjs` `classifyDeps`: cycle/blocked detection is now iterative — dependency chains thousands of links deep no longer overflow the stack (`RangeError`). Outputs unchanged.
