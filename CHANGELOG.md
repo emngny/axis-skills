@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.7
 
 - `ax-fix`: define the `push-default-branch=blocked` guard (skip push on the default branch, keep commit), mirroring `ax-review`.
 - Host-subagents bypass at code->review restricted to selected S briefs; plans fall through to the fresh-chat gate (ADR-0033 alignment).
