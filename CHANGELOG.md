@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.9
 
 - P1 prose: compact repair-only line names UNREADABLE flow; ax-plan template embeds Size copy rule.
 - P2/P3 LOWs: ax-fix push report edges + fallback, heading-not-found suffix on degrade pointers, ax-review guard unknown, select repair array init.
