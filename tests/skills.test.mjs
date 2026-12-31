@@ -619,6 +619,20 @@ test('stage precedence line sits directly under each skill title', () => {
     assert.ok(shared.includes(token), `shared Stage precedence: missing "${token}"`);
   }
 });
+test('shared.md section order and Locate positions are frozen for prompt caching', () => {
+  const headings = sharedText().split(/\r?\n/).filter((l) => l.trim().startsWith('## ')).map((l) => l.trim());
+  assert.deepEqual(headings, ['## Locate', '## Skill loading', '## Sync gate', '## Subagent sessions', '## Adversarial audit', '## Artifact writing', '## Stage precedence', '## Host capabilities'], 'shared.md section order drifted from frozen cache order');
+  assert.ok(sharedText().includes("Keep this file's section order frozen (prompt-cache prefix stability)"), 'shared.md: prompt-cache order note missing');
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
+    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
+    const title = lines.findIndex((l) => l.startsWith('# Skill: '));
+    const stage = title + 1;
+    assert.ok(lines[stage].includes('Stage precedence'), `${name}: stage precedence line missing under title`);
+    const locate = lines.findIndex((l) => l.trim() === '## Locate AXIS');
+    assert.equal(locate, stage + 2, `${name}: Locate heading must sit two lines after stage precedence`);
+  }
+});
+
 test('shared Locate pointer appears at ax-init step 2 with own-step fallback', () => {
   const init = fs.readFileSync(path.join(SKILLS_DIR, 'ax-init', 'SKILL.md'), 'utf8');
   assert.ok(init.match(/\.\.\/ax\-init\/shared\.md.*re\-read/), 'ax-init: shared Locate pointer missing');
