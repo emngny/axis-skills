@@ -438,6 +438,9 @@ test('shared Locate block and compact fallback stay consistent across skills', (
   const fallbackLines = blocks.map((block) => block.filter((line) => line.startsWith('- Compact fallback')));
   assert.equal(fallbackLines[0].length, 2, 'ax-grill: minimum fallback must be exactly 2 lines');
   for (let i = 1; i < fallbackLines.length; i++) assert.deepEqual(fallbackLines[i], fallbackLines[0], `${names[i]} minimum fallback lines differ from ${names[0]}`);
+  const linksLines = blocks.map((block) => block.filter((line) => line.startsWith('- Compact links:')));
+  assert.equal(linksLines[0].length, 1, 'ax-grill: Compact links must be exactly 1 line');
+  for (let i = 1; i < linksLines.length; i++) assert.deepEqual(linksLines[i], linksLines[0], `${names[i]} Compact links line differs from ${names[0]}`);
   for (const name of names) {
     const section = locateSection(name).join('\n');
     assert.match(section, /Locate per `\.?\.\/ax-init\/shared\.md` §Locate/, `${name}: Shared Locate pointer token missing`);
@@ -445,12 +448,13 @@ test('shared Locate block and compact fallback stay consistent across skills', (
       'shared.md missing; using compact fallback', 'shared.md §Locate absent; using compact fallback',
       'Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos',
       'stored Preferences apply unasked (announce)',
-      'ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all)',
+      'ADR/glossary via CLI (uncertain -> ADR Index lines only, full-read only clearly matching, none matching -> proceed, stale -> rebuild, malformed -> all)',
       '1 -> `<axis_root>`', 'multiple -> ask exact path nearest `(Recommended)`',
       '0 -> load `ax-init` (§Skill loading)', 'read Preferences', 'cancel -> stop, modify no files',
       '`Work Dir:` preserve', 'Brief/Plan links are filenames only in `<work_dir>` root',
     ], `${name}: compact fallback tokens missing`);
     assert.ok(!section.includes('### Mini-Locate'), `${name}: Mini-Locate heading must be removed`);
+    assert.ok(!section.includes('uncertain -> all ADRs'), `${name}: old uncertain read-all clause remains`);
   }
 });
 test('locate/select consumption: pointer, shared lines, sync-gate absent rule, selection actions', () => {
@@ -575,10 +579,13 @@ test('compact fallback and shared pointer are identical across the five Locate s
   const fallbackLines = blocks.map((block) => block.filter((line) => line.startsWith('- Compact fallback')));
   assert.equal(fallbackLines[0].length, 2, 'ax-grill: minimum fallback must be exactly 2 lines');
   for (let i = 1; i < fallbackLines.length; i++) assert.deepEqual(fallbackLines[i], fallbackLines[0], `${names[i]} minimum fallback lines differ from ${names[0]}`);
+  const linksLines = blocks.map((block) => block.filter((line) => line.startsWith('- Compact links:')));
+  assert.equal(linksLines[0].length, 1, 'ax-grill: Compact links must be exactly 1 line');
+  for (let i = 1; i < linksLines.length; i++) assert.deepEqual(linksLines[i], linksLines[0], `${names[i]} Compact links line differs from ${names[0]}`);
   const tokens = [
     /Compact fallback: collect `\.axis\/context\.md` in cwd, ancestors, child repos/,
     /stored Preferences apply unasked \(announce\)/,
-    /ADR\/glossary via CLI \(uncertain -> all ADRs, stale -> rebuild, malformed -> all\)/,
+    /ADR\/glossary via CLI \(uncertain -> ADR Index lines only, full-read only clearly matching, none matching -> proceed, stale -> rebuild, malformed -> all\)/,
     /1 -> `<axis_root>`/,
     /nearest `\(Recommended\)`/,
     /cancel -> stop, modify no files/,
@@ -692,7 +699,10 @@ test('Locate AXIS blocks select ADRs via the context ADR Index', () => {
   assert.ok(block.match(/index\.stale -> run.*adr-refresh/), 'shared Locate: index.stale adr-refresh rule missing');
   assert.ok(block.match(/adr-refresh rebuilds/), 'shared Locate: adr-refresh rebuilds rule missing');
   assert.ok(block.match(/adr-refresh before selecting/), 'shared Locate: adr-refresh before selecting missing');
-  assert.ok(block.match(/uncertain -> read all ADRs/), 'Locate AXIS: uncertain relevance rule missing');
+  assert.ok(block.match(/uncertain -> scan ADR Index lines only/), 'Locate AXIS: uncertain relevance rule missing');
+  assert.ok(block.match(/full-read only an ADR whose index line clearly matches the task/), 'Locate AXIS: uncertain full-read trigger missing');
+  assert.ok(block.match(/none clearly matching -> proceed without ADR full reads/), 'Locate AXIS: uncertain proceed clause missing');
+  assert.ok(!block.includes('uncertain -> read all ADRs'), 'Locate AXIS: old uncertain read-all rule remains');
   assert.ok(block.match(/fall back to reading all ADRs/), 'Locate AXIS: fallback rule missing');
   assert.ok(block.match(/when the section exists or creates it at EOF/), 'Locate AXIS: adr-refresh section creation rule missing');
   assert.ok(block.match(/[Ii]ndex stale \(count differs or path mismatch\)/), 'Locate AXIS: index refresh rule missing');

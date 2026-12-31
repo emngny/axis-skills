@@ -5,7 +5,7 @@
   Question canceled or dismissed -> stop: no location selected, modify no files. Zero matches -> load `ax-init` via §Skill loading and initialize.
 - Preferences from locate output; stored key applies unasked (announce); absent/unknown -> ask; remember-variant writes per ax-init.
 - Read `<axis_root>/.axis/context.md`; terms via `node "<canonical>" glossary --json "<axis_root>" <term...>` (found:false -> term unknown; curation ax-grill live-glossary flow only, other stages proceed without definition).
-- ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> run `node "<canonical>" adr-refresh "<axis_root>"` first; read matches in full; uncertain -> read all ADRs.
+- ADRs via `node "<canonical>" adr --json "<axis_root>" <keyword...>`: index.stale -> run `node "<canonical>" adr-refresh "<axis_root>"` first; read matches in full; uncertain -> scan ADR Index lines only (titles/keywords), full-read only an ADR whose index line clearly matches the task, none clearly matching -> proceed without ADR full reads.
 - adr-refresh rebuilds ## ADR Index from docs/adr/NNNN-*.md (1 line/ADR: path — title [keywords]) when the section exists or creates it at EOF; preserves other bytes.
 - Index stale (count differs or path mismatch) -> any stage runs adr-refresh before selecting; malformed/missing file -> fall back to reading all ADRs. Unindexed disk files returned as unindexed are also read in full.
 - In memory only here: ax-init creates the section at init; ax-grill (when recording an ADR) and ax-plan (when planning a planned ADR) may create the section at end of file if absent and append to it (keep existing lines); if absent in other stages, fall back to reading all ADRs. adr-refresh may create or refresh the section at any stage.
