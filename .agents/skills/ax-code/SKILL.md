@@ -31,7 +31,7 @@ description: Implement a READY plan or S brief with tests. Use when asked to exe
 
 ## Hard Gates
 - Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing -> warn detail.md missing; using compact rules.
-- DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; returns failing names + root causes. Caveman-style per shared §Subagent sessions.
+- DELEGATE token-heavy read/search/verify tasks (verbose test/lint/build logs, call-site checks) to subagent if host supports it; returns failing names + root causes. Caveman-style per shared §Subagent sessions. Prompt per §Subagent sessions contract.
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - ALWAYS ask user questions per ../ax-init/shared.md §Skill loading.
 - Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.

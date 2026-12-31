@@ -44,7 +44,7 @@ description: Review changes against plan and brief. Use when asked to review cha
 - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group; no parallel support -> run groups sequentially; group D follows the same merge/retry/sequential-fallback rules.
 - Review round = count of '- Review round:' lines in selected plan ## Verification + 1 (absolute per plan; fix-attempt resets do not reset it); missing/unrecognized plan Size treated as L.
 - Subagent returns `file:line` findings + per-repo/source record (result; failed: command, exit, error). Caveman-style per shared §Subagent sessions.
-- Subagent gets brief path; ## Test Waiver reason other than exact `None` present -> missing-tests unreported; exact `None` -> missing tests stay reportable
+- Subagent gets brief path; ## Test Waiver reason other than exact `None` present -> missing-tests unreported; exact `None` -> missing tests stay reportable. Prompt per §Subagent sessions contract.
 - Follow-up read/search/verify tasks (call-site, test coverage) -> subagent (when a subagent tool exists).
 - Session reuse per ../ax-init/shared.md §Subagent sessions (missing/unreadable/§ absent -> rule unavailable; spawn fresh each time).
 - No `PASSED`/`DONE` without that inspection record (subagent or inline); retry/fallback declined (`Stop here`) -> `REVIEW INCOMPLETE`.

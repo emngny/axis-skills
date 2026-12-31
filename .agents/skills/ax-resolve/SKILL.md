@@ -40,7 +40,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when asked to che
 - Compact sync fallback (minimum): `<canonical>` = first existing candidate per `<file>` (`../ax-init/<file>`, `<axis_root>/.agents/skills/ax-init/<file>`, `~/.agents/skills/ax-init/<file>`); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
 - Compact sync fallback rules: drift prompt: Update axis.mjs (Recommended), Show diff, Keep existing; update -> `Preference applied: axis-sync=update`; remember via always-wording -> `Preference saved: <key>=<value>`; keep/unanswered -> local copy; update error -> stop, report path/error.
 - Script missing -> ../ax-init/shared.md §Sync gate.
-- ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size.
+- ALWAYS DELEGATE the step 2 audit inspection — Codebase Reality spot-checks of referenced paths/symbols, File Map vs repository, ADR/context consistency, scan holes, step completeness — to a subagent (when a subagent tool exists), regardless of plan size. Prompt per §Subagent sessions contract.
   - Spawn the audit subagent fresh per brief; never reuse an inventory/execution session for audit. Retry once may reuse that audit session; Audit again inline exception stays.
   - Fan-out: split step 2 audit into 2 fresh groups per brief — A zero-context + scope/AC; B codebase reality + tests/ADR/review bases.
   - Merge group findings + per-repo/source records into one mandatory inspection record; retry only a failed group (retry once may reuse its session); no parallel support -> run A then B sequentially.
