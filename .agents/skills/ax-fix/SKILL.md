@@ -1,6 +1,6 @@
 ---
 name: ax-fix
-description: Apply a trivial fix (<=3 files, <=4 steps) with verification and no brief or plan. Use when the fix is trivial and risk-free. Do NOT use when >3 files, >4 steps, new tests, or security, auth, data, schema, or public API (use ax-grill).
+description: Apply a trivial fix (<=3 files, <=4 steps) with verification and no brief or plan. Use when trivial and risk-free. Do NOT use when >3 files, >4 steps, new tests, or security, auth, data, schema, or public API (use ax-grill).
 ---
 
 # Skill: ax-fix (Trivial Fast Path)

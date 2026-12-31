@@ -1,6 +1,6 @@
 ---
 name: ax-plan
-description: Turn an approved brief into a self-contained execution plan. Use when asked to plan, spec, or break down approved work. Do NOT use when no eligible brief exists (ax-grill if none exist) or its plan is DRAFT (ax-resolve), except PLANNED sub-plans stay plan work (ax-plan).
+description: Turn an approved brief into a self-contained execution plan. Use when asked to plan approved work. Do NOT use when no eligible brief exists (ax-grill) or its plan is DRAFT (ax-resolve), except PLANNED sub-plans stay plan work (ax-plan).
 ---
 
 # Skill: ax-plan (Zero-Context Technical Spec)
