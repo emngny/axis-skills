@@ -435,11 +435,21 @@ test('shared Locate block and compact fallback stay consistent across skills', (
     assert.match(shared, token, `shared Locate: missing ${token}`);
   }
   const blocks = names.map((name) => locateSection(name));
-  for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
+  const fallbackLines = blocks.map((block) => block.filter((line) => line.startsWith('- Compact fallback')));
+  assert.equal(fallbackLines[0].length, 2, 'ax-grill: minimum fallback must be exactly 2 lines');
+  for (let i = 1; i < fallbackLines.length; i++) assert.deepEqual(fallbackLines[i], fallbackLines[0], `${names[i]} minimum fallback lines differ from ${names[0]}`);
   for (const name of names) {
     const section = locateSection(name).join('\n');
     assert.match(section, /Locate per `\.?\.\/ax-init\/shared\.md` §Locate/, `${name}: Shared Locate pointer token missing`);
-    assertTokens(section, ['shared.md missing; using compact fallback', 'shared.md §Locate absent; using compact fallback', 'Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos', 'Compact fallback rules: stored Preferences apply unasked (announce)', 'ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all)', '1 -> `<axis_root>`', 'multiple -> ask exact path nearest `(Recommended)`', '0 -> load `ax-init` (§Skill loading)', 'read Preferences', 'cancel -> stop, modify no files', '`Work Dir:` preserve'], `${name}: compact fallback tokens missing`);
+    assertTokens(section, [
+      'shared.md missing; using compact fallback', 'shared.md §Locate absent; using compact fallback',
+      'Compact fallback: collect `.axis/context.md` in cwd, ancestors, child repos',
+      'stored Preferences apply unasked (announce)',
+      'ADR/glossary via CLI (uncertain -> all ADRs, stale -> rebuild, malformed -> all)',
+      '1 -> `<axis_root>`', 'multiple -> ask exact path nearest `(Recommended)`',
+      '0 -> load `ax-init` (§Skill loading)', 'read Preferences', 'cancel -> stop, modify no files',
+      '`Work Dir:` preserve', 'Brief/Plan links are filenames only in `<work_dir>` root',
+    ], `${name}: compact fallback tokens missing`);
     assert.ok(!section.includes('### Mini-Locate'), `${name}: Mini-Locate heading must be removed`);
   }
 });
@@ -562,10 +572,12 @@ test('plain-language stop summary rule lives in shared Locate and every compact 
 test('compact fallback and shared pointer are identical across the five Locate skills', () => {
   const names = ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review'];
   const blocks = names.map((name) => locateSection(name));
-  for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], `${names[i]} Locate AXIS block differs from ${names[0]}`);
+  const fallbackLines = blocks.map((block) => block.filter((line) => line.startsWith('- Compact fallback')));
+  assert.equal(fallbackLines[0].length, 2, 'ax-grill: minimum fallback must be exactly 2 lines');
+  for (let i = 1; i < fallbackLines.length; i++) assert.deepEqual(fallbackLines[i], fallbackLines[0], `${names[i]} minimum fallback lines differ from ${names[0]}`);
   const tokens = [
     /Compact fallback: collect `\.axis\/context\.md` in cwd, ancestors, child repos/,
-    /Compact fallback rules: stored Preferences apply unasked \(announce\)/,
+    /stored Preferences apply unasked \(announce\)/,
     /ADR\/glossary via CLI \(uncertain -> all ADRs, stale -> rebuild, malformed -> all\)/,
     /1 -> `<axis_root>`/,
     /nearest `\(Recommended\)`/,
@@ -868,7 +880,14 @@ test('sync invocation lines use canonical resolution token', () => {
     }
     assert.ok(content.indexOf('Update axis.mjs (Recommended), Show diff, Keep existing') >= 0, `${name}: joined sync options missing`);
     assert.ok(content.indexOf('Update axis.mjs (Recommended)') < content.indexOf('Preference applied: axis-sync=update') && content.indexOf('Preference applied: axis-sync=update') < content.indexOf('Preference saved: <key>=<value>'), `${name}: sync option order missing`);
+    for (const token of ['doctor --check-upstream', 'Update now (Recommended)', 'update-notice-issued']) assert.ok(!content.includes(token), `${name}: embedded update-notice token must be absent: ${token}`);
   }
+  const syncLines = ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review'].map((name) =>
+    fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/).filter((line) => line.startsWith('- Compact sync fallback')));
+  assert.equal(syncLines[0].length, 2, 'ax-plan: minimum sync fallback must be exactly 2 lines');
+  assert.ok(syncLines[0][0].includes('Compact sync fallback (minimum)'), 'ax-plan: sync (minimum) label missing');
+  assert.ok(syncLines[0][0].indexOf('../ax-init/<file>') < syncLines[0][0].indexOf('<axis_root>/.agents/skills/ax-init/<file>') && syncLines[0][0].indexOf('<axis_root>/.agents/skills/ax-init/<file>') < syncLines[0][0].indexOf('~/.agents/skills/ax-init/<file>'), 'ax-plan: sync candidate order missing');
+  for (let i = 1; i < syncLines.length; i++) assert.deepEqual(syncLines[i], syncLines[0], 'minimum sync fallback lines differ across sync skills');
 });
 test('ax-grill asks one frontier question at a time until zero open points', () => {
   const grill = skillFullText('ax-grill');
@@ -1112,6 +1131,7 @@ test('embedded sync gate fallback stays self-contained in every sync skill', () 
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assertTokens(content, ['shared.md missing; using embedded sync gate', 'Update axis.mjs (Recommended), Show diff, Keep existing', 'Preference applied: axis-sync=update', 'Preference saved: <key>=<value>', 'keep/unanswered -> local copy', 'update error -> stop, report path/error'], `${name}: embedded sync gate warning/options missing`);
     assert.ok(content.indexOf('Update axis.mjs (Recommended)') < content.indexOf('Preference applied: axis-sync=update') && content.indexOf('Preference applied: axis-sync=update') < content.indexOf('Preference saved: <key>=<value>'), `${name}: fallback option order or announcements missing`);
+    for (const token of ['doctor --check-upstream', 'Update now (Recommended)', 'update-notice-issued']) assert.ok(!content.includes(token), `${name}: embedded update-notice token must be absent: ${token}`);
   }
 });
 test('sync gate block and Script missing pointer sit under Hard Gates in every sync skill', () => {
@@ -1684,23 +1704,10 @@ test('boundary update notice contract and preference key are pinned', () => {
     'next skill load',
     'Stage precedence',
   ]) assert.ok(sync.includes(token), `shared Sync gate update notice: missing ${token}`);
-  const blocks = [];
-  for (const name of ['ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
-    const lines = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8').split(/\r?\n/);
-    const start = lines.findIndex((line) => line.startsWith('- Update notice (boundary'));
-    assert.ok(start >= 0, `${name}: compact update notice bullet missing`);
-    const block = lines.slice(start, start + 2);
-    assert.equal(block.length, 2, `${name}: compact update notice must be 2 lines`);
-    for (const line of block) assert.ok(line.length <= 300, `${name}: compact update notice line too long: ${line.length}`);
-    blocks.push(block);
-    const text = block.join('\n');
-    for (const token of [
-      'update-notice-issued', 'axis-update', 'doctor --check-upstream', 'Update now (Recommended)',
-      'Remind later', 'Never for this version', 'npx skills update --source emngny/axis-skills -p|-g',
-      'auto-continue never approves', 'dismissedVersion=upstreamVersion', 'snooze=now+14d', 'next skill load',
-    ]) assert.ok(text.includes(token), `${name}: compact update notice token missing: ${token}`);
+  for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review', 'ax-fix']) {
+    const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+    for (const token of ['doctor --check-upstream', 'Update now (Recommended)', 'Remind later', 'Never for this version', 'update-notice-issued', 'axis-update', 'snooze=now+14d', 'dismissedVersion', 'npx skills update']) assert.ok(!content.includes(token), `${name}: embedded update-notice token must be absent: ${token}`);
   }
-  for (let i = 1; i < blocks.length; i++) assert.deepEqual(blocks[i], blocks[0], 'compact update notice bullet differs across skills');
   for (const name of ['ax-fix', 'ax-grill']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assert.ok(!content.includes('- Update notice (boundary'), `${name}: update notice bullet must be absent`);
