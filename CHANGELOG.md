@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `ax-fix`: define the `push-default-branch=blocked` guard (skip push on the default branch, keep commit), mirroring `ax-review`.
+- Host-subagents bypass at code->review restricted to selected S briefs; plans fall through to the fresh-chat gate (ADR-0033 alignment).
+
 ## 0.2.6
 
 - `axis.mjs` `detail`: placeholder-suffix heading matching restricted to the bare `Output Template` argument (full-arg forms match exactly only; wrong placeholder now exits 1 `heading not found`).
