@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- `axis.mjs` `detail`: placeholder-suffix heading matching restricted to the bare `Output Template` argument (full-arg forms match exactly only; wrong placeholder now exits 1 `heading not found`).
+- `axis.mjs` `detail`: heading argument is trimmed before validation, so a spaced-dash heading (`" -Hard"`) exits 2 with USAGE instead of heading-not-found.
+
 ## 0.2.5
 
 - `axis.mjs` `detail <path> <heading>`: prints one `##` section of a detail.md file (plain text, stops at the next heading; `Output Template` extracts through EOF and matches placeholder-variant headings). Missing file/heading exits 1 with `detail: ...` stderr; bad args exit 2 with USAGE.

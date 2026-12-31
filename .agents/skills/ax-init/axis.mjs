@@ -11,7 +11,7 @@ const BRIEF_TRANSITIONS = { LOCKED: ['PLANNED', 'READY_FOR_REVIEW', 'IN_PROGRESS
 const PLAN_TRANSITIONS = { DRAFT: ['READY'], READY: ['IN_PROGRESS', 'DRAFT'], IN_PROGRESS: ['READY', 'READY_FOR_REVIEW', 'DRAFT'], READY_FOR_REVIEW: ['IN_PROGRESS', 'DONE'] };
 
 
-const AXIS_VERSION = '0.2.5';
+const AXIS_VERSION = '0.2.6';
 
 const USAGE = 'axis: usage: axis.mjs status <work_dir> | set-status <file> <STATUS> [--marker-ready|--clear-marker] | archive [--dry-run] <plan-or-brief> | complete [--dry-run] <plan-or-brief> | discover [--json] <work_dir> | check-deps <plan-file> | sync [--diff] <local> <canonical> | risk-paths <path...> | next [--json] <work_dir> | select --json <skill> <workDir> [explicit] | locate --json [startDir] | adr --json <axisRoot> <keyword...> | adr-refresh <axisRoot> | glossary --json <axisRoot> <term...> | detail <path> <heading> | doctor [--json] [--check-upstream] [startDir]';
 
@@ -841,7 +841,7 @@ function detailSection(filePath, heading) {
   try { text = fs.readFileSync(filePath, 'utf8'); } catch (err) { fail(`detail: ${filePath}: ${(err && err.message) || 'unreadable'}`, 1); }
   const lines = text.split(/\r?\n/);
   const isTemplate = heading === 'Output Template' || heading.startsWith('Output Template (');
-  const matches = (t) => t === `## ${heading}` || (isTemplate && t.startsWith('## Output Template ('));
+  const matches = (t) => t === `## ${heading}` || (heading === 'Output Template' && t.startsWith('## Output Template ('));
   let start = -1;
   let fence = false;
   for (let i = 0; i < lines.length; i++) {
@@ -1668,10 +1668,12 @@ if (cmd === 'status') {
   const axisRoot = path.resolve(args[1]);
   console.log(JSON.stringify(glossarySearch(axisRoot, args.slice(2))));
 } else if (cmd === 'detail') {
-  if (args.length !== 2 || args[0].startsWith('-') || args[1].startsWith('-')) fail(USAGE, 2);
+  if (args.length !== 2) fail(USAGE, 2);
+  const filePath = args[0].trim();
+  if (!filePath || filePath.startsWith('-')) fail(USAGE, 2);
   const heading = args[1].trim();
-  if (!heading) fail(USAGE, 2);
-  console.log(detailSection(path.resolve(args[0]), heading));
+  if (!heading || heading.startsWith('-')) fail(USAGE, 2);
+  console.log(detailSection(path.resolve(filePath), heading));
 } else if (cmd === 'discover') {
   if (args[0] === '--json' ? (args.length !== 2 || args[1].startsWith('--')) : args.length !== 1) fail(USAGE, 2);
   const json = args[0] === '--json';
