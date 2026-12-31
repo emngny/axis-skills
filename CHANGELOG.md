@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Default-branch prose: README/guides state blocked exception; ax-fix mirrors review Default-ask options and skip report.
+
 ## 0.2.7
 
 - `ax-fix`: define the `push-default-branch=blocked` guard (skip push on the default branch, keep commit), mirroring `ax-review`.
