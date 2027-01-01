@@ -1368,9 +1368,9 @@ test('compact SKILL.md files carry HIGH consensus rules standalone', () => {
 test('workflow handoffs recommend fresh chat by task size', () => {
   const resolveLines = skillFullText('ax-resolve').split(/\r?\n/);
   const codeLines = skillFullText('ax-code').split(/\r?\n/);
-  const resolveM = resolveLines.find((line) => line.includes('If the plan `**Size:** M`'));
-  const resolveOther = resolveLines.find((line) => line.includes('Otherwise, ask via the native question tool:') && line.includes('Plan is `READY`'));
-  const codeS = codeLines.find((line) => line.includes('For an `S` brief'));
+  const resolveM = resolveLines.find((line) => line.includes('if the plan `**Size:** M`'));
+  const resolveOther = resolveLines.find((line) => line.includes('Otherwise (non-M), ask via the native question tool:') && line.includes('Plan is `READY`'));
+  const codeS = codeLines.find((line) => line.includes('for an `S` brief'));
   const codePlan = codeLines.find((line) => line.includes('For a plan: native question tool'));
   assert.ok(resolveM && resolveM.match(/Continue with ax-code in this chat \(Recommended\)/), 'ax-resolve: M plan must recommend same chat');
   assert.ok(resolveOther && resolveOther.match(/Start fresh chat & run ax-code \(Recommended\)/), 'ax-resolve: non-M plan must recommend fresh chat');
@@ -1621,6 +1621,45 @@ test('skills honor persistent preferences from context.md', () => {
     assert.ok(texts['ax-review'].includes(key), `ax-review: ${key} preference missing`);
   }
 });
+test('auto-continue ask scope is pinned in shared, README, and handoff details', () => {
+  const findOne = (lines, needle, label) => {
+    const hits = lines.filter((line) => line.includes(needle));
+    assert.equal(hits.length, 1, label + ': exactly one match required');
+    return hits[0];
+  };
+  const askSlice = (lines, needle, label) => {
+    const hits = lines.map((line, i) => [line, i]).filter(([line]) => line.includes(needle));
+    assert.equal(hits.length, 1, label + ': exactly one ask line required');
+    const start = hits[0][1];
+    const indent = lines[start].match(/^\s*/)[0];
+    const next = lines.findIndex((line, i) => i > start && line.startsWith(indent + '- '));
+    return lines.slice(start, next < 0 ? lines.length : next).join('\n');
+  };
+  const sharedLines = sharedSection('Skill loading');
+  const askHits = sharedLines.filter((line) => line.startsWith('- Ask user:'));
+  assert.equal(askHits.length, 1, 'shared: exactly one Ask user line required');
+  const askLine = askHits[0];
+  assert.ok(askLine.includes('except stored preferences and auto-continue=on same-chat-Recommended handoff loads'), 'shared: ask-line auto-continue scope missing');
+  assert.ok(askLine.includes('that skill detail marks unasked'), 'shared: ask-line unasked scope missing');
+  assert.ok(askLine.includes('exactly one marked `(Recommended)`') && askLine.includes('fall back to plain text only if no such tool exists'), 'shared: ask-line tail missing');
+  const readmeLine = findOne(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').split(/\r?\n/), '**Per-repo preferences**', 'README preferences line');
+  assert.ok(readmeLine.includes('auto-continue only on same-chat-Recommended handoffs, per ADR-0033'), 'README: auto-continue scope qualifier missing');
+  const resolveLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-resolve', 'references', 'detail.md'), 'utf8').split(/\r?\n/);
+  const resolveRemember = findOne(resolveLines, 'Continue and remember auto-continue', 'ax-resolve remember line');
+  assert.ok(resolveRemember.includes('stored auto-continue != on') && resolveRemember.includes('Size M ask branches only'), 'ax-resolve: remember must be scoped to pref off + M ask');
+  assert.ok(!/remember/i.test(askSlice(resolveLines, 'Start fresh chat & run ax-code (Recommended)', 'ax-resolve L ask')), 'ax-resolve: L ask block must not offer remember');
+  const resolveM = findOne(resolveLines, 'if the plan `**Size:** M`', 'ax-resolve M ask line');
+  assert.ok(resolveM.trimStart().startsWith('- Otherwise (pref≠on),'), 'ax-resolve: M ask must start with annotated Otherwise');
+  const codeLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-code', 'references', 'detail.md'), 'utf8').split(/\r?\n/);
+  const codeRemember = findOne(codeLines, 'Continue and remember auto-continue', 'ax-code remember line');
+  assert.ok(codeRemember.includes('stored auto-continue != on') && codeRemember.includes('S brief ask branches only'), 'ax-code: remember must be scoped to pref off + S ask');
+  assert.ok(!/remember/i.test(askSlice(codeLines, 'Start fresh chat & run ax-review (Recommended)', 'ax-code plan ask')), 'ax-code: plan ask block must not offer remember');
+  const codeS = findOne(codeLines, 'for an `S` brief', 'ax-code S ask line');
+  assert.ok(codeS.trimStart().startsWith('- Otherwise (pref≠on),'), 'ax-code: S ask must start with annotated Otherwise');
+  const grillLines = fs.readFileSync(path.join(SKILLS_DIR, 'ax-grill', 'references', 'detail.md'), 'utf8').split(/\r?\n/);
+  const grillAsk = findOne(grillLines, 'Brief locked at', 'ax-grill handoff ask line');
+  assert.ok(grillAsk.trimStart().startsWith('- Otherwise (pref≠on),'), 'ax-grill: handoff ask must start with annotated Otherwise');
+});
 test('review learning loop procedure is pinned', () => {
   const detail = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'references', 'detail.md'), 'utf8');
   const skill = fs.readFileSync(path.join(SKILLS_DIR, 'ax-review', 'SKILL.md'), 'utf8');
@@ -1657,7 +1696,7 @@ test('host-subagent automatic handoffs stay gated on supported record', () => {
     'no ignored-notice on this branch',
     'applies to S briefs only',
     'plans fall through to auto-continue/ask branches below',
-    'For an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"*',
+    'for an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"*',
     'For a plan: native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"*',
   ], 'ax-code: supported/unsupported handoff tokens missing');
   assert.ok(!code.includes('applies to S briefs too'), 'ax-code: host bypass must not apply to plans');

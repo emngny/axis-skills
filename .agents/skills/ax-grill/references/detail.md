@@ -82,7 +82,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Host subagents: if a subagent tool exists in this host's tool catalog write **Host subagents:** supported, else unsupported. On resume keep an existing record as-is; never add it to an old brief that lacks it (one-time migration backfill excepted).
    - After the derived-size question, `auto-continue=on` -> load `ax-code` (locked `S`, including an approved exception) or `ax-plan` without the handoff ask per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
    - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
-   - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
+   - Otherwise (pref≠on), Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load `ax-plan` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Revise brief`, return to step 3 carrying `<selected_brief_path>`; on `Stop here`, end.

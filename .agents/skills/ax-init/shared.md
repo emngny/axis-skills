@@ -18,7 +18,7 @@
 ## Skill loading
 - Load `<name>` same chat in order: (1) host `skill` tool if available; (2) host equivalent skill-loading mechanism (invoke by skill name); (3) read installed `<skills_dir>/<name>/SKILL.md` trying project `.agents/skills/` then `~/.agents/skills/` and adopt it as the active skill, following SKILL.md detail pointers; missing/unreadable detail.md -> warn detail.md missing; using compact rules and continue (heading-not-found stops) (ax-fix exempt: no detail.md, no warn). (4) none available -> print handoff block (new chat: load `<name>`, give `<path>`) and stop the chain.
 - Announce when step (2), (3) or (4) is used: `Skill loading fallback: <name> via <step>`.
-- Ask user: ALWAYS ask questions (including handoff) (except stored preferences) via the host's native question tool as multiple-choice options, exactly one marked `(Recommended)`; fall back to plain text only if no such tool exists.
+- Ask user: ALWAYS ask questions (including handoff) (except stored preferences and auto-continue=on same-chat-Recommended handoff loads that skill detail marks unasked) via the host's native question tool as multiple-choice options, exactly one marked `(Recommended)`; fall back to plain text only if no such tool exists.
 - Keep this file's section order frozen (prompt-cache prefix stability); never add dates, absolute install paths, or per-chat variable text.
 
 ## Sync gate

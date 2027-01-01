@@ -90,8 +90,8 @@ Implement the selected plan exactly as specified, including unit tests (unless w
    - Linked brief `Host subagents:` supported + selected S brief -> load `ax-review` per ../ax-init/shared.md §Skill loading same chat without asking (before auto-continue branches; no ignored-notice on this branch; applies to S briefs only); plans fall through to auto-continue/ask branches below.
    - `auto-continue=on` + S brief -> load `ax-review` per ../ax-init/shared.md §Skill loading unasked (`Preference applied: auto-continue=on`).
    - `auto-continue=on` + plan (any Size, or missing/unrecognized) -> print `auto-continue ignored for fresh-chat handoff` only when stored on, then ask the plan question below.
-   - At `ask`, add `Continue and remember auto-continue` (not Recommended) if cap allows (4->5), else always-wording saves `auto-continue=on`.
-   - For an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
+   - At `ask` (stored auto-continue != on + S brief ask branches only), add `Continue and remember auto-continue` (not Recommended) if cap allows (4->5), else always-wording saves `auto-continue=on`.
+   - Otherwise (pref≠on), for an `S` brief: native question tool: *"Implementation & tests complete. Continue with `ax-review` in this chat?"* (Options: `Continue with ax-review in this chat (Recommended)`, `Start fresh chat & run ax-review`, `Fix something first`, `Stop here`).
    - For a plan: native question tool: *"Implementation & tests complete. Start a fresh chat for `ax-review`?"* (Options: `Start fresh chat & run ax-review (Recommended)`, `Continue with ax-review in this chat`, `Fix something first`, `Stop here`).
    - Continue -> load `ax-review` per ../ax-init/shared.md §Skill loading same chat; never ask to re-run command.
    - Start fresh chat -> print handoff block (bare `/ax-review`, then selected reviewed plan path next line; for S work selected brief path), end.
