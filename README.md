@@ -49,7 +49,7 @@ node .axis/axis.mjs next .axis/work
 ```
 
 The same `axis.mjs` CLI also exposes commands including `discover`, `select`, `set-status`, `complete`, `archive`, and `adr-refresh`.
-`node .axis/axis.mjs doctor [--json] [--check-upstream] [startDir]` read-only: version + checks, exit 0 pass, 1 fail, 2 on bad arguments. Core writes nothing; `--check-upstream` writes only `.axis/update-check.json` cache, prints `ok upstream: ... skipped` offline/no-release; core exit unaffected.
+`node .axis/axis.mjs doctor [--json] [--check-upstream] [startDir]` read-only: version + checks (skills present, local `axis.mjs` drift vs canonical, required commands, ADR-index staleness), exit 0 pass, 1 fail, 2 on bad arguments. Core writes nothing; `--check-upstream` writes only `.axis/update-check.json` cache, prints `ok upstream: ... skipped` offline/no-release; core exit unaffected.
 For a trivial fix (<=3 files, <=4 steps), run `/ax-fix`; it needs no init or artifacts.
 
 ## Update
@@ -67,10 +67,10 @@ Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer relea
 
 - Hosts with subagent tools delegate token-heavy reading/search/verification and plan reviews to a subagent; inline exceptions include `READY_FOR_REVIEW` S-brief inspection, `/ax-resolve` Audit again re-audits, `/ax-review` fix-loop re-reviews (except L-plan round 2, which is delegated), and fallback to inline adversarial audit after a subagent error. No `PASSED` or `DONE` without an inspection record, subagent or inline.
 - Hosts without a subagent tool still complete the flow: inspection runs inline, and the inspection record remains mandatory. Inline audits additionally require a devil's-advocate section in the record (at least 2 file:line-referenced challenges from different categories) before `READY`, `PASSED`, or `DONE`.
-- Resolve audit and round-1 plan inspection fan out across independent fresh subagents (2 resolve groups; 3 review groups, plus conditional group D when risk-paths matches changed paths) with merged mandatory records; hosts without parallel subagents run groups sequentially.
+- Resolve audit and round-1 plan inspection fan out across independent fresh subagents — 2 resolve groups; 3 review groups, plus conditional group D when risk-paths matches changed paths (including auth, schema, migrations, `.github`, payment, crypto, secrets, tokens, lockfiles) — with merged mandatory records; hosts without parallel subagents run groups sequentially; group D re-runs while D-originated MEDIUM+ findings stay open.
 - Optional host capabilities (subagents, parallel calls, model override, native questions, slash commands) degrade via existing fallbacks.
 - Hosts without a native question tool fall back to plain-text questions.
-- Skill loading is host-adaptive: the host `skill` tool when available, then the host's equivalent skill-loading mechanism, then reading the installed `SKILL.md` under project `.agents/skills/` or global `~/.agents/skills/`, then a printed handoff block fallback. Six `SKILL.md` files carry compact rules and a compact shared fallback; `ax-fix` is self-contained with neither; `references/detail.md` is optional depth, so hosts that preload only `SKILL.md` still complete the flow.
+- Skill loading is host-adaptive: the host `skill` tool when available, then the host's equivalent skill-loading mechanism, then reading the installed `SKILL.md` under project `.agents/skills/` or global `~/.agents/skills/`, then a printed handoff block fallback. Six `SKILL.md` files carry compact rules and a compact shared fallback; `ax-fix` is self-contained with neither; `references/detail.md` is optional depth, loaded section-by-section by heading when a detail pointer is followed via `axis.mjs detail <path> <heading>`, so hosts that preload only `SKILL.md` still complete the flow.
 - Sync resolves the canonical `axis.mjs` and `shared.md` in shared §Sync gate order: sibling-relative `../ax-init/`, then project and global host skill directories (15 candidates; `<axis_root>/.agents/skills/ax-init/` and `~/.agents/skills/ax-init/` among them, shared.md authoritative); a non-sibling winner is announced (`Canonical <file> resolved via <path>`), and total failure warns once per chat with `sync check skipped: canonical axis.mjs not found` plus tried paths.
 - Node.js is required for `axis.mjs` status transitions and archiving, and for the test suite; git is required for review bases and diff collection.
 - Review completion runs a bounded learning loop under `learning-loop: ask|on|off`: current findings plus the last 10 archived Decisions rows are scanned; >=2 repeats yield at most 2 approval-only glossary/ADR candidates.
@@ -102,6 +102,7 @@ Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer relea
 - **Dependency-gated sub-plans** — sub-plans declare `Depends-On` prerequisites; `axis.mjs check-deps` blocks `/ax-code` until every prerequisite is `DONE`, and missing or cyclic links are rejected in code.
 - **Baseline-first verification** — `/ax-code` runs verification commands before edits and records `- Baseline: PASS` or `FAIL`; pass means no failures beyond baseline, so a pre-existing red suite does not stall the run.
 - **Per-repo preferences** — stored preferences (`axis-sync`, `review-scope`, `commit`, `push-default-branch`, `auto-continue`, `learning-loop`, `axis-update`) apply unasked; a one-off pick writes nothing.
+- **Bounded review fix loop** — `/ax-review` can fix findings in a loop capped at 3 attempts per round, then asks you to choose; CRITICAL findings never reach DONE.
 
 ## How AXIS compares
 

@@ -286,7 +286,7 @@
       </div>
     </header>
 
-    <p><strong>Güncelleme:</strong> <code>npx skills update --source emngny/axis-skills -p</code> (proje) veya <code>npx skills update --source emngny/axis-skills -g</code> (global). Yalnızca <code>npx skills add emngny/axis-skills</code> ile kurulan AXIS skill'leri güncellenir.</p>
+    <p><strong>Güncelleme:</strong> <code>npx skills update --source emngny/axis-skills -p</code> (proje) veya <code>npx skills update --source emngny/axis-skills -g</code> (global). Yalnızca <code>npx skills add emngny/axis-skills</code> ile kurulan AXIS skill'leri güncellenir. Kurulum sağlığını <code>doctor</code> ile denetleyin: skill'lerin varlığı, yerel <code>axis.mjs</code> sapması, gerekli komutlar ve ADR-index güncelliği.</p>
     <!-- 1. PIPELINE -->
     <h2><span class="num">01</span> Çalışma Sırası (Ana Hat)</h2>
     <div class="pipeline">
@@ -429,7 +429,7 @@
         <div class="scenario-flow">
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>Çıktı:</strong> Bulgular <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> olarak sınıflandırılır; boş kategoriler gizlenir. Stil/format gürültüsü üretmez.</p>
+        <p class="scenario-note"><strong>Çıktı:</strong> Bulgular <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, <code>LOW</code> olarak sınıflandırılır; boş kategoriler gizlenir. Stil/format gürültüsü üretmez. İnceleme, bulguları sınırlı bir döngüde düzeltebilir (round başına en fazla 3 deneme, sonra siz seçersiniz); CRITICAL bulgular asla DONE'a ulaşmaz. D grubu, D kaynaklı MEDIUM+ bulguları açık kaldıkça yeniden çalışır.</p>
       </div>
     </div>
 

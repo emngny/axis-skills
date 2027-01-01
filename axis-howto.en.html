@@ -286,7 +286,7 @@
       </div>
     </header>
 
-    <p><strong>Update:</strong> <code>npx skills update --source emngny/axis-skills -p</code> (project) or <code>npx skills update --source emngny/axis-skills -g</code> (global). Only AXIS skills installed with <code>npx skills add emngny/axis-skills</code> are updated.</p>
+    <p><strong>Update:</strong> <code>npx skills update --source emngny/axis-skills -p</code> (project) or <code>npx skills update --source emngny/axis-skills -g</code> (global). Only AXIS skills installed with <code>npx skills add emngny/axis-skills</code> are updated. Run <code>doctor</code> to check setup health: skills present, local <code>axis.mjs</code> drift vs canonical, required commands, and ADR-index staleness.</p>
     <!-- 1. PIPELINE -->
     <h2><span class="num">01</span> Workflow Order (Main Path)</h2>
     <div class="pipeline">
@@ -429,7 +429,7 @@
         <div class="scenario-flow">
           <span class="flow-chip">/ax-review</span>
         </div>
-        <p class="scenario-note"><strong>Output:</strong> Findings are classified as <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, or <code>LOW</code>; empty categories are hidden. No style/format noise is produced.</p>
+        <p class="scenario-note"><strong>Output:</strong> Findings are classified as <code>CRITICAL</code>, <code>HIGH</code>, <code>MEDIUM</code>, or <code>LOW</code>; empty categories are hidden. No style/format noise is produced. Review can fix findings in a bounded loop (max 3 attempts per round, then you choose); CRITICAL findings never reach DONE. Group D re-runs while D-originated MEDIUM+ findings stay open.</p>
       </div>
     </div>
 

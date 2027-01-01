@@ -548,6 +548,16 @@ test('README and guides document Tier 1 council findings without garbled clause 
   assertTokens(tr, ['inject-readme-1', 'inject-comment-1', 'onaylamadan hiçbir şey yazılmaz.'], 'TR guide: Tier 1 tokens missing');
   assert.ok(!tr.includes('doğrular..') && !tr.includes('yazılmaz..'), 'TR guide: garbled double period in Tier 1 clause');
 });
+test('README and guides document Tier 2 council findings without garbled clause endings', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assertTokens(readme, ['3 attempts per round', 'asks you to choose', 'CRITICAL findings never reach DONE', 'skills present', 'drift vs canonical', 'required commands', 'ADR-index staleness', 'section-by-section', 'by heading', 'when a detail pointer is followed', 'axis.mjs detail <path> <heading>', 'auth', 'schema', 'migrations', '.github', 'payment', 'crypto', 'secrets', 'tokens', 'lockfiles', 'D-originated', 'MEDIUM+'], 'README: Tier 2 tokens missing');
+  assertTokens(en, ['3 attempts per round', 'then you choose', 'CRITICAL findings never reach DONE', 'doctor', 'skills present', 'drift vs canonical', 'required commands', 'ADR-index staleness', 'Group D re-runs', 'D-originated', 'MEDIUM+'], 'EN guide: Tier 2 tokens missing');
+  assert.ok(!en.includes('stay open..') && !en.includes('staleness..') && !en.includes('DONE..') && !en.includes('produced..') && !en.includes('updated..'), 'EN guide: garbled double period in Tier 2 clause');
+  assertTokens(tr, ['en fazla 3 deneme', 'siz seçersiniz', 'asla DONE', 'doctor', 'gerekli komutlar', 'varlığı', 'sapması', 'ADR-index', 'D grubu', 'D kaynaklı', 'MEDIUM+'], 'TR guide: Tier 2 tokens missing');
+  assert.ok(!tr.includes('çalışır..') && !tr.includes('güncelliği..') && !tr.includes('ulaşmaz..') && !tr.includes('üretmez..') && !tr.includes('güncellenir..'), 'TR guide: garbled double period in Tier 2 clause');
+});
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {
     template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),
