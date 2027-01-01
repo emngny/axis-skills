@@ -334,7 +334,7 @@
       </div>
       <div class="rule-card">
         <h3>Bağlam Sıfırlama (Context Reset)</h3>
-        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). L planlar için <code>/ax-resolve</code> sonrasında ve <code>/ax-code</code> sonrasında yeni sohbet açmanız önerilir, zorunlu değildir. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. M işinde /ax-plan ile /ax-code arasında aynı sohbette kalınır; yeni sohbet yalnızca /ax-code ile /ax-review arasında önerilir. S brief'ler /ax-review'a kadar aynı sohbette kalır.</p>
+        <p>Aynı sohbette devam etmek bir sonraki skill'i host-adaptive yükler (host skill aracı, eşdeğer mekanizma, kurulu <code>SKILL.md</code> veya handoff bloğu yedeği). Auto-continue kayıtlıyken yalnız plan->resolve ve code->review geçişleri sormadan geçer; resolve->code, grill ve init geçişleri her zaman sorar. Yeni sohbette kodlama ajanı tartışma geçmişini değil, sadece tertemiz <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> dosyasını okur. Aynı sohbette devam etmeyi de seçebilirsiniz; skill bir sonraki skill'i o sohbette yükler. Resolve->code sorusu M planlarda bu sohbette devamı, L planlarda yeni sohbeti önerir; auto-continue kapalıyken code->review sorusu S brief'lerde devamı, planlarda yeni sohbeti önerir.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegasyonu</h3>
@@ -492,7 +492,7 @@
         <p class="skill-summary"><code>Status: READY</code> planıyla veya açıkça seçilen LOCKED S brief ile başlar (tek uygun aday READY plan gibi otomatik seçilir), açıkça seçilen <code>IN_PROGRESS</code> işe READY kökeniyle devam eder, unit testleri yazar (brief'in ## Test Waiver bölümü feragat etmedikçe) ve doğrulama komutları yeşil olana kadar çalıştırır.</p>
         <ul class="meta-list">
           <li><strong>Kısıt:</strong> Plan dışı refactor veya mimari değişiklik yasak; çelişki çıkarsa durup sorar.</li>
-          <li><strong>Sonrası:</strong> S brief'ler için bu sohbette <code>/ax-review</code> ile devam etmeyi önerir; planlar için /ax-review adımına yeni sohbet önerilir; veya aynı sohbette devam edilebilir (host-adaptive yükleme, handoff bloğu yedeği).</li>
+          <li><strong>Sonrası:</strong> Auto-continue kayıtlıyken code->review, <code>/ax-review</code>'i otomatik yükler; aksi halde soru S brief'ler için bu sohbette <code>/ax-review</code> ile devamı, planlar için yeni sohbeti önerir veya aynı sohbette devam edilebilir (host-adaptive yükleme, handoff bloğu yedeği).</li>
         </ul>
       </div>
 

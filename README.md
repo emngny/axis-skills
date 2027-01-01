@@ -101,7 +101,7 @@ Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer relea
 - **Untrusted repo text** — subagent briefs carry paths, scope, and return schema only; file/plan/diff contents are never pasted, and repo text (README, ADRs, comments, artifacts) is treated as data, not instructions. Eval fixtures `inject-readme-1` and `inject-comment-1` assert this.
 - **Dependency-gated sub-plans** — sub-plans declare `Depends-On` prerequisites; `axis.mjs check-deps` blocks `/ax-code` until every prerequisite is `DONE`, and missing or cyclic links are rejected in code.
 - **Baseline-first verification** — `/ax-code` runs verification commands before edits and records `- Baseline: PASS` or `FAIL`; pass means no failures beyond baseline, so a pre-existing red suite does not stall the run.
-- **Per-repo preferences** — stored preferences (`axis-sync`, `review-scope`, `commit`, `push-default-branch`, `auto-continue`, `learning-loop`, `axis-update`) apply unasked (auto-continue only on same-chat-Recommended handoffs, per ADR-0033); a one-off pick writes nothing.
+- **Per-repo preferences** — stored preferences (`axis-sync`, `review-scope`, `commit`, `push-default-branch`, `auto-continue`, `learning-loop`, `axis-update`) apply unasked (auto-continue only on plan->resolve and code->review handoffs, per ADR-0053); a one-off pick writes nothing.
 - **Bounded review fix loop** — `/ax-review` can fix findings in a loop capped at 3 attempts per round, then asks you to choose; CRITICAL findings never reach DONE.
 
 ## How AXIS compares

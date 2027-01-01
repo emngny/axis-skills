@@ -40,7 +40,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
      - `- **review-scope:** ask|full|working-tree`
      - `- **commit:** ask|commit|commit-push|never`
      - `- **push-default-branch:** ask|blocked`
-     - `- **auto-continue:** ask|on|off (on = same-chat-Recommended handoffs only)`
+     - `- **auto-continue:** ask|on|off (on = plan->resolve and code->review handoffs only)`
      - `- **learning-loop:** ask|on|off`
      - `- **axis-update:** ask|off (manual-edit only; off silences boundary and review DONE notices; ask announces nothing at boundary)`
      - Absent section/key/value or unknown -> `ask`; malformed duplicate key lines -> first wins.
@@ -124,8 +124,7 @@ Initialize AXIS at one chosen workspace/repository location with zero applicatio
    - If malformed-marker repair approved in step 3, shown diff covers only remaining block write.
 10. **Report & Handoff:** Print 1-line status per touched file (`CREATED` / `UPDATED` / `SKIPPED`) with path.
    - Determine calling skill: skill auto-loaded ax-init, if any (direct: none; unidentifiable: unknown).
-   - `auto-continue=on` -> load `<caller>` (known) or `ax-grill` (direct) via §Skill loading, unasked (`Preference applied: auto-continue=on`); unknown asks which skill.
-   - At `ask`, known/direct gain `and remember auto-continue` if cap allows (saves `auto-continue=on`).
+   - At `ask` (stored auto-continue != on), known/direct gain `and remember auto-continue` if cap allows (saves `auto-continue=on`).
    - Known caller: ask *"AXIS is initialized. Continue with `<caller>` in this chat?"* (Options: `Continue with <caller> in this chat (Recommended)`,
      `Continue with ax-grill in this chat`, `Stop here`; if `<caller>` is ax-grill omit duplicate option).
    - Continue with `<caller>` (or `ax-grill` when chosen) -> load `<caller>`/`ax-grill` via §Skill loading; it re-runs Locate/selection from top; never ask user to re-run.

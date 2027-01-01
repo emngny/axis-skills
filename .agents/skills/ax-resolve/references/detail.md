@@ -65,10 +65,8 @@ Stress-test the selected plan as a zero-context implementer, fix every gap direc
    - Then run `node "<axis_root>/.axis/axis.mjs" set-status "<selected plan path>" READY`.
    - When unresolved questions remain, follow step 4 and do not hand off.
    - Otherwise, print a concise 3-5 bullet changelog of what was fixed.
-   - `auto-continue=on` + plan `**Size:** M` -> load `ax-code` per ../ax-init/shared.md §Skill loading in this chat without asking (`Preference applied: auto-continue=on`).
-   - At `ask` (stored auto-continue != on + Size M ask branches only), add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (4->5); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
-   - Otherwise (pref≠on), if the plan `**Size:** M`, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Continue with ax-code in this chat (Recommended)`, `Start fresh chat & run ax-code`, `Audit again`, `Stop here`).
-   - Otherwise (Size L, or missing/unrecognized): `auto-continue=on` -> print `auto-continue ignored for fresh-chat handoff` only when stored on, then ask below.
+   - When stored auto-continue is on, print `auto-continue does not apply to resolve->code handoff`, then ask below.
+   - If the plan `**Size:** M`, ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Continue with `ax-code` in this chat?"* (Options: `Continue with ax-code in this chat (Recommended)`, `Start fresh chat & run ax-code`, `Audit again`, `Stop here`).
    - Otherwise (non-M), ask via the native question tool: *"Plan is `READY` at `<selected_plan_path>`. Start a fresh chat for `ax-code`?"* (Options: `Start fresh chat & run ax-code (Recommended)`, `Continue with ax-code in this chat`, `Audit again`, `Stop here`).
    - On `Continue with ax-code in this chat`, load `ax-code` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Start fresh chat & run ax-code`, tell the user to open a new chat and run `ax-code` there, print the handoff block (bare `/ax-code` on its own line, then `<selected_plan_path>` on the next line), then end.

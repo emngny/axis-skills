@@ -37,7 +37,7 @@ description: Audit a draft plan, resolve gaps, mark READY. Use when checking rea
 
 ## Hard Gates
 - Detail: references/detail.md §Hard Gates — read on first need this stage via `node "<canonical>" detail "<SKILL_DIR>/references/detail.md" "Hard Gates"`; missing/unreadable -> warn detail.md missing; using compact rules (heading-not-found stops).
-- ALWAYS ask user questions per ../ax-init/shared.md §Skill loading (except stored preferences; handoff `auto-continue=on` loads `ax-code` unasked on same-chat-Recommended handoffs only).
+- ALWAYS ask user questions per ../ax-init/shared.md §Skill loading (except stored preferences; resolve->code handoff never auto-continues, always ask).
 - Sync gate: `../ax-init/shared.md` §Sync gate; shared.md missing/unreadable/§Sync gate absent -> warn `shared.md missing; using embedded sync gate`.
 - Compact sync fallback: `<canonical>` = first candidate for `<file>` (degrade: sibling, project .agents, global .agents; full order in shared §Sync gate); run `node "<canonical>" sync --diff "<axis_root>/.axis/axis.mjs" "<canonical>"`.
 - Compact sync fallback rules: drift prompt: Update axis.mjs (Recommended), Show diff, Keep existing; update -> `Preference applied: axis-sync=update`; remember via always-wording -> `Preference saved: <key>=<value>`; keep/unanswered -> local copy; update error -> stop, report path/error.

@@ -334,7 +334,7 @@
       </div>
       <div class="rule-card">
         <h3>Context Reset</h3>
-        <p>Continuing in the same chat loads the next skill host-adaptively (host skill tool, host equivalent mechanism, installed <code>SKILL.md</code>, or a handoff block fallback). For L plans, opening a new chat after <code>/ax-resolve</code> and after <code>/ax-code</code> is recommended, not required. In a new chat the coding agent reads only the clean <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> file, not the discussion history. You can also continue in the same chat: the skill then loads the next skill there. For M work, stay in the same chat from /ax-plan through /ax-code; a new chat is recommended only between /ax-code and /ax-review. S briefs stay in the same chat through /ax-review.</p>
+        <p>Continuing in the same chat loads the next skill host-adaptively (host skill tool, host equivalent mechanism, installed <code>SKILL.md</code>, or a handoff block fallback). With auto-continue stored on, only the plan->resolve and code->review handoffs skip the ask; resolve->code, grill, and init handoffs always ask. In a new chat the coding agent reads only the clean <code>02-YYYY-MM-DD-&lt;topic&gt;-plan.md</code> file, not the discussion history. You can also continue in the same chat: the skill then loads the next skill there. The resolve->code ask recommends continuing in this chat for M plans and a new chat for L plans; with auto-continue off, the code->review ask recommends continuing for S briefs and a new chat for plans.</p>
       </div>
       <div class="rule-card">
         <h3>Subagent Delegation</h3>
@@ -492,7 +492,7 @@
         <p class="skill-summary">Starts from a <code>Status: READY</code> plan or an explicitly selected LOCKED S brief (a single eligible one auto-selects like a READY plan), resumes explicitly selected <code>IN_PROGRESS</code> work with READY provenance, writes the unit tests (unless the brief's ## Test Waiver section waives it), and runs the verification commands until they are green.</p>
         <ul class="meta-list">
           <li><strong>Constraint:</strong> Refactors or architectural changes outside the plan are forbidden; if a contradiction appears, it stops and asks.</li>
-          <li><strong>Next:</strong> For S briefs recommends continuing with <code>/ax-review</code> in this chat; for plans recommends a new chat for /ax-review; or continue in this chat (host-adaptive loading, handoff block fallback).</li>
+          <li><strong>Next:</strong> With auto-continue on, code->review loads <code>/ax-review</code> automatically; otherwise the ask recommends continuing with <code>/ax-review</code> in this chat for S briefs and a new chat for plans, or continue in this chat (host-adaptive loading, handoff block fallback).</li>
         </ul>
       </div>
 

@@ -22,7 +22,7 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
 ## Hard Gates
 - NEVER write implementation code or an execution plan.
 - NEVER ask questions already answered by the codebase or existing docs.
-- NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6, except stored `auto-continue=on`.
+- NEVER proceed to `ax-plan` automatically; after writing the brief, continue only when the user selects the continue option in step 6.
 - NEVER append to GLOSSARY.md or create an ADR file without explicit user approval via the native question tool.
 - NEVER write the brief while ANY ambiguity, unhandled edge case, or unconfirmed assumption remains (unless the user explicitly says "lock" or picks `Lock brief as-is`).
 - One assertion per Acceptance Criteria item; split compound items.
@@ -80,9 +80,8 @@ Eliminate all ambiguity before planning. Output a dated, topic-named brief under
    - Demotion set-status runs the local `.axis/axis.mjs` as-is without a sync compare (ADR 0016 exception for this one demotion command); sync ritual stays in ax-plan/ax-resolve/ax-code/ax-review.
    - A brief is LOCKED until `/ax-plan` writes its plan.
    - Host subagents: if a subagent tool exists in this host's tool catalog write **Host subagents:** supported, else unsupported. On resume keep an existing record as-is; never add it to an old brief that lacks it (one-time migration backfill excepted).
-   - After the derived-size question, `auto-continue=on` -> load `ax-code` (locked `S`, including an approved exception) or `ax-plan` without the handoff ask per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
-   - At `ask`, add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
-   - Otherwise (pref≠on), Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
+   - At `ask` (stored auto-continue != on), add `Continue and remember auto-continue` (not `(Recommended)`) only if host cap allows (3->4); host-adaptive cap, never exceed; else always-wording saves `auto-continue=on` (`Preference saved: <key>=<value>`).
+   - Ask: *"Brief locked at `<selected_brief_path>`. Continue with `ax-plan` in this chat?"*
      - Options: `Continue with ax-plan in this chat (Recommended)`, `Revise brief`, `Stop here`.
    - On the continue option, load `ax-plan` per ../ax-init/shared.md §Skill loading and continue in this same chat; never ask the user to re-run a command.
    - On `Revise brief`, return to step 3 carrying `<selected_brief_path>`; on `Stop here`, end.

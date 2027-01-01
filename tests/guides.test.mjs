@@ -211,13 +211,17 @@ test('guides align main badges, reset card M sentence and review categories', ()
     EN: {
       lBadge: '↻ New Chat (L recommended',
       badge: '↻ New Chat (recommended)',
-      mTokens: ['For M work', 'same chat', '/ax-resolve', '/ax-code', '/ax-review', 'recommended only between'],
+      mTokens: ['plan->resolve', 'code->review', 'resolve->code', 'always ask', 'automatically', '/ax-review'],
+      exact: ['only the plan->resolve and code->review handoffs skip the ask', 'resolve->code, grill, and init handoffs always ask', 'With auto-continue on, code->review loads <code>/ax-review</code> automatically'],
+      stale: 'recommended only between',
       categories: ['fake-green test', 'missed change source'],
     },
     TR: {
       lBadge: '↻ Yeni Sohbet (L önerilir',
       badge: '↻ Yeni Sohbet (önerilen)',
-      mTokens: ['M işinde', 'aynı sohbette', '/ax-resolve', '/ax-code', '/ax-review', 'yalnızca'],
+      mTokens: ['plan->resolve', 'code->review', 'resolve->code', 'her zaman sorar', 'otomatik yükler', '/ax-review'],
+      exact: ['yalnız plan->resolve ve code->review geçişleri sormadan geçer', 'resolve->code, grill ve init geçişleri her zaman sorar', "Auto-continue kayıtlıyken code->review, <code>/ax-review</code>'i otomatik yükler"],
+      stale: 'yalnızca /ax-code ile /ax-review arasında',
       categories: ['sahte-yeşil test', 'kaçırılan değişim kaynağı'],
     },
   };
@@ -231,6 +235,12 @@ test('guides align main badges, reset card M sentence and review categories', ()
     const lAt = mainRegion.indexOf(expected[name].lBadge);
     assert.ok(lAt >= 0 && mainRegion.indexOf(expected[name].badge, lAt + expected[name].lBadge.length) > lAt, `${name} guide: L badge must precede plain badge`);
     assertTokens(content, expected[name].mTokens, `${name} guide: Context Reset card M sentence tokens missing`);
+    assertTokens(content, expected[name].exact, `${name} guide: exact auto-transition sentences missing`);
+    assert.ok(!content.includes(expected[name].stale), `${name} guide: stale fresh-chat recommendation remains`);
+    const scopedStrings = JSON.parse(fs.readFileSync(path.join(ROOT, 'guide-src', `strings.${name.toLowerCase()}.json`), 'utf8'));
+    const scopedText = scopedStrings.t19_l337 + '\n' + scopedStrings.t73_l495;
+    assertTokens(scopedText, expected[name].exact, `${name} guide strings: exact auto-transition sentences missing in t19/t73`);
+    assert.ok(!scopedText.includes(expected[name].stale), `${name} guide strings: stale fresh-chat recommendation remains in t19/t73`);
     for (const category of expected[name].categories) {
       assert.ok(content.includes(category), `${name} guide: missing review category ${category}`);
     }

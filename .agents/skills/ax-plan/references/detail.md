@@ -79,10 +79,8 @@ Produce a 100% self-contained dated, topic-named plan under `<work_dir>` a zero-
    - Crash between the two leaves a `LOCKED` brief the exception in `Artifact Identity` repairs on re-run.
    - In branch (b) no plan write occurs, so no such crash window exists.
 5. **Handoff:**
-   - Linked brief `Host subagents:` supported -> load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat without asking (before M/auto-continue/ask/split-listing branches).
-   - If the plan `**Size:** M`, load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat without asking; never print handoff question for M work.
-   - `auto-continue=on` -> load `ax-resolve` unasked per ../ax-init/shared.md §Skill loading (`Preference applied: auto-continue=on`).
-   - At `ask`, add `Continue and remember auto-continue` (not Recommended) if host cap allows (3->4), else always-wording (`Preference saved: <key>=<value>`).
+   - `auto-continue=on` (any Size) -> load `ax-resolve` per ../ax-init/shared.md §Skill loading unasked (`Preference applied: auto-continue=on`).
+   - At `ask` (stored auto-continue != on), add `Continue and remember auto-continue` (not Recommended) if host cap allows (3->4), else always-wording (`Preference saved: <key>=<value>`).
    - Otherwise, native question tool: *"Draft plan ready at `<selected_plan_path>`. Continue with `ax-resolve` in this chat?"* (Options: `Continue with ax-resolve in this chat (Recommended)`, `Revise plan`, `Stop here`).
    - Multiple sub-plans created (accepted split) -> list every created sub-plan path in `Depends-On` order, then ask with `<first_sub_plan_path>` (no unmet `**Depends-On:**` prerequisite) as target.
    - Continue -> load `ax-resolve` per ../ax-init/shared.md §Skill loading same chat; never ask user to re-run a command.
