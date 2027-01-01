@@ -514,6 +514,7 @@ test('Skill loading chain canonical contract lives in shared.md', () => {
     assert.match(loading, token, `shared Skill loading: ask-user token missing ${token}`);
   }
   assertTokens(loading, ['ax-fix exempt: no detail.md, no warn', 'continue (heading-not-found stops) (ax-fix exempt:'], 'shared Skill loading: ax-fix exemption missing');
+  assertTokens(loading, ['~/.gemini/config/skills/', '~/.gemini/antigravity/skills/', '~/.config/opencode/skills/', 'reading the file IS the load', 'no candidate readable'], 'shared Skill loading: step-3 candidate paths / no-invoke-tool rule missing');
   for (const name of ['ax-grill', 'ax-plan', 'ax-resolve', 'ax-code', 'ax-review']) {
     const content = fs.readFileSync(path.join(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
     assertTokens(content, ['ALWAYS ask user questions per', '../ax-init/shared.md'], `${name}: ask-user shared pointer missing`);
