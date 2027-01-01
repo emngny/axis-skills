@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.10
+
+- Auto-continue ask scope: shared ask rule and README state the same-chat-Recommended scope (ADR-0033); `Continue and remember auto-continue` scoped to pref≠on M-point / S-point asks only; handoff asks carry annotated `Otherwise (pref≠on)` antecedents.
+- Skill loading step 3: candidate paths widened (`~/.gemini/config/skills/`, `~/.gemini/antigravity/skills/`, `~/.config/opencode/skills/`); a missing invoke tool (Antigravity-style hosts) never makes step 3 unavailable — reading the file IS the load.
+
 ## 0.2.9
 
 - P1 prose: compact repair-only line names UNREADABLE flow; ax-plan template embeds Size copy rule.
