@@ -537,6 +537,17 @@ test('README and guides document fan-out inspection and host capability degradat
   assertTokens(en, enTokens, 'EN guide: fan-out/capability tokens missing');
   assertTokens(tr, trTokens, 'TR guide: fan-out/capability tokens missing');
 });
+test('README and guides document Tier 1 council findings without garbled clause endings', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const en = fs.readFileSync(path.join(ROOT, 'axis-howto.en.html'), 'utf8');
+  const tr = fs.readFileSync(path.join(ROOT, 'axis-howto.tr.html'), 'utf8');
+  assertTokens(readme, ['inject-readme-1', 'inject-comment-1', 'Depends-On', 'check-deps', 'Baseline: PASS', 'axis-sync', 'review-scope', 'auto-continue', 'writes nothing until you approve'], 'README: Tier 1 tokens missing');
+  assert.ok(!readme.includes('blocks coding'), 'README: glossary avoid-term "coding" present');
+  assertTokens(en, ['inject-readme-1', 'inject-comment-1', 'nothing is written until you approve it.'], 'EN guide: Tier 1 tokens missing');
+  assert.ok(!en.includes('assert it..') && !en.includes('approve it..'), 'EN guide: garbled double period in Tier 1 clause');
+  assertTokens(tr, ['inject-readme-1', 'inject-comment-1', 'onaylamadan hiçbir şey yazılmaz.'], 'TR guide: Tier 1 tokens missing');
+  assert.ok(!tr.includes('doğrular..') && !tr.includes('yazılmaz..'), 'TR guide: garbled double period in Tier 1 clause');
+});
 test('build-guides rejects missing, unused, and undefined keys without writing', () => {
   const original = {
     template: fs.readFileSync(path.join(ROOT, 'guide-src', 'template.html'), 'utf8'),

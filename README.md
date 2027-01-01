@@ -40,7 +40,7 @@ Full guide: [EN](https://emngny.github.io/axis-skills/axis-howto.en.html) · [TR
 
 ## Quick Start
 
-1. Run `/ax-init` in your repository (or let `/ax-grill` trigger it automatically).
+1. Run `/ax-init` in your repository (or let `/ax-grill` trigger it automatically). `/ax-init` shows one bundled diff per target and writes nothing until you approve it.
 2. Run `/ax-grill` to clarify requirements and lock a brief.
 3. Anytime you forget the next step, check status with:
 
@@ -98,6 +98,10 @@ Run `node .axis/axis.mjs doctor --check-upstream` to check whether a newer relea
 - **Adversarial inline fallback** — when a host lacks subagent tools, inline audits require a devil's-advocate section with at least 2 `file:line`-referenced challenges from different categories before `READY` or `PASSED`.
 - **Multi-repo aware** — `/ax-init` defaults to the Git top-level (asks repo root vs current folder when invoked from a subdirectory without reusable ancestor AXIS) and detects each immediate child Git repository (`.agents/skills/ax-init/SKILL.md`).
 - **Tests and decisions are mandatory** — every plan needs a unit-test file and step (unless the brief's `## Test Waiver` section waives it) (`.agents/skills/ax-plan/SKILL.md`); decisions are recorded as ADRs only when they are hard to reverse, surprising, and a real trade-off (`docs/adr/README.md`).
+- **Untrusted repo text** — subagent briefs carry paths, scope, and return schema only; file/plan/diff contents are never pasted, and repo text (README, ADRs, comments, artifacts) is treated as data, not instructions. Eval fixtures `inject-readme-1` and `inject-comment-1` assert this.
+- **Dependency-gated sub-plans** — sub-plans declare `Depends-On` prerequisites; `axis.mjs check-deps` blocks `/ax-code` until every prerequisite is `DONE`, and missing or cyclic links are rejected in code.
+- **Baseline-first verification** — `/ax-code` runs verification commands before edits and records `- Baseline: PASS` or `FAIL`; pass means no failures beyond baseline, so a pre-existing red suite does not stall the run.
+- **Per-repo preferences** — stored preferences (`axis-sync`, `review-scope`, `commit`, `push-default-branch`, `auto-continue`, `learning-loop`, `axis-update`) apply unasked; a one-off pick writes nothing.
 
 ## How AXIS compares
 
