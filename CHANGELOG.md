@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.11
+
+- Auto transitions only at plan->resolve and code->review when auto-continue=on (ADR-0053 supersedes ADR-0033 scope): resolve->code never auto-continues and always asks with the `auto-continue does not apply to resolve->code handoff` notice when stored on; grill/init handoffs always ask; host-supported and M unconditional branches removed; remember options scoped to pref≠on and omitted at resolve->code.
+- Guides (EN/TR) rewritten for the new gates and rebuilt; ADR-0053 recorded with context index line.
+
 ## 0.2.10
 
 - Auto-continue ask scope: shared ask rule and README state the same-chat-Recommended scope (ADR-0033); `Continue and remember auto-continue` scoped to pref≠on M-point / S-point asks only; handoff asks carry annotated `Otherwise (pref≠on)` antecedents.
